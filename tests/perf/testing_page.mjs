@@ -168,9 +168,21 @@ try {
   assert((await page.locator('#territoryMap .map-hotspot[data-kind="tract"]').count()) >= 12);
   await checkNoCalloutOverlap('right-tract');
   await page.locator('[data-map-layer="both"]').click();
-  await page.locator('[data-map-target="cc-commissural"]').click();
+  const ccDot = await page.locator('[data-map-target="cc-commissural"] .map-anchor-dot').boundingBox();
+  assert(ccDot, 'CC anchor dot bounding box present');
+  await page.mouse.click(ccDot.x + ccDot.width / 2, ccDot.y + ccDot.height / 2);
   assert.equal(await page.evaluate(() => window.__testingTest.selectedId), 'cc-commissural');
   assert.match(await page.locator('#targetDetail h3').innerText(), /Corpus callosum/);
+  const fatUnderCc = await page.evaluate(() => {
+    const svg = document.querySelector('[data-map-target="cc-commissural"]')?.closest('svg');
+    const pt = svg.createSVGPoint();
+    pt.x = 174;
+    pt.y = 139;
+    const screen = pt.matrixTransform(svg.getScreenCTM());
+    return {x: screen.x, y: screen.y};
+  });
+  await page.mouse.click(fatUnderCc.x, fatUnderCc.y);
+  assert.equal(await page.evaluate(() => window.__testingTest.selectedId), 'fat-right');
   await page.locator('[data-callout-target="ctx-smg-right"] .map-pill').click();
   assert.equal(await page.evaluate(() => window.__testingTest.selectedId), 'ctx-smg-right');
   await page.locator('[data-callout-target="slf2-right"] .map-pill').click();
