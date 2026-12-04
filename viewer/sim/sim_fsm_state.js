@@ -38,6 +38,12 @@ export const STIM_MODES = Object.freeze([
   'taniguchi_hf',
 ]);
 
+export const STIM_POLARITIES = Object.freeze([
+  'biphasic',
+  'anodal',
+  'cathodal',
+]);
+
 export const SIM_MODES = Object.freeze([
   'graded',
   'practice',
@@ -47,10 +53,11 @@ export function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
-export function snapAmplitudeMa(raw) {
+export function snapAmplitudeMa(raw, mode = 'penfield_60hz') {
   const num = Number(raw);
-  if (!Number.isFinite(num)) return 2.0;
-  const clamped = clamp(num, 1.0, 10.0);
+  const maxMa = mode === 'taniguchi_hf' ? 15.0 : 6.0;
+  if (!Number.isFinite(num)) return 1.5;
+  const clamped = clamp(num, 1.0, maxMa);
   return Math.round(clamped * 2) / 2;
 }
 
@@ -78,6 +85,60 @@ export function reject(state, type, reason, extra = {}) {
   return {
     state: { ...state, lastError: { type, reason, ...extra } },
     event,
+  };
+}
+
+export function generateRandomSeed() {
+  return ((Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0) || 1337;
+}
+
+/**
+ * If awake window has reached 0 during an active surgical stage, auto-transition to DEBRIEF
+ * and compute the final debrief scorecard.
+ */
+export function autoCloseIfExpired(state, causeAction = 'TICK_TIME') {
+  if (
+    state.awakeTimeRemainingSec > 0 ||
+    (state.stage !== 'CORTICAL_MAPPING' && state.stage !== 'SUBCORTICAL_RESECTION')
+  ) {
+    return { state, expired: false, debrief: null };
+  }
+  const preClose = {
+    ...state,
+    stage: 'DEBRIEF',
+    simState: 'IDLE',
+    pendingStimulation: null,
+    responseWindowTimerSec: 0,
+    seizureTimerSec: 0,
+    recoveryTimerSec: 0,
+    xrayVisible: true,
+    ecog: {
+      state: 'IDLE',
+      afterdischargeActive: false,
+      irritability: state.corticalIrritability,
+    },
+    lastError: null,
+  };
+  const debrief = computeDebriefScore(preClose);
+  const nextTimeline = appendTimeline(state.timeline, {
+    timeSec: state.elapsedSec,
+    stage: 'DEBRIEF',
+    simState: 'IDLE',
+    action: 'AWAKE_WINDOW_EXPIRED',
+    summary: `Awake surgical window expired (00:00 remaining) — case auto-closed to Debrief (Overall ${debrief.overall}/100, Grade ${debrief.grade}).`,
+    detail: {
+      causeAction,
+      overall: debrief.overall,
+      grade: debrief.grade,
+      eorPercent: debrief.oncoFunctionalBalance.breakdown.eorPercent,
+      brainShiftMm: state.brainShift?.magnitudeMm ?? 0,
+      mepPct: state.monitoring?.mepAmplitudePct ?? 100,
+    },
+  });
+  return {
+    state: { ...preClose, debrief, timeline: nextTimeline },
+    expired: true,
+    debrief,
   };
 }
 
@@ -110,21 +171,31 @@ export function createInitialState(scenario, options = {}) {
   if (!scenario || typeof scenario !== 'object' || !scenario.id) {
     throw new TypeError('createInitialState requires a scenario object with an id');
   }
-  const seed = normalizeSeed(options.seed ?? 1337);
+  const seed = options.seed !== undefined && options.seed !== null
+    ? normalizeSeed(options.seed)
+    : generateRandomSeed();
   const mode = SIM_MODES.includes(options.mode) ? options.mode : 'graded';
-  const selectedTaskIds = Array.isArray(options.selectedTaskIds)
-    ? [...new Set(options.selectedTaskIds)]
-    : [];
   const batteryTaskCosts = options.batteryTaskCosts && typeof options.batteryTaskCosts === 'object'
     ? { ...DEFAULT_TASK_TIME_COSTS, ...options.batteryTaskCosts }
     : { ...DEFAULT_TASK_TIME_COSTS };
+  let selectedTaskIds = Array.isArray(options.selectedTaskIds)
+    ? [...new Set(options.selectedTaskIds)]
+    : [];
+  if (mode === 'practice' && selectedTaskIds.length === 0) {
+    const fallback = Array.isArray(scenario.optimal_loadout) && scenario.optimal_loadout.length > 0
+      ? scenario.optimal_loadout
+      : Array.isArray(scenario.recommended_tasks) && scenario.recommended_tasks.length > 0
+        ? scenario.recommended_tasks
+        : Object.keys(batteryTaskCosts);
+    selectedTaskIds = [...new Set(fallback)];
+  }
 
   const awakeBudgetSec = Number(scenario.awake_budget_sec) > 0
     ? Number(scenario.awake_budget_sec)
     : 2700;
   const batteryBudgetSec = Number(scenario.battery_budget_sec) > 0
     ? Number(scenario.battery_budget_sec)
-    : 900;
+    : 360;
   const voxels = normalizeVoxels(scenario);
 
   return {
@@ -140,6 +211,8 @@ export function createInitialState(scenario, options = {}) {
       amplitudeMa: 1.5,
       pulseWidthUs: 1000,
       mode: 'penfield_60hz',
+      polarity: 'biphasic',
+      isiMs: null,
     },
     calibration: {
       calibrated: false,
@@ -148,6 +221,8 @@ export function createInitialState(scenario, options = {}) {
       calibratedAtSec: null,
       rampHistory: [],
       skippedRampPenalty: false,
+      postAdStepDownPending: false,
+      recommendedStepDownMa: null,
     },
     xrayVisible: false,
     awakeBudgetSec,
@@ -158,7 +233,7 @@ export function createInitialState(scenario, options = {}) {
     fatigue: 0,
     corticalIrritability: 0,
     selectedTaskIds,
-    activeTaskId: selectedTaskIds[0] ?? scenario.recommended_tasks?.[0] ?? null,
+    activeTaskId: selectedTaskIds[0] ?? scenario.optimal_loadout?.[0] ?? scenario.recommended_tasks?.[0] ?? null,
     voxels,
     resectedVoxelIds: [],
     eorPercent: 0,
@@ -167,8 +242,10 @@ export function createInitialState(scenario, options = {}) {
       vectorMm: [0, 0, 0],
     },
     monitoring: {
+      modality: 'dMEP_strip',
       mepAmplitudePct: 100,
       mepStatus: 'stable',
+      ischemiaAlarm: false,
       continuousSpeechStatus: 'fluent',
       mepHistory: [{ timeSec: 0, pct: 100 }],
     },
@@ -250,6 +327,8 @@ export function exportSessionLog(state) {
           calibrationMethod: state.calibration.calibrationMethod,
           calibratedAtSec: state.calibration.calibratedAtSec,
           skippedRampPenalty: Boolean(state.calibration.skippedRampPenalty),
+          postAdStepDownPending: Boolean(state.calibration.postAdStepDownPending),
+          recommendedStepDownMa: state.calibration.recommendedStepDownMa ?? null,
           rampHistory: (state.calibration.rampHistory ?? []).map((r) => ({ ...r })),
         }
       : null,
@@ -261,8 +340,10 @@ export function exportSessionLog(state) {
       : { magnitudeMm: 0, vectorMm: [0, 0, 0] },
     monitoring: state.monitoring
       ? {
+          modality: state.monitoring.modality ?? 'dMEP_strip',
           mepAmplitudePct: state.monitoring.mepAmplitudePct,
           mepStatus: state.monitoring.mepStatus,
+          ischemiaAlarm: Boolean(state.monitoring.ischemiaAlarm),
           continuousSpeechStatus: state.monitoring.continuousSpeechStatus,
           mepHistory: (state.monitoring.mepHistory ?? []).map((m) => ({ ...m })),
         }

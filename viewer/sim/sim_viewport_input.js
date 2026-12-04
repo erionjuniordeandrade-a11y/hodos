@@ -24,6 +24,7 @@ export function createViewportInput({
   const ndc = new THREE.Vector2();
   let lastHoverHit = null;
   let pointerDownInfo = null;
+  let activePointerId = null;
   let stimHoldActive = false;
   let stimHoldStartMs = 0;
   let stimHoldHit = null;
@@ -70,10 +71,21 @@ export function createViewportInput({
   function buildHitInfo({ pointVec, normalVec, surface, voxelId = null, screen = null }) {
     const ctx = getContext();
     const site = findNearestSiteInfo(pointVec, ctx.activeScenario);
-    const gyrusId =
+    const hideSiteHints = Boolean(ctx.gradedMode && !ctx.debriefReveal);
+    const fallbackLabel =
+      surface === 'tumor'
+        ? 'Lesion core'
+        : surface === 'subcortical'
+          ? 'Resection cavity'
+          : 'Exposed cortex';
+    // Internal spatial key for engine repeat-site irritability tracking (never displayed to user)
+    const gyrusKey =
       site?.gyrus ||
       site?.id ||
       `g_${Math.round(pointVec.x / 8)}_${Math.round(pointVec.y / 8)}_${Math.round(pointVec.z / 8)}`;
+    // Strictly human-readable label (never exposes internal bucket IDs or graded site hints)
+    const gyrusLabel = hideSiteHints ? fallbackLabel : site?.gyrus || fallbackLabel;
+    const siteLabel = hideSiteHints ? null : site?.label ?? null;
     const pt = [
       Math.round(pointVec.x * 10) / 10,
       Math.round(pointVec.y * 10) / 10,
@@ -90,8 +102,11 @@ export function createViewportInput({
       surface,
       voxelId,
       hemisphere: ctx.activeHemisphere,
-      gyrusId,
-      siteId: site?.id ?? null,
+      gyrusKey,
+      gyrusLabel,
+      gyrusId: gyrusLabel,
+      siteLabel,
+      siteId: hideSiteHints ? null : site?.id ?? null,
       inWindow: isInsideCraniotomyWindow(pointVec),
       screen,
     };
@@ -188,19 +203,31 @@ export function createViewportInput({
     }
   }
 
-  function finishStimHold(cancel = false) {
+  function releaseCapture() {
+    if (activePointerId != null) {
+      try {
+        if (renderer.domElement.hasPointerCapture?.(activePointerId)) {
+          renderer.domElement.releasePointerCapture(activePointerId);
+        }
+      } catch {}
+      activePointerId = null;
+    }
+  }
+
+  function finishStimHold(cancelled = false) {
     if (!stimHoldActive) return;
     const ctx = getContext();
     stimHoldActive = false;
     probes.setActive(false, ctx.simState);
     const durationSec = Math.max(0.05, (performance.now() - stimHoldStartMs) / 1000);
+    const isHold = durationSec >= 0.45;
     const hit = stimHoldHit;
     stimHoldHit = null;
-    if (!cancel && hit) {
+    if (hit) {
       if (onStimHoldEnd) {
-        onStimHoldEnd({ ...hit, durationSec });
-      } else if (!onStimHoldStart && onSurfaceClick) {
-        onSurfaceClick({ ...hit, durationSec });
+        onStimHoldEnd({ ...hit, durationSec, isHold, cancelled: Boolean(cancelled) });
+      } else if (!cancelled && !onStimHoldStart && onSurfaceClick) {
+        onSurfaceClick({ ...hit, durationSec, isHold, cancelled: false });
       }
     }
   }
@@ -236,6 +263,12 @@ export function createViewportInput({
 
     controls.enabled = false;
     pointerDownInfo = { x: e.clientX, y: e.clientY, hit };
+    activePointerId = e.pointerId ?? null;
+    if (activePointerId != null) {
+      try {
+        renderer.domElement.setPointerCapture?.(activePointerId);
+      } catch {}
+    }
     probes.setPose(hit.point, hit.normal, camera.position);
 
     if (ctx.activeTool === 'bipolar' || ctx.activeTool === 'monopolar') {
@@ -261,6 +294,7 @@ export function createViewportInput({
   }
 
   function onPointerUp(e) {
+    releaseCapture();
     controls.enabled = true;
     const ctx = getContext();
     if (ctx.disposed) return;
@@ -289,6 +323,7 @@ export function createViewportInput({
   }
 
   function onPointerCancel() {
+    releaseCapture();
     controls.enabled = true;
     finishStimHold(true);
     stopResectLoop();
@@ -301,6 +336,8 @@ export function createViewportInput({
   globalThis.addEventListener('pointerup', onPointerUp);
   renderer.domElement.addEventListener('pointerleave', onPointerLeave);
   renderer.domElement.addEventListener('pointercancel', onPointerCancel);
+  renderer.domElement.addEventListener('lostpointercapture', onPointerCancel);
+  globalThis.addEventListener('blur', onPointerCancel);
 
   function simulateClickAtWorldPoint(point3, opts = {}) {
     const ctx = getContext();
@@ -348,12 +385,13 @@ export function createViewportInput({
     onSurfaceHover?.(hitInfo);
 
     const durationSec = Number(opts.durationSec ?? 2.0);
+    const isHold = Boolean(opts.isHold);
     if (ctx.activeTool === 'bipolar' || ctx.activeTool === 'monopolar') {
       if (onStimHoldStart || onStimHoldEnd) {
         onStimHoldStart?.(hitInfo);
-        onStimHoldEnd?.({ ...hitInfo, durationSec });
+        onStimHoldEnd?.({ ...hitInfo, durationSec, isHold, cancelled: false });
       } else {
-        onSurfaceClick?.({ ...hitInfo, durationSec });
+        onSurfaceClick?.({ ...hitInfo, durationSec, isHold, cancelled: false });
       }
     } else if (ctx.activeTool === 'aspirator') {
       if (onResectStep) onResectStep(hitInfo);
@@ -367,12 +405,15 @@ export function createViewportInput({
   }
 
   function dispose() {
+    releaseCapture();
     stopResectLoop();
     renderer.domElement.removeEventListener('pointermove', onPointerMove);
     renderer.domElement.removeEventListener('pointerdown', onPointerDown);
     globalThis.removeEventListener('pointerup', onPointerUp);
     renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
     renderer.domElement.removeEventListener('pointercancel', onPointerCancel);
+    renderer.domElement.removeEventListener('lostpointercapture', onPointerCancel);
+    globalThis.removeEventListener('blur', onPointerCancel);
   }
 
   return {

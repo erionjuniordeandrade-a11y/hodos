@@ -5,6 +5,9 @@
 //   - Coronal:  normal=y (1), u=x (0, uSign=-1: R left, L right), v=z (2, vSign=+1: S top, I bottom)
 //   - Sagittal: normal=x (0), u=y (1, uSign=-1: A left, P right), v=z (2, vSign=+1: S top, I bottom)
 
+export const MRI_PREVIEW_LEGEND =
+  'Reference MNI152 T1w with illustrative lesion overlay · Left = Subject Right (AX/COR) · Solid = core · Dashed = margin';
+
 const MRI_AXES = Object.freeze({
   axial: Object.freeze({
     id: 'axial',
@@ -191,28 +194,56 @@ export function extractMriSlice(t1Volume, t1Json, axis, worldPoint3, tumorRadius
  * Fetch Hodos's shipped T1 template JSON + binary volume in the browser.
  * Handles URL resolution against document.baseURI and degrades gracefully if fetch fails.
  */
+async function fetchDecompressedGzip(gzUrl) {
+  if (typeof globalThis.DecompressionStream !== 'function') return null;
+  try {
+    const res = await fetch(gzUrl);
+    if (!res.ok || !res.body) return null;
+    const stream = res.body.pipeThrough(new globalThis.DecompressionStream('gzip'));
+    const ab = await new Response(stream).arrayBuffer();
+    return new Uint8Array(ab);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fetch Hodos's shipped MNI152 T1 template JSON + binary volume in the browser.
+ * Prefers gzipped template-t1.bin.gz (1.6 MB) via native DecompressionStream, falling back
+ * to uncompressed template-t1.bin if unavailable. Degrades gracefully on fetch failure.
+ */
 export async function loadT1Template(assetBaseUrl = './atlas/') {
   try {
     let jsonUrl;
+    let gzUrl;
     let binUrl;
     if (typeof globalThis.document !== 'undefined' && globalThis.document?.baseURI) {
       const base = new URL(assetBaseUrl, globalThis.document.baseURI);
       jsonUrl = new URL('template-t1.json', base).toString();
+      gzUrl = new URL('template-t1.bin.gz', base).toString();
       binUrl = new URL('template-t1.bin', base).toString();
     } else {
       const prefix = String(assetBaseUrl || './atlas/').replace(/\/?$/, '/');
       jsonUrl = `${prefix}template-t1.json`;
+      gzUrl = `${prefix}template-t1.bin.gz`;
       binUrl = `${prefix}template-t1.bin`;
     }
 
-    const [jsonRes, binRes] = await Promise.all([fetch(jsonUrl), fetch(binUrl)]);
-    if (!jsonRes.ok || !binRes.ok) {
-      throw new Error(`T1 fetch failed (${jsonRes.status}/${binRes.status})`);
+    const [jsonRes, gzVolume] = await Promise.all([fetch(jsonUrl), fetchDecompressedGzip(gzUrl)]);
+    if (!jsonRes.ok) {
+      throw new Error(`T1 header fetch failed (${jsonRes.status})`);
     }
     const json = await jsonRes.json();
     const header = parseT1Header(json);
-    const ab = await binRes.arrayBuffer();
-    const volume = new Uint8Array(ab);
+
+    let volume = gzVolume;
+    if (!volume || volume.byteLength < header.byteLength) {
+      const binRes = await fetch(binUrl);
+      if (!binRes.ok) {
+        throw new Error(`T1 binary fetch failed (${binRes.status})`);
+      }
+      volume = new Uint8Array(await binRes.arrayBuffer());
+    }
     if (volume.byteLength < header.byteLength) {
       throw new Error('Incomplete template-t1.bin payload');
     }
@@ -245,14 +276,16 @@ function drawFallbackSlice(canvas, label) {
   ctx.fillText('T1 unavailable', 6, h - 8);
 }
 
-function paintSliceOnCanvas(canvas, slice) {
+function paintSliceOnCanvas(canvas, slice, { highRes = false, coreRadiusRatio = 0.67 } = {}) {
   if (!canvas || typeof canvas.getContext !== 'function') return;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
   const dpr = Math.max(1, Math.min(2, Number(globalThis.window?.devicePixelRatio) || 1));
-  const cssW = Math.max(96, canvas.clientWidth || canvas.width || 128);
-  const cssH = Math.max(96, canvas.clientHeight || canvas.height || 128);
+  const fallbackDim = highRes ? 320 : 128;
+  const cssW = Math.max(96, canvas.clientWidth || canvas.width || fallbackDim);
+  const cssH = Math.max(96, canvas.clientHeight || canvas.height || fallbackDim);
+  const isLarge = Boolean(highRes || Math.min(cssW, cssH) >= 220);
   const targetW = Math.round(cssW * dpr);
   const targetH = Math.round(cssH * dpr);
   if (canvas.width !== targetW) canvas.width = targetW;
@@ -264,14 +297,17 @@ function paintSliceOnCanvas(canvas, slice) {
   ctx.fillStyle = '#050b12';
   ctx.fillRect(0, 0, cssW, cssH);
 
-  // Fit slice image preserving aspect ratio inside canvas
-  const scale = Math.min(cssW / slice.width, cssH / slice.height);
+  // Reserve a clean inner margin on high-res lightbox planes for 4-edge anatomical labels
+  const inset = isLarge ? 16 : 2;
+  const availW = Math.max(40, cssW - inset * 2);
+  const availH = Math.max(40, cssH - inset * 2);
+  const scale = Math.min(availW / slice.width, availH / slice.height);
   const drawW = slice.width * scale;
   const drawH = slice.height * scale;
   const ox = (cssW - drawW) * 0.5;
   const oy = (cssH - drawH) * 0.5;
 
-  // Rasterize grayscale uint8 pixels onto an offscreen canvas (or direct ImageData fallback)
+  // Rasterize grayscale uint8 pixels onto an offscreen canvas with smooth high-res scaling
   const doc = globalThis.document;
   if (doc && typeof doc.createElement === 'function') {
     const off = doc.createElement('canvas');
@@ -284,7 +320,6 @@ function paintSliceOnCanvas(canvas, slice) {
       const src = slice.pixels;
       for (let i = 0, p = 0; i < src.length; i++, p += 4) {
         const v = src[i];
-        // Slight contrast lift on brain parenchyma while keeping background pure dark
         const lifted = v > 8 ? Math.min(255, Math.round(v * 1.08)) : v;
         rgba[p] = lifted;
         rgba[p + 1] = lifted;
@@ -293,6 +328,7 @@ function paintSliceOnCanvas(canvas, slice) {
       }
       octx.putImageData(img, 0, 0);
       ctx.imageSmoothingEnabled = true;
+      if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(off, ox, oy, drawW, drawH);
     }
   }
@@ -301,25 +337,33 @@ function paintSliceOnCanvas(canvas, slice) {
   const cx = ox + slice.tumorOverlay.u * scale;
   const cy = oy + slice.tumorOverlay.v * scale;
   const rPx = Math.max(4, slice.tumorOverlay.radiusPx * scale);
+  const corePx = Math.max(2.5, rPx * coreRadiusRatio);
 
   if (typeof ctx.createRadialGradient === 'function') {
-    const grad = ctx.createRadialGradient(cx, cy, rPx * 0.12, cx, cy, rPx * 1.15);
-    grad.addColorStop(0, 'rgba(251, 191, 36, 0.44)');
-    grad.addColorStop(0.65, 'rgba(245, 158, 11, 0.24)');
+    const grad = ctx.createRadialGradient(cx, cy, corePx * 0.15, cx, cy, rPx * 1.12);
+    grad.addColorStop(0, 'rgba(251, 191, 36, 0.40)');
+    grad.addColorStop(0.62, 'rgba(245, 158, 11, 0.22)');
     grad.addColorStop(1, 'rgba(245, 158, 11, 0.0)');
     ctx.fillStyle = grad;
   } else {
     ctx.fillStyle = 'rgba(245, 158, 11, 0.28)';
   }
   ctx.beginPath();
-  ctx.arc(cx, cy, rPx * 1.1, 0, Math.PI * 2);
+  ctx.arc(cx, cy, rPx * 1.08, 0, Math.PI * 2);
   ctx.fill();
 
-  // Crisp dashed infiltration border ring
+  // Solid inner tumor core contour ring
+  ctx.strokeStyle = 'rgba(251, 191, 36, 0.78)';
+  ctx.lineWidth = isLarge ? 1.5 : 1.0;
+  ctx.beginPath();
+  ctx.arc(cx, cy, corePx, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Crisp dashed outer diffuse infiltration contour ring
   ctx.save?.();
-  ctx.setLineDash?.([3, 2]);
-  ctx.strokeStyle = 'rgba(252, 211, 77, 0.88)';
-  ctx.lineWidth = 1.25;
+  ctx.setLineDash?.(isLarge ? [5, 3] : [3, 2]);
+  ctx.strokeStyle = 'rgba(252, 211, 77, 0.92)';
+  ctx.lineWidth = isLarge ? 1.75 : 1.25;
   ctx.beginPath();
   ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
   ctx.stroke();
@@ -328,7 +372,7 @@ function paintSliceOnCanvas(canvas, slice) {
   // Subtle amber crosshair with center gap so tumor stays unobstructed
   const gap = Math.max(5, rPx * 0.45);
   ctx.strokeStyle = 'rgba(245, 158, 11, 0.45)';
-  ctx.lineWidth = 0.9;
+  ctx.lineWidth = isLarge ? 1.1 : 0.9;
   ctx.beginPath();
   ctx.moveTo(ox, cy);
   ctx.lineTo(Math.max(ox, cx - gap), cy);
@@ -340,31 +384,45 @@ function paintSliceOnCanvas(canvas, slice) {
   ctx.lineTo(cx, oy + drawH);
   ctx.stroke();
 
-  // Clinical plane & MNI coordinate badges
-  ctx.font = '700 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+  // Clinical plane & MNI coordinate badges scaled cleanly for thumbnail vs lightbox
+  const badgeFont = isLarge ? 12 : 9.5;
+  const metaFont = isLarge ? 11 : 8.5;
+  const padX = isLarge ? 8 : 5;
+  const topY = isLarge ? 15 : 12;
+
+  ctx.font = `700 ${badgeFont}px ui-monospace, SFMono-Regular, Menlo, monospace`;
   ctx.fillStyle = '#fcd34d';
-  ctx.fillText(slice.shortLabel, 5, 12);
+  ctx.fillText(slice.shortLabel, padX, topY);
 
   const sign = slice.coordMm > 0 ? '+' : '';
-  const mmText = `${slice.coordinate} ${sign}${slice.coordMm}`;
-  ctx.font = '500 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillStyle = 'rgba(203, 213, 225, 0.86)';
-  ctx.fillText(mmText, Math.max(28, cssW - mmText.length * 5.4 - 4), 12);
+  const mmText = isLarge
+    ? `${slice.coordinate} ${sign}${slice.coordMm} mm`
+    : `${slice.coordinate} ${sign}${slice.coordMm}`;
+  ctx.font = `500 ${metaFont}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.9)';
+  ctx.fillText(mmText, Math.max(32, cssW - mmText.length * (isLarge ? 6.8 : 5.4) - padX), topY);
 
-  // Radiological orientation edges (left / right)
-  ctx.fillStyle = 'rgba(148, 163, 184, 0.72)';
-  ctx.fillText(slice.edges[0], 4, cssH - 4);
-  ctx.fillText(slice.edges[1], cssW - 10, cssH - 4);
+  // Radiological orientation edges (L/R always; plus top/bottom A/P or S/I in lightbox view)
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
+  if (isLarge) {
+    ctx.fillText(slice.edges[0], padX, cssH * 0.5 + 4);
+    ctx.fillText(slice.edges[1], cssW - padX - 8, cssH * 0.5 + 4);
+    ctx.fillText(slice.edges[2], cssW * 0.5 - 4, topY);
+    ctx.fillText(slice.edges[3], cssW * 0.5 - 4, cssH - 6);
+  } else {
+    ctx.fillText(slice.edges[0], 4, cssH - 4);
+    ctx.fillText(slice.edges[1], cssW - 10, cssH - 4);
+  }
 }
 
 /**
  * Render tri-planar Pre-Op T1 MRI slices centered on `scenario.tumor_mesh.center`
- * onto `{ axialCanvas, coronalCanvas, sagittalCanvas }`.
+ * onto `{ axialCanvas, coronalCanvas, sagittalCanvas }` (supports `highRes: true` for lightbox).
  */
 export function renderTumorMriSlices(
   t1Data,
   scenario,
-  { axialCanvas, coronalCanvas, sagittalCanvas } = {},
+  { axialCanvas, coronalCanvas, sagittalCanvas, highRes = false } = {},
 ) {
   const targets = [
     { axis: 'axial', label: 'AX', canvas: axialCanvas },
@@ -380,7 +438,7 @@ export function renderTumorMriSlices(
     for (const t of targets) {
       drawFallbackSlice(t.canvas, t.label);
     }
-    return { rendered: false, slices: null };
+    return { rendered: false, slices: null, legend: MRI_PREVIEW_LEGEND };
   }
 
   const meta = t1Data.header ?? t1Data.json;
@@ -389,8 +447,8 @@ export function renderTumorMriSlices(
     const slice = extractMriSlice(t1Data.volume, meta, t.axis, center, radiusMm);
     slices[t.axis] = slice;
     if (t.canvas) {
-      paintSliceOnCanvas(t.canvas, slice);
+      paintSliceOnCanvas(t.canvas, slice, { highRes });
     }
   }
-  return { rendered: true, slices };
+  return { rendered: true, slices, legend: MRI_PREVIEW_LEGEND };
 }

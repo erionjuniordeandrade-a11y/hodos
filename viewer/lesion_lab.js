@@ -163,7 +163,17 @@ async function loadLayer(hemi){
   if(layers.has(hemi))return layers.get(hemi);
   const bundles=labBundles(scene.tractMeta,hemi);
   if(lab.load.status!=='slow')showStatus(`Loading ${bundles.length} sampled bundles…`);
-  const bytes=await stage.loadBundleBytes(bundles.map(b=>b.id));
+  // Prime the first bundle so if the host ignores Range and returns 200 (full tracts.bin),
+  // tract_ranges caches the full ArrayBuffer once and slices the remaining bundles in memory.
+  const bytes=new Map();
+  if(bundles.length){
+    const first=await stage.loadBundleBytes([bundles[0].id]);
+    for(const [k,v] of first)bytes.set(k,v);
+    if(bundles.length>1){
+      const rest=await stage.loadBundleBytes(bundles.slice(1).map(b=>b.id));
+      for(const [k,v] of rest)bytes.set(k,v);
+    }
+  }
   const entries=bundles.map(meta=>({id:meta.id,group:meta.group,lines:decodeAtlasBundle({...meta,offset:0},bytes.get(meta.id))}));
   const entry=buildLayer(packStreamlines(entries));
   layers.set(hemi,entry);return entry;

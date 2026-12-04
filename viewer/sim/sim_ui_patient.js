@@ -20,14 +20,17 @@ export const DEFICIT_OPTION_BY_ID = Object.freeze(
 
 export const DEFICIT_TAG_SUGGESTIONS = Object.freeze({
   speech_arrest: 'Speech Arrest',
+  anomia: 'Anomia / Lexical Access',
   semantic_paraphasia: 'Semantic Paraphasia',
   phonological_paraphasia: 'Phonological Paraphasia',
   articulatory_slur: 'Articulatory Slur',
   motor_arrest: 'Initiation Arrest',
+  motor_clonic: 'Motor / MEP',
   mep_twitch: 'Motor / MEP',
+  sensory_paresthesia: 'Sensory Paresthesia',
   neglect_shift: 'Neglect Shift',
   visual_miss: 'Visual Field Cut',
-  hesitation: 'Speech Arrest',
+  hesitation: 'Anomia / Lexical Access',
   normal: 'Negative Site',
 });
 
@@ -39,6 +42,18 @@ export function createPatientController({
   onSuggestTagLabel,
   seed = 1337,
 }) {
+  const patientPanel = $('patientPanel');
+  if (patientPanel && !patientPanel.firstElementChild) {
+    patientPanel.innerHTML =
+      '<section class="sim-card sim-patient-card">' +
+      '<header class="sim-card-head"><h2 class="sim-card-title">Patient &amp; Neuropsychologist</h2><button type="button" id="audioToggle" class="sim-audio-btn" aria-pressed="false" title="Toggle Web Audio metronome and simulated patient speech">Audio: Off</button></header>' +
+      '<div class="sim-control-block"><div class="sim-control-head"><label for="activeTaskSelect">Active Mapping Task</label><span id="taskScopeNote" class="hud-sub">Selected battery</span></div><select id="activeTaskSelect" class="sim-select" aria-label="Active intraoperative mapping task"></select></div>' +
+      '<div id="stimulusCard" class="sim-stimulus-card" aria-live="polite"><div class="sim-stimulus-head"><span id="stimulusTaskName" class="sim-stimulus-task">Pre-Op Battery Pending</span><button type="button" id="nextTrialBtn" class="sim-btn-tiny">Next Item</button></div><div id="stimulusVisual" class="sim-stimulus-visual"><p class="sim-help">Confirm your pre-operative mapping battery to begin live patient presentation.</p></div><div class="sim-pacing-wrap"><div class="sim-pacing-head"><span class="hud-sub">4-Second DES Pacing Metronome</span><output id="pacingLabel" class="hud-mono">0.0 / 4.0 s</output></div><div class="sim-pacing-track" aria-hidden="true"><span id="pacingBarFill" class="sim-pacing-fill"></span></div></div></div>' +
+      '<div id="deficitClassifier" class="sim-classifier-box" hidden><div class="sim-feed-head"><h3 class="sim-subhead">Call the Deficit</h3><span id="classifierPromptNote" class="hud-sub">Classify patient response</span></div><div id="deficitClassifierChips" class="sim-classifier-chips" role="group" aria-label="Classify observed intraoperative deficit"></div><p id="classifierFeedback" class="sim-help" role="status" aria-live="polite" hidden></p></div>' +
+      '<div class="sim-feed-section"><div class="sim-feed-head"><h3 class="sim-subhead">Patient Response Transcript</h3><span id="lastResponseBadge" class="sim-resp-badge" data-status="normal">Ready</span></div><ol id="responseFeed" class="sim-response-feed" aria-live="polite" aria-label="Simulated patient responses"></ol></div>' +
+      '<div class="sim-tags-section"><div class="sim-feed-head"><h3 class="sim-subhead">Placed Sterile Tags</h3><span id="tagsHint" class="hud-sub">2/3 positive confirms site</span></div><ul id="tagsList" class="sim-tags-list" aria-label="Sterile surgical tags placed on cortex"><li class="sim-tags-empty">No sterile tags placed yet.</li></ul></div>' +
+      '</section>';
+  }
   const audioToggleBtn = $('audioToggle');
   const activeTaskSelect = $('activeTaskSelect');
   const taskScopeNote = $('taskScopeNote');
@@ -127,11 +142,17 @@ export function createPatientController({
     }
   }
 
+  function makeTrial(state, taskId, idx) {
+    return createTrialPrompt(taskId, idx, {
+      targetQuadrant: state?.scenario?.visual_field_target_quadrant,
+    });
+  }
+
   function loadCurrentTrial(state) {
     const s = state || latestState;
     if (!s) return;
     const taskId = s.activeTaskId || s.selectedTaskIds[0] || DULIP_TASKS[0].id;
-    currentTrial = createTrialPrompt(taskId, currentTrialIndex);
+    currentTrial = makeTrial(s, taskId, currentTrialIndex);
     pacingSec = 0;
     renderStimulusCard(s);
   }
@@ -142,14 +163,14 @@ export function createPatientController({
       stimulusVisual.replaceChildren();
       const p = document.createElement('p');
       p.className = 'sim-help';
-      p.textContent = 'Select your pre-op DuLIP tasks on the left and click "Start Cortical Mapping" to present live stimuli.';
+      p.textContent = 'Select your pre-op mapping tasks on the left and click "Start Cortical Mapping" to present live stimuli.';
       stimulusVisual.appendChild(p);
       return;
     }
     const taskId = state.activeTaskId || state.selectedTaskIds[0] || DULIP_TASKS[0].id;
     const task = getDulipTaskById(taskId) || DULIP_TASKS[0];
     if (!currentTrial || currentTrial.taskId !== task.id) {
-      currentTrial = createTrialPrompt(task.id, currentTrialIndex);
+      currentTrial = makeTrial(state, task.id, currentTrialIndex);
     }
     stimulusTaskName.textContent = task.name;
     renderDulipStimulusVisual(stimulusVisual, {
@@ -188,12 +209,15 @@ export function createPatientController({
     const mepPos = Boolean(res.mepReadout?.mepTriggered ?? res.mepReadout?.positive);
     const mepDist = res.mepReadout?.minDistanceMm ?? res.mepReadout?.estimatedDistanceMm;
     const mepDistText = Number.isFinite(Number(mepDist)) ? `${Number(mepDist).toFixed(1)} mm` : `≤${res.amplitudeMa.toFixed(1)} mm`;
-    const mepDetail = res.mepReadout ? ` · CST ${mepPos ? `MEP + (${mepDistText})` : 'no MEP'}` : '';
+    const gradedMep = res.mepReadout?.gradedSummary
+      ? ` · ${res.mepReadout.gradedSummary}`
+      : (res.mepReadout ? ` · ${mepPos ? `MEP + at ${res.amplitudeMa.toFixed(1)} mA (est. ≤${res.amplitudeMa.toFixed(1)} mm)` : `No MEP at ${res.amplitudeMa.toFixed(1)} mA`}` : '');
+    const practiceMep = res.mepReadout ? ` · CST ${mepPos ? `MEP + (${mepDistText})` : 'no MEP'}` : '';
 
     if (nextState.mode === 'graded') {
       appendFeedEntry(nextState, {
         kind: 'event',
-        meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA · ${resp.latencyMs} ms${res.mode === 'taniguchi_hf' ? mepDetail : ''}`,
+        meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA · ${resp.latencyMs} ms${res.mode === 'taniguchi_hf' ? gradedMep : ''}`,
         text: resp.blindDisplayText || resp.text,
         statusLabel: 'Observe & Call',
         statusKind: 'pending',
@@ -207,7 +231,7 @@ export function createPatientController({
         const isMep = res.deficitType === 'mep_twitch';
         appendFeedEntry(nextState, {
           kind: isMep ? 'mep' : 'deficit',
-          meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA · ${resp.latencyMs} ms${mepDetail}${trialBadge}`,
+          meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA · ${resp.latencyMs} ms${practiceMep}${trialBadge}`,
           text: `${resp.blindDisplayText || resp.text}${resp.diagnosticHint ? ` — ${resp.diagnosticHint}` : ''}`,
           statusLabel: isMep ? 'MEP +' : res.deficitType.replaceAll('_', ' '),
           statusKind: isMep ? 'mep' : 'deficit',
@@ -215,7 +239,7 @@ export function createPatientController({
       } else {
         appendFeedEntry(nextState, {
           kind: 'normal',
-          meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA · ${resp.latencyMs} ms${mepDetail}`,
+          meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA · ${resp.latencyMs} ms${practiceMep}`,
           text: `${resp.blindDisplayText || resp.text}${resp.diagnosticHint ? ` — ${resp.diagnosticHint}` : ''}`,
           statusLabel: resp.status === 'hesitation' ? 'Hesitation' : 'Normal',
           statusKind: resp.status === 'hesitation' ? 'hesitation' : 'normal',
@@ -224,7 +248,7 @@ export function createPatientController({
     }
 
     currentTrialIndex += 1;
-    currentTrial = createTrialPrompt(taskId, currentTrialIndex);
+    currentTrial = makeTrial(nextState, taskId, currentTrialIndex);
     renderStimulusCard(nextState);
   }
 
@@ -273,7 +297,7 @@ export function createPatientController({
       activeTaskSelect.value = state.activeTaskId;
     }
     taskScopeNote.textContent = state.mode === 'practice'
-      ? 'Practice: all 8 DuLIP tasks'
+      ? 'Practice: all 8 mapping tasks'
       : `Selected battery (${state.selectedTaskIds.length})`;
   }
 
@@ -317,7 +341,8 @@ export function createPatientController({
       info.className = 'sim-tag-info';
       const lbl = document.createElement('span');
       lbl.className = 'sim-tag-label';
-      lbl.textContent = `${tag.label}${tag.confirmed ? ' ✓' : ''}`;
+      const showVerify = state.mode === 'practice' || state.stage === 'DEBRIEF';
+      lbl.textContent = `${tag.label}${showVerify && tag.confirmed ? ' ✓' : ''}`;
       const sub = document.createElement('span');
       sub.className = 'sim-tag-sub';
       sub.textContent = `${state.mode === 'practice' || state.stage === 'DEBRIEF' ? (tag.tractId || tag.stage) : tag.stage} · ${formatCoords(tag.point3)}`;

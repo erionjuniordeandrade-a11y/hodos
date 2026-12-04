@@ -15,6 +15,7 @@ export {
   MAX_BRAIN_SHIFT_MM,
   DEFICIT_TYPES,
   DEFAULT_TASK_TIME_COSTS,
+  computeEffectiveBatteryCost,
   normalizeSeed,
   nextRandom,
   createSeededRng,

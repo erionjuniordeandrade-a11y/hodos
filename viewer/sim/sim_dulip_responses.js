@@ -1,225 +1,5 @@
-// DuLIP trial prompt banks and deterministic awake patient response generator
-// (including blind raw OR observation output for Graded Mode and clinical teaching hints).
-
-const COUNTING_TRIALS = Object.freeze([
-  { promptLabel: 'Count 1 → 5', sequence: ['1', '2', '3', '4', '5'], expectedResponse: '1, 2, 3, 4, 5' },
-  { promptLabel: 'Count 6 → 10', sequence: ['6', '7', '8', '9', '10'], expectedResponse: '6, 7, 8, 9, 10' },
-  { promptLabel: 'Count 11 → 15', sequence: ['11', '12', '13', '14', '15'], expectedResponse: '11, 12, 13, 14, 15' },
-  { promptLabel: 'Count 1 → 5', sequence: ['1', '2', '3', '4', '5'], expectedResponse: '1, 2, 3, 4, 5' },
-]);
-
-const DO80_TRIALS = Object.freeze([
-  {
-    target: 'Cat', category: 'Animal', icon: 'cat',
-    svgPath: 'M12 28 L16 14 L22 20 L34 20 L40 14 L44 28 C44 37 37 42 28 42 C19 42 12 37 12 28 Z M21 29 A2 2 0 1 0 21 29.1 M35 29 A2 2 0 1 0 35 29.1',
-    semanticFoil: 'Dog', phonologicalFoil: 'Cap... tat',
-  },
-  {
-    target: 'Hammer', category: 'Tool', icon: 'hammer',
-    svgPath: 'M14 16 L36 16 L40 20 L36 24 L29 24 L29 44 L23 44 L23 24 L14 24 Z',
-    semanticFoil: 'Wrench', phonologicalFoil: 'Ham-pler',
-  },
-  {
-    target: 'Anchor', category: 'Maritime', icon: 'anchor',
-    svgPath: 'M28 11 A4 4 0 1 0 28 19 A4 4 0 1 0 28 11 M28 19 L28 43 M18 24 L38 24 M14 33 C15 41 21 44 28 44 C35 44 41 41 42 33',
-    semanticFoil: 'Boat', phonologicalFoil: 'Am-kor',
-  },
-  {
-    target: 'Scissors', category: 'Tool', icon: 'scissors',
-    svgPath: 'M17 17 A5 5 0 1 0 17 27 A5 5 0 1 0 17 17 M17 31 A5 5 0 1 0 17 41 A5 5 0 1 0 17 31 M22 23 L42 36 M22 35 L42 22',
-    semanticFoil: 'Knife', phonologicalFoil: 'Siz-lers',
-  },
-  {
-    target: 'Umbrella', category: 'Object', icon: 'umbrella',
-    svgPath: 'M10 27 C12 16 20 12 28 12 C36 12 44 16 46 27 Z M28 27 L28 40 C28 43 24 44 22 41',
-    semanticFoil: 'Raincoat', phonologicalFoil: 'Um-bel-da',
-  },
-  {
-    target: 'Clock', category: 'Object', icon: 'clock',
-    svgPath: 'M28 10 A18 18 0 1 0 28 46 A18 18 0 1 0 28 10 M28 28 L28 17 M28 28 L36 31',
-    semanticFoil: 'Calendar', phonologicalFoil: 'Krock',
-  },
-  {
-    target: 'Lighthouse', category: 'Structure', icon: 'lighthouse',
-    svgPath: 'M24 16 L32 16 L35 44 L21 44 Z M23 16 L28 10 L33 16 M14 14 L20 15 M36 15 L42 14',
-    semanticFoil: 'Bridge', phonologicalFoil: 'Light-mouse',
-  },
-  {
-    target: 'Bicycle', category: 'Vehicle', icon: 'bicycle',
-    svgPath: 'M16 36 A7 7 0 1 0 16 36.1 M40 36 A7 7 0 1 0 40 36.1 M16 36 L26 24 L37 24 L40 36 M26 24 L29 36 L16 36',
-    semanticFoil: 'Motorcycle', phonologicalFoil: 'Bi-si-kelp',
-  },
-]);
-
-const PPTT_TRIALS = Object.freeze([
-  { cue: 'Pyramid', choices: ['Palm tree', 'Pine tree'], correctIndex: 0, wrongChoice: 'Pine tree' },
-  { cue: 'Spectacles', choices: ['Eye', 'Ear'], correctIndex: 0, wrongChoice: 'Ear' },
-  { cue: 'Eskimo', choices: ['Tent', 'Igloo'], correctIndex: 1, wrongChoice: 'Tent' },
-  { cue: 'Saddle', choices: ['Horse', 'Goat'], correctIndex: 0, wrongChoice: 'Goat' },
-  { cue: 'Envelope', choices: ['Stove', 'Mailbox'], correctIndex: 1, wrongChoice: 'Stove' },
-  { cue: 'Windmill', choices: ['Tulip', 'Cactus'], correctIndex: 0, wrongChoice: 'Cactus' },
-  { cue: 'Clown', choices: ['Circus tent', 'Hospital'], correctIndex: 0, wrongChoice: 'Hospital' },
-  { cue: 'Acorn', choices: ['Shark', 'Squirrel'], correctIndex: 1, wrongChoice: 'Shark' },
-]);
-
-const REPETITION_TRIALS = Object.freeze([
-  { word: 'Catastrophe', phonologicalError: 'Ca-tas-to-fee... ca-trap-stree' },
-  { word: 'Electricity', phonologicalError: 'E-lek-tri-ti-sy' },
-  { word: 'Artillery', phonologicalError: 'Ar-til-er-lee... ar-tril-ery' },
-  { word: 'Refrigerator', phonologicalError: 'Re-fri-jer-la-tor' },
-  { word: 'Thermometer', phonologicalError: 'Ther-mo-ne-ter' },
-  { word: 'Perpendicular', phonologicalError: 'Per-pen-di-ku-lar... per-den-pik-ular' },
-]);
-
-const LINE_BISECTION_TRIALS = Object.freeze([
-  { lineWidthPct: 76, trueCenterPct: 50, label: 'Horizontal bar A (18 cm)' },
-  { lineWidthPct: 68, trueCenterPct: 50, label: 'Horizontal bar B (16 cm)' },
-  { lineWidthPct: 84, trueCenterPct: 50, label: 'Horizontal bar C (20 cm)' },
-  { lineWidthPct: 72, trueCenterPct: 50, label: 'Horizontal bar D (17 cm)' },
-]);
-
-const MOTOR_TRIALS = Object.freeze([
-  { pattern: 'Contralateral index–thumb opposition', cadenceBpm: 90, cueText: 'Tap steady rhythm (1.5 Hz)' },
-  { pattern: 'Contralateral wrist flexion–extension', cadenceBpm: 84, cueText: 'Smooth alternating flexion' },
-  { pattern: 'Contralateral 4-finger sequential tap', cadenceBpm: 96, cueText: 'Keep even finger sequence' },
-]);
-
-const DOUBLE_TASK_TRIALS = Object.freeze([
-  {
-    motorCue: 'Continuous contralateral arm flexion',
-    cognitiveCue: 'Name object: "Bridge" + report left border',
-    expectedResponse: 'Steady arm cadence + "This is a bridge" (midline centered)',
-    semanticFoil: 'Steady pause... "tunnel?" (arm cadence slowed)',
-  },
-  {
-    motorCue: 'Rhythmic finger opposition',
-    cognitiveCue: 'Bisect line while counting 1–5',
-    expectedResponse: 'Even tapping + centered mark + "1, 2, 3, 4, 5"',
-    semanticFoil: 'Tapping stalled + rightward shift',
-  },
-  {
-    motorCue: 'Alternating wrist rotation',
-    cognitiveCue: 'Name object: "Violin" + maintain rhythm',
-    expectedResponse: 'Smooth wrist rotation + "This is a violin"',
-    semanticFoil: 'Rotation arrested + delayed "guitar"',
-  },
-]);
-
-const VISUAL_QUADRANT_TRIALS = Object.freeze([
-  { fovealItem: 'Key', peripheralItem: 'Star', quadrant: 'Contralateral Superior', quadrantKey: 'upper_contra' },
-  { fovealItem: 'Cup', peripheralItem: 'Leaf', quadrant: 'Contralateral Superior', quadrantKey: 'upper_contra' },
-  { fovealItem: 'Bell', peripheralItem: 'Fish', quadrant: 'Contralateral Inferior', quadrantKey: 'lower_contra' },
-  { fovealItem: 'Book', peripheralItem: 'Moon', quadrant: 'Contralateral Superior', quadrantKey: 'upper_contra' },
-]);
-
-/** Build a structured visual prompt for a resolved DuLIP task object and trial index. */
-export function buildTrialPrompt(task, trialIndex = 0) {
-  const idx = Math.abs(Math.trunc(Number(trialIndex) || 0));
-  const base = {
-    taskId: task.id,
-    trialIndex: idx,
-    stimulusType: task.stimulusType,
-    pacingSec: task.pacingSec,
-    carrierPhrase: task.carrierPhrase,
-  };
-
-  switch (task.id) {
-    case 'counting': {
-      const item = COUNTING_TRIALS[idx % COUNTING_TRIALS.length];
-      return {
-        ...base,
-        title: item.promptLabel,
-        sequence: [...item.sequence],
-        expectedResponse: item.expectedResponse,
-      };
-    }
-    case 'do80_naming': {
-      const item = DO80_TRIALS[idx % DO80_TRIALS.length];
-      return {
-        ...base,
-        title: item.target,
-        target: item.target,
-        category: item.category,
-        icon: item.icon,
-        svgPath: item.svgPath,
-        semanticFoil: item.semanticFoil,
-        phonologicalFoil: item.phonologicalFoil,
-        expectedResponse: `This is a ${item.target.toLowerCase()}.`,
-        carrierPhrase: 'This is a...',
-      };
-    }
-    case 'pptt_semantic': {
-      const item = PPTT_TRIALS[idx % PPTT_TRIALS.length];
-      return {
-        ...base,
-        title: `${item.cue} → ${item.choices[0]} vs ${item.choices[1]}`,
-        cue: item.cue,
-        choices: [...item.choices],
-        correctIndex: item.correctIndex,
-        correctChoice: item.choices[item.correctIndex],
-        wrongChoice: item.wrongChoice,
-        expectedResponse: `${item.cue} goes with ${item.choices[item.correctIndex]}.`,
-      };
-    }
-    case 'repetition_phonological': {
-      const item = REPETITION_TRIALS[idx % REPETITION_TRIALS.length];
-      return {
-        ...base,
-        title: item.word,
-        targetWord: item.word,
-        phonologicalError: item.phonologicalError,
-        expectedResponse: item.word,
-        carrierPhrase: 'Repeat aloud:',
-      };
-    }
-    case 'line_bisection': {
-      const item = LINE_BISECTION_TRIALS[idx % LINE_BISECTION_TRIALS.length];
-      return {
-        ...base,
-        title: item.label,
-        lineWidthPct: item.lineWidthPct,
-        trueCenterPct: item.trueCenterPct,
-        expectedResponse: 'Midpoint marked accurately (within ±3% of center).',
-      };
-    }
-    case 'finger_tapping': {
-      const item = MOTOR_TRIALS[idx % MOTOR_TRIALS.length];
-      return {
-        ...base,
-        title: item.pattern,
-        pattern: item.pattern,
-        cadenceBpm: item.cadenceBpm,
-        cueText: item.cueText,
-        expectedResponse: 'Steady contralateral motor cadence preserved.',
-      };
-    }
-    case 'double_task': {
-      const item = DOUBLE_TASK_TRIALS[idx % DOUBLE_TASK_TRIALS.length];
-      return {
-        ...base,
-        title: `${item.motorCue} + ${item.cognitiveCue}`,
-        motorCue: item.motorCue,
-        cognitiveCue: item.cognitiveCue,
-        expectedResponse: item.expectedResponse,
-        semanticFoil: item.semanticFoil,
-      };
-    }
-    case 'visual_field_naming': {
-      const item = VISUAL_QUADRANT_TRIALS[idx % VISUAL_QUADRANT_TRIALS.length];
-      return {
-        ...base,
-        title: `${item.fovealItem} (center) + ${item.peripheralItem} (${item.quadrant})`,
-        fovealItem: item.fovealItem,
-        peripheralItem: item.peripheralItem,
-        quadrant: item.quadrant,
-        quadrantKey: item.quadrantKey,
-        expectedResponse: `Center: ${item.fovealItem}; ${item.quadrant}: ${item.peripheralItem}.`,
-      };
-    }
-    default:
-      return { ...base, title: task.name, expectedResponse: 'Normal baseline response.' };
-  }
-}
+// Deterministic awake patient response generator (raw blind OR observation text
+// for Graded Mode + clinical teaching hints for Practice Mode & Debrief).
 
 function buildBlindNormalText(prompt, neglectOffsetPct) {
   switch (prompt.taskId) {
@@ -236,7 +16,7 @@ function buildBlindNormalText(prompt, neglectOffsetPct) {
       return `Patient marks near the middle (${sign}${neglectOffsetPct ?? 0}%): "Right here looks centered."`;
     }
     case 'finger_tapping':
-      return 'Patient maintains steady contralateral hand rhythm without pause.';
+      return 'Patient maintains steady contralateral limb movement without pause.';
     case 'double_task':
       return `Patient keeps steady arm movement: "${prompt.expectedResponse}"`;
     case 'visual_field_naming':
@@ -247,8 +27,8 @@ function buildBlindNormalText(prompt, neglectOffsetPct) {
 }
 
 /**
- * Generate a simulated awake patient response with both raw blind OR observation
- * (`blindDisplayText`, never leaking technical labels/tract names) and teaching metadata.
+ * Generate a simulated awake patient response with raw blind OR observation
+ * (`blindDisplayText`, never leaking technical labels/tract names) and clinical hint.
  */
 export function buildPatientResponse({
   prompt,
@@ -305,7 +85,7 @@ export function buildPatientResponse({
       return {
         text: prefix,
         blindDisplayText: blind,
-        diagnosticHint: 'Speech arrest / initiation block — typical of ventral premotor (SLF III) or SMA/pars opercularis (FAT) disruption.',
+        diagnosticHint: 'Speech arrest / initiation block — ventral premotor (SLF III) or SMA/pars opercularis (FAT).',
         status: 'speech_arrest',
         latencyMs: Math.round(baseLatency + 2400),
         speechText: '',
@@ -317,7 +97,7 @@ export function buildPatientResponse({
         return {
           text: `Selected "${wrong}" instead of "${prompt.correctChoice}" (semantic association error)`,
           blindDisplayText: `Patient points to "${wrong}": "${prompt.cue} goes with ${wrong.toLowerCase()}."`,
-          diagnosticHint: `Semantic paraphasia / non-verbal association error (chose "${wrong}" for "${prompt.cue}") — ventral semantic stream (IFOF).`,
+          diagnosticHint: `Semantic association error (chose "${wrong}" for "${prompt.cue}") — ventral IFOF.`,
           status: 'semantic_paraphasia',
           latencyMs: Math.round(baseLatency + 920),
           speechText: `${prompt.cue} goes with ${wrong}.`,
@@ -327,18 +107,18 @@ export function buildPatientResponse({
       return {
         text: `"This is a… ${foil.toLowerCase()}" (semantic paraphasia for ${prompt.target ?? 'target'})`,
         blindDisplayText: `Patient looks at the picture and says: "This is a… ${foil.toLowerCase()}."`,
-        diagnosticHint: `Semantic paraphasia ("${foil}" substituted for "${prompt.target ?? 'target'}") — ventral semantic pathway (IFOF).`,
+        diagnosticHint: `Semantic paraphasia ("${foil}" substituted for "${prompt.target ?? 'target'}") — ventral IFOF.`,
         status: 'semantic_paraphasia',
         latencyMs: Math.round(baseLatency + 860),
         speechText: `This is a ${foil.toLowerCase()}.`,
       };
     }
     case 'phonological_paraphasia': {
-      const distorted = prompt.phonologicalError ?? prompt.phonologicalFoil ?? 'pa-ta-stra-fee';
+      const distorted = prompt.phonologicalError ?? prompt.phonologicalFoil ?? 'bra-ti-no';
       return {
         text: `"${distorted}" (phonemic paraphasia)`,
         blindDisplayText: `Patient stumbles over the sounds: "${distorted}."`,
-        diagnosticHint: 'Phonological paraphasia — syllable/phoneme distortion along the dorsal arcuate fasciculus (AF) loop.',
+        diagnosticHint: 'Phonological paraphasia — syllable/phoneme distortion along dorsal AF / SLF III.',
         status: 'phonological_paraphasia',
         latencyMs: Math.round(baseLatency + 780),
         speechText: distorted,
@@ -349,13 +129,23 @@ export function buildPatientResponse({
       return {
         text: `"Th-th... ${String(target).slice(0, 4).toLowerCase()}… [slurred dysarthria]"`,
         blindDisplayText: `Patient speaks thickly with stiff lip movement: "Th-th… ${String(target).slice(0, 4).toLowerCase()}…"`,
-        diagnosticHint: 'Articulatory slur / dysarthria — disruption of speech-motor execution (SLF III / ventral premotor).',
+        diagnosticHint: 'Articulatory slur / dysarthria — speech-motor execution (SLF III / vPMC).',
         status: 'articulatory_slur',
         latencyMs: Math.round(baseLatency + 950),
         speechText: `Uh... ${target}`,
       };
     }
     case 'neglect_shift': {
+      if (prompt.taskId === 'double_task') {
+        return {
+          text: 'Stopped moving contralateral left arm during naming — unaware limb dropped (extinction/neglect)',
+          blindDisplayText: 'Patient keeps naming while contralateral left arm drops and stops moving — seems unaware the limb stopped.',
+          diagnosticHint: 'Contralateral motor extinction / hemispatial neglect under dual-task load (right SLF II / III).',
+          status: 'neglect_shift',
+          latencyMs: Math.round(baseLatency + 540),
+          speechText: 'Wait—did I stop moving my arm?',
+        };
+      }
       const neglectOffsetPct = +(16 + rng() * 16 + clampedFatigue * 6).toFixed(1);
       return {
         text: `Marked +${neglectOffsetPct}% rightward of true center — left hemispatial neglect shift`,
@@ -367,22 +157,41 @@ export function buildPatientResponse({
         speechText: 'Right here... that looks like the middle.',
       };
     }
-    case 'motor_arrest':
+    case 'anomia':
       return {
-        text: 'Contralateral motor arrest — finger tapping / arm cadence abruptly stalled',
-        blindDisplayText: 'Contralateral fingers freeze mid-rhythm. Patient: "My hand feels heavy — it won\'t move."',
-        diagnosticHint: 'Motor or sensorimotor cadence arrest — watch SMA/callosal initiation versus primary sensory/pyramidal boundary.',
-        status: 'motor_arrest',
-        latencyMs: Math.round(baseLatency + 620),
-        speechText: 'My hand feels heavy... I cannot move my fingers.',
+        text: 'Anomia — fluent carrier phrase with inability to retrieve target noun',
+        blindDisplayText: 'Patient: "This is a… uh… I know it, it\'s on the tip of my tongue…"',
+        diagnosticHint: 'Anomia / lexical access block with intact carrier phrase — basal/posterior temporal ILF or IFOF.',
+        status: 'anomia',
+        latencyMs: Math.round(baseLatency + 1400),
+        speechText: 'This is a... uh... I know it, it is on the tip of my tongue.',
+      };
+    case 'sensory_paresthesia':
+      return {
+        text: 'Contralateral sensory paresthesia — tingling and pins-and-needles in fingers and palm',
+        blindDisplayText: 'Patient: "Tingling and pins-and-needles across my contralateral fingers and palm."',
+        diagnosticHint: 'Somatosensory paresthesia along thalamocortical sensory radiation (TR_S), distinct from CST motor arrest.',
+        status: 'sensory_paresthesia',
+        latencyMs: Math.round(baseLatency + 420),
+        speechText: 'Tingling and pins-and-needles across my contralateral fingers and palm.',
+      };
+    case 'motor_arrest':
+    case 'motor_clonic':
+      return {
+        text: 'Involuntary rhythmic clonic twitching / arrest of contralateral hand',
+        blindDisplayText: 'Contralateral hand freezes with brief involuntary rhythmic jerking. Patient: "My fingers won\'t cooperate—they\'re stiffening."',
+        diagnosticHint: 'Positive motor/clonic response or NMN cadence arrest — distinguish pyramidal CST from SMA/NMN.',
+        status: deficitType === 'motor_clonic' ? 'motor_clonic' : 'motor_arrest',
+        latencyMs: Math.round(baseLatency + 520),
+        speechText: 'My fingers will not cooperate—they feel stiff.',
       };
     case 'visual_miss': {
       const fov = prompt.fovealItem ?? 'center item';
-      const quad = prompt.quadrant ?? 'contralateral quadrant';
+      const quad = prompt.quadrant ?? 'contralateral visual field';
       return {
         text: `Named center "${fov}", missed ${quad} target ("grey shadow / flashing blur")`,
         blindDisplayText: `Patient: "I see the ${fov.toLowerCase()} in the middle, but the side corner went dark and fuzzy — I can't tell what's there."`,
-        diagnosticHint: `Contralateral visual quadrant deficit (${quad}) — optic radiation / Meyer's loop boundary.`,
+        diagnosticHint: `Contralateral visual field deficit (${quad}) — optic radiation boundary.`,
         status: 'visual_miss',
         latencyMs: Math.round(baseLatency + 680),
         speechText: `I see the ${fov.toLowerCase()}, but the corner went blurry and dark.`,

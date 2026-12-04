@@ -9,8 +9,9 @@ import {
   validateScenario,
   buildTumorVoxelGrid,
 } from '../../viewer/sim/sim_scenarios.js';
-import { DULIP_TASKS, getDulipTaskById } from '../../viewer/sim/sim_dulip.js';
+import { DULIP_TASKS, computeBatteryBudgetCost } from '../../viewer/sim/sim_dulip.js';
 import {
+  MRI_PREVIEW_LEGEND,
   parseT1Header,
   extractMriSlice,
   loadT1Template,
@@ -80,7 +81,21 @@ test('SCENARIOS exposes all 4 canonical cases and passes schema validation', () 
       scenario.tumor_mesh.voxels.length >= 30 && scenario.tumor_mesh.voxels.length <= 70,
       `${id} voxel count should be 30..70, got ${scenario.tumor_mesh.voxels.length}`,
     );
+    const copy = `${scenario.clinical_vignette} ${scenario.learning_objectives.join(' ')}`;
+    assert.equal(/low-frequency bipolar des/i.test(copy), false, `${id} should clarify 60 Hz bipolar DES (LF-DES)`);
+    assert.match(scenario.clinical_vignette, /fictional teaching case/i);
+    assert.match(scenario.clinical_vignette, /presumed low-grade glioma/i);
+    assert.equal(/WHO Grade 2|oligodendroglioma/i.test(scenario.clinical_vignette), false);
   }
+
+  const rightParietal = getScenarioById('right-parietal');
+  assert.equal(rightParietal.tract_thresholds.TR_S_R.deficitType, 'sensory_paresthesia');
+  assert.equal(rightParietal.visual_field_target_quadrant, 'lower_left');
+
+  const postTemp = getScenarioById('left-posterior-temporal');
+  assert.equal(postTemp.tract_thresholds.ILF_L.deficitType, 'anomia');
+  const postTempText = JSON.stringify(postTemp);
+  assert.equal(/meyer/i.test(postTempText), false, 'left-posterior-temporal (y=-44) must not call posterior OR Meyer\'s loop');
 
   assert.equal(getScenarioById('nonexistent'), null);
   assert.equal(validateScenario(null).valid, false);
@@ -129,8 +144,8 @@ test('all 4 scenarios match real HCP1065 tracts.json + tracts.bin geometry and s
       const q = queryBundleSphere(entry.lines, site.point, 5);
       if (site.tractId === 'CC') {
         assert.ok(
-          q.minDistanceMm <= 3.5,
-          `${scenario.id} site ${site.id} (${site.tractId}) should be <=3.5 mm from CC, got ${q.minDistanceMm.toFixed(2)}`,
+          q.minDistanceMm <= 1.0 && q.fraction >= 0.06,
+          `${scenario.id} site ${site.id} (${site.tractId}) should lie on CC streamlines (>=6%, <=1 mm), got ${(q.fraction * 100).toFixed(1)}% / ${q.minDistanceMm.toFixed(2)} mm`,
         );
       } else {
         assert.ok(
@@ -140,20 +155,35 @@ test('all 4 scenarios match real HCP1065 tracts.json + tracts.bin geometry and s
       }
     }
 
-    const recCost = scenario.recommended_tasks.reduce(
-      (sum, tid) => sum + (getDulipTaskById(tid)?.timeCostSec ?? 0),
-      0,
-    );
-    const totalAllTasks = DULIP_TASKS.reduce((sum, t) => sum + t.timeCostSec, 0);
+    assert.equal(scenario.battery_budget_sec, 360);
+    const optBudget = computeBatteryBudgetCost(scenario.optimal_loadout);
+    const allBudget = computeBatteryBudgetCost(DULIP_TASKS.map((t) => t.id));
     assert.ok(
-      recCost <= scenario.battery_budget_sec,
-      `${scenario.id} recommended tasks (${recCost}s) must fit battery budget (${scenario.battery_budget_sec}s)`,
+      optBudget.effectiveCostSec <= 295 && optBudget.effectiveCostSec <= scenario.battery_budget_sec,
+      `${scenario.id} optimal_loadout (${optBudget.effectiveCostSec}s) must fit <=295/360 s`,
     );
     assert.ok(
-      totalAllTasks > scenario.battery_budget_sec,
-      `${scenario.id} battery budget (${scenario.battery_budget_sec}s) must enforce triage (< ${totalAllTasks}s)`,
+      allBudget.effectiveCostSec > scenario.battery_budget_sec,
+      `${scenario.id} battery budget (${scenario.battery_budget_sec}s) must enforce triage (< ${allBudget.effectiveCostSec}s)`,
     );
   }
+
+  const insular = getScenarioById('left-insular-opercular');
+  assert.deepEqual([...insular.recommended_tasks], [
+    'counting',
+    'do80_naming',
+    'pptt_semantic',
+    'repetition_phonological',
+    'finger_tapping',
+    'double_task',
+  ]);
+  assert.deepEqual([...insular.optimal_loadout], [
+    'counting',
+    'double_task',
+    'pptt_semantic',
+    'repetition_phonological',
+  ]);
+  assert.equal(computeBatteryBudgetCost(insular.optimal_loadout).effectiveCostSec, 275);
 });
 
 test('sim_mri_preview extracts real T1 tri-planar slices from template-t1.bin for all 4 scenarios', async () => {
@@ -215,7 +245,7 @@ test('sim_mri_preview extracts real T1 tri-planar slices from template-t1.bin fo
     }
   }
 
-  const makeMockCanvas = () => {
+  const makeMockCanvas = (size = 128) => {
     let draws = 0;
     const ctx = {
       fillStyle: '',
@@ -236,25 +266,38 @@ test('sim_mri_preview extracts real T1 tri-planar slices from template-t1.bin fo
       fillText() {},
     };
     return {
-      width: 128,
-      height: 128,
-      clientWidth: 128,
-      clientHeight: 128,
+      width: size,
+      height: size,
+      clientWidth: size,
+      clientHeight: size,
       getContext: (k) => (k === '2d' ? ctx : null),
       getDraws: () => draws,
     };
   };
 
-  const cAx = makeMockCanvas();
-  const cCor = makeMockCanvas();
-  const cSag = makeMockCanvas();
+  const cAx = makeMockCanvas(128);
+  const cCor = makeMockCanvas(128);
+  const cSag = makeMockCanvas(128);
   const rendered = renderTumorMriSlices(
     { ok: true, header, json: t1Json, volume: t1Vol },
     SCENARIOS[0],
     { axialCanvas: cAx, coronalCanvas: cCor, sagittalCanvas: cSag },
   );
   assert.equal(rendered.rendered, true);
+  assert.equal(rendered.legend, MRI_PREVIEW_LEGEND);
+  assert.match(MRI_PREVIEW_LEGEND, /Reference MNI152 T1w with illustrative lesion overlay/i);
   assert.ok(cAx.getDraws() > 0 && cCor.getDraws() > 0 && cSag.getDraws() > 0);
+
+  const cHiAx = makeMockCanvas(360);
+  const cHiCor = makeMockCanvas(360);
+  const cHiSag = makeMockCanvas(360);
+  const renderedHi = renderTumorMriSlices(
+    { ok: true, header, json: t1Json, volume: t1Vol },
+    SCENARIOS[0],
+    { axialCanvas: cHiAx, coronalCanvas: cHiCor, sagittalCanvas: cHiSag, highRes: true },
+  );
+  assert.equal(renderedHi.rendered, true);
+  assert.ok(cHiAx.getDraws() > 0 && cHiCor.getDraws() > 0 && cHiSag.getDraws() > 0);
 
   const fallback = renderTumorMriSlices(null, SCENARIOS[0], {
     axialCanvas: cAx,

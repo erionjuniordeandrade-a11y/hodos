@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
   DULIP_TASKS,
+  AWAKE_BATTERY_TASKS,
+  BATTERY_FRAMEWORK_LABEL,
+  MAPPING_BUDGET_NOTE,
   DEFICIT_CLASSIFICATION_OPTIONS,
+  applyDoubleTaskSwap,
+  computeBatteryBudgetCost,
   createTrialPrompt,
   generatePatientResponse,
   createSimAudio,
@@ -38,15 +43,18 @@ test('DULIP_TASKS catalog references real HCP1065 tracts and generates structure
     'do80_naming',
     'pptt_semantic',
     'repetition_phonological',
-    'line_bisection',
     'finger_tapping',
     'double_task',
+    'line_bisection',
     'visual_field_naming',
   ];
   assert.deepEqual(
     DULIP_TASKS.map((t) => t.id),
     expectedTasks,
   );
+  assert.equal(AWAKE_BATTERY_TASKS, DULIP_TASKS);
+  assert.match(BATTERY_FRAMEWORK_LABEL, /Montpellier/i);
+  assert.match(MAPPING_BUDGET_NOTE, /mapping-cycle/i);
 
   for (const task of DULIP_TASKS) {
     assert.equal(task.pacingSec, 4);
@@ -72,6 +80,64 @@ test('DULIP_TASKS catalog references real HCP1065 tracts and generates structure
   const pptt = createTrialPrompt('pptt_semantic', 0);
   assert.equal(pptt.cue, 'Pyramid');
   assert.deepEqual(pptt.choices, ['Palm tree', 'Pine tree']);
+  for (let i = 0; i < 8; i++) {
+    const p = createTrialPrompt('pptt_semantic', i);
+    assert.equal(/eskimo/i.test(JSON.stringify(p)), false);
+  }
+  for (let i = 0; i < 6; i++) {
+    const c = createTrialPrompt('counting', i);
+    assert.ok(c.sequence.every((n) => Number(n) >= 1 && Number(n) <= 10), `counting must stay in 1–10: ${c.sequence}`);
+  }
+  const rpVis = createTrialPrompt('visual_field_naming', 0, { targetQuadrant: 'lower_left' });
+  assert.equal(rpVis.quadrantKey, 'lower_left');
+  assert.match(rpVis.quadrant, /Left Inferior/i);
+
+  // Phonotactically valid pseudoword repetition (prevents lexical/semantic rescue)
+  const pseudo0 = createTrialPrompt('repetition_phonological', 0);
+  const pseudo1 = createTrialPrompt('repetition_phonological', 1);
+  assert.equal(pseudo0.isPseudoword, true);
+  assert.equal(pseudo0.targetWord, 'blatrimo');
+  assert.equal(pseudo1.targetWord, 'paltrena');
+  assert.equal(DULIP_TASKS.find((t) => t.id === 'repetition_phonological')?.shortName, 'Pseudowords');
+  assert.equal(DULIP_TASKS.find((t) => t.id === 'double_task')?.badge, 'Replaces #2 + #5');
+  assert.match(DULIP_TASKS.find((t) => t.id === 'finger_tapping')?.clinicalNote ?? '', /negative motor network/i);
+
+  // Double-Task auto-swap & synergy budget math (95 s vs 75 + 50 = 125 s, saving 30 s)
+  const swappedIn = applyDoubleTaskSwap(
+    ['counting', 'do80_naming', 'pptt_semantic', 'repetition_phonological', 'finger_tapping'],
+    'double_task',
+    true,
+  );
+  assert.deepEqual(swappedIn, ['counting', 'pptt_semantic', 'repetition_phonological', 'double_task']);
+
+  const swappedOut = applyDoubleTaskSwap(swappedIn, 'do80_naming', true);
+  assert.deepEqual(swappedOut, ['counting', 'pptt_semantic', 'repetition_phonological', 'do80_naming']);
+
+  const optimal = computeBatteryBudgetCost(['counting', 'double_task', 'pptt_semantic', 'repetition_phonological']);
+  assert.equal(optimal.effectiveCostSec, 275);
+  assert.match(optimal.synergyNote, /saves 30 s/i);
+
+  const deduped = computeBatteryBudgetCost([
+    'counting',
+    'do80_naming',
+    'pptt_semantic',
+    'repetition_phonological',
+    'finger_tapping',
+    'double_task',
+  ]);
+  assert.equal(deduped.rawCostSec, 400);
+  assert.equal(deduped.mergeSavingsSec, 125);
+  assert.equal(deduped.effectiveCostSec, 275);
+
+  const standalone = computeBatteryBudgetCost([
+    'counting',
+    'do80_naming',
+    'pptt_semantic',
+    'repetition_phonological',
+    'finger_tapping',
+  ]);
+  assert.equal(standalone.mergeSavingsSec, 0);
+  assert.equal(standalone.effectiveCostSec, 305);
 });
 
 test('generatePatientResponse distinguishes positive deficits, false negatives, and fatigue deterministically', () => {
@@ -128,6 +194,8 @@ test('generatePatientResponse distinguishes positive deficits, false negatives, 
     'motor_arrest',
     'visual_miss',
     'mep_twitch',
+    'anomia',
+    'sensory_paresthesia',
     'hesitation',
   ]) {
     const r = generatePatientResponse({
@@ -141,7 +209,23 @@ test('generatePatientResponse distinguishes positive deficits, false negatives, 
     assert.equal(r.status, deficit);
     assert.ok(r.latencyMs > 0);
     assert.ok(typeof r.text === 'string' && r.text.length > 0);
+    if (deficit === 'motor_arrest') {
+      assert.equal(/HF monopolar MEP/i.test(r.text), false);
+      assert.match(r.text, /clonic twitching/i);
+    }
   }
+
+  // Double-task neglect describes arm extinction without line-bisection offset
+  const dtNeglect = generatePatientResponse({
+    taskId: 'double_task',
+    trial: createTrialPrompt('double_task', 0),
+    deficitType: 'neglect_shift',
+    fatigue: 0.1,
+    rng: mulberry32(21),
+  });
+  assert.equal(dtNeglect.status, 'neglect_shift');
+  assert.equal(dtNeglect.neglectOffsetPct, undefined);
+  assert.match(dtNeglect.text, /Stopped moving contralateral left arm/i);
 
   const lowFatigue = generatePatientResponse({
     taskId: 'do80_naming',
@@ -161,6 +245,8 @@ test('generatePatientResponse distinguishes positive deficits, false negatives, 
   assert.equal(audio.isMuted(), true);
   audio.setMuted(false);
   assert.equal(audio.playPacingTick(), false);
+  assert.equal(audio.playStimHum('penfield_60hz', 0.4), false);
+  assert.equal(audio.playStimHum({ mode: 'taniguchi_hf', durationSec: 0.3 }), false);
   assert.equal(audio.playAdAlarm(), false);
   assert.equal(audio.speak('This is a cat'), false);
   audio.dispose();
@@ -176,6 +262,8 @@ test('DEFICIT_CLASSIFICATION_OPTIONS and blindDisplayText never leak technical l
     'motor_arrest',
     'visual_miss',
     'mep_twitch',
+    'anomia',
+    'sensory_paresthesia',
     'normal',
   ];
   assert.deepEqual(
@@ -187,7 +275,7 @@ test('DEFICIT_CLASSIFICATION_OPTIONS and blindDisplayText never leak technical l
   }
 
   const forbiddenTerms =
-    /\b(paraphasia|semantic|phonological|phonemic|speech arrest|arrest|neglect|dysarthria|articulatory|mep|anomia|hemispatial|quadrantanopia|ifof|slf|cst|fat|ilf|tract|false negative)\b/i;
+    /\b(paraphasia|semantic|phonological|phonemic|speech arrest|arrest|neglect|dysarthria|articulatory|mep|anomia|paresthesia|hemispatial|quadrantanopia|ifof|slf|cst|fat|ilf|tract|false negative)\b/i;
 
   const combinations = [
     ['counting', 'speech_arrest'],
@@ -197,9 +285,12 @@ test('DEFICIT_CLASSIFICATION_OPTIONS and blindDisplayText never leak technical l
     ['repetition_phonological', 'phonological_paraphasia'],
     ['do80_naming', 'articulatory_slur'],
     ['line_bisection', 'neglect_shift'],
+    ['double_task', 'neglect_shift'],
     ['finger_tapping', 'motor_arrest'],
     ['visual_field_naming', 'visual_miss'],
     ['finger_tapping', 'mep_twitch'],
+    ['do80_naming', 'anomia'],
+    ['finger_tapping', 'sensory_paresthesia'],
     ['do80_naming', 'hesitation'],
     ['do80_naming', 'normal'],
     ['counting', null],
@@ -346,6 +437,7 @@ test('generateMepTrace scales CMAP amplitude, prolongs latency below 70%, and cr
   assert.ok(pCrit.peakMs > pBase.peakMs, `critical CMAP latency (${pCrit.peakMs.toFixed(1)}ms) should prolong vs baseline (${pBase.peakMs.toFixed(1)}ms)`);
 
   let strokes = 0;
+  const drawnLabels = [];
   const mockCtx = {
     fillStyle: '',
     strokeStyle: '',
@@ -362,7 +454,7 @@ test('generateMepTrace scales CMAP amplitude, prolongs latency below 70%, and cr
     moveTo() {},
     lineTo() {},
     stroke() { strokes += 1; },
-    fillText() {},
+    fillText(txt) { drawnLabels.push(String(txt)); },
   };
   const mockCanvas = {
     width: 320,
@@ -377,5 +469,7 @@ test('generateMepTrace scales CMAP amplitude, prolongs latency below 70%, and cr
   mon.render({ mepAmplitudePct: 62, mepStatus: 'warning' });
   mon.render({ mepAmplitudePct: 32, mepStatus: 'critical' });
   assert.ok(strokes >= 12);
+  assert.ok(drawnLabels.includes('dMEP Strip (50 ms)'));
+  assert.ok(drawnLabels.includes('>50% drop'));
   mon.destroy();
 });

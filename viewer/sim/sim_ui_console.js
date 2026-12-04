@@ -1,48 +1,33 @@
-// Mode bar, physiological HUD, cortical threshold calibration, stimulator controls,
-// live 4-channel ECoG + continuous MEP monitor, and floating surgical tool palette.
+// Cortical threshold calibration, stimulator controls (60 Hz LF-DES & HF To5 with polarity),
+// live 4-channel ECoG + direct cortical dMEP strip, floating tool palette, and keyboard shortcuts.
 
-import { CLINICAL_STAGES } from './sim_fsm.js';
 import { createEcogStrip, createMepMonitor } from './sim_ecog.js';
+import { createHudRenderer } from './sim_ui_hud.js';
 
 const $ = (id) => document.getElementById(id);
 
 export const TAG_LABEL_PRESETS = Object.freeze([
   'Speech Arrest',
+  'Anomia / Lexical Access',
   'Semantic Paraphasia',
   'Phonological Paraphasia',
   'Articulatory Slur',
   'Motor / MEP',
+  'Sensory Paresthesia',
   'Neglect Shift',
   'Visual Field Cut',
   'Initiation Arrest',
   'Negative Site',
 ]);
 
-export function createConsoleController({ dispatch, formatClock, onScenarioChange }) {
+export function createConsoleController({ dispatch, formatClock, onScenarioChange, onResetView }) {
+  const hud = createHudRenderer({ formatClock });
+
   const scenarioSelect = $('scenarioSelect');
   const modeGradedBtn = $('modeGraded');
   const modePracticeBtn = $('modePractice');
   const xrayToggleBtn = $('xrayToggle');
-  const xrayLabelEl = $('xrayLabel');
-  const stageStrip = $('stageStrip');
-
-  const hudTimer = $('hudTimer');
   const hudTimerDelta = $('hudTimerDelta');
-  const hudFatigueVal = $('hudFatigueVal');
-  const hudFatigueMeter = $('hudFatigueMeter');
-  const hudFatigueBar = $('hudFatigueBar');
-  const hudFatigueNote = $('hudFatigueNote');
-  const hudIrritabilityVal = $('hudIrritabilityVal');
-  const hudIrritabilityMeter = $('hudIrritabilityMeter');
-  const hudIrritabilityBar = $('hudIrritabilityBar');
-  const hudIrritabilityNote = $('hudIrritabilityNote');
-  const hudEorVal = $('hudEorVal');
-  const hudEorDetail = $('hudEorDetail');
-  const hudBrainShiftVal = $('hudBrainShiftVal');
-  const hudBrainShiftNote = $('hudBrainShiftNote');
-  const hudTagCount = $('hudTagCount');
-  const hudTagConfirmed = $('hudTagConfirmed');
-  const hudSimState = $('hudSimState');
 
   const stimEcogPanel = $('stimEcogPanel');
   const calibrationStrip = $('calibrationStrip');
@@ -54,21 +39,28 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
   const ecogAdBanner = $('ecogAdBanner');
   const ecogAdTitle = $('ecogAdTitle');
   const ecogAdText = $('ecogAdText');
+  const adStepDownBanner = $('adStepDownBanner');
+  const adStepDownText = $('adStepDownText');
+  const stepDownBtn = $('stepDownBtn');
   const coldIrrigationBtn = $('coldIrrigationBtn');
   const mepBox = $('mepBox');
   const mepStatusVal = $('mepStatusVal');
   const mepCanvas = $('mepCanvas');
   const stimAmplitude = $('stimAmplitude');
   const stimAmplitudeVal = $('stimAmplitudeVal');
+  const stimRangeTicks = $('stimRangeTicks');
   const stimPulseWidth = $('stimPulseWidth');
   const stimModePenfield = $('stimModePenfield');
   const stimModeTaniguchi = $('stimModeTaniguchi');
+  const stimPolarityRow = $('stimPolarityRow');
+  const stimPolarityAnodal = $('stimPolarityAnodal');
+  const stimPolarityCathodal = $('stimPolarityCathodal');
   const stimModeHint = $('stimModeHint');
   const advanceStageBtn = $('advanceStageBtn');
   const closeCavityBtn = $('closeCavityBtn');
 
-  const viewportCaseLabel = $('viewportCaseLabel');
   const viewportHoverReadout = $('viewportHoverReadout');
+  const resetViewBtn = $('resetViewBtn');
   const simAlertBanner = $('simAlertBanner');
   const simToolPalette = $('simToolPalette');
   const toolButtons = [...document.querySelectorAll('.sim-tool-btn[data-tool]')];
@@ -80,7 +72,6 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
   const tagLabelControls = $('tagLabelControls');
   const tagLabelSelect = $('tagLabelSelect');
   const tagLabelCustom = $('tagLabelCustom');
-  const quickDebriefBtn = $('quickDebriefBtn');
 
   if (tagLabelSelect && tagLabelSelect.options.length === 0) {
     for (const label of TAG_LABEL_PRESETS) {
@@ -98,6 +89,17 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
   let latestState = null;
   let seizureDeltaTimeout = 0;
   let alertBannerTimeout = 0;
+  let closeConfirmTimer = 0;
+  let closeConfirmPending = false;
+
+  function resetCloseConfirm() {
+    clearTimeout(closeConfirmTimer);
+    closeConfirmPending = false;
+    if (closeCavityBtn) {
+      closeCavityBtn.textContent = 'Close Cavity & Debrief';
+      closeCavityBtn.dataset.confirm = 'false';
+    }
+  }
 
   function showAlert(text, severity = 'warn', durationMs = 4500) {
     if (!simAlertBanner) return;
@@ -155,92 +157,6 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
     return tagLabelSelect?.value || 'Speech Arrest';
   }
 
-  function render(state) {
-    latestState = state;
-    renderModeBar(state);
-    renderHud(state);
-    renderStimEcogPanel(state);
-    renderToolPalette(state);
-  }
-
-  function renderModeBar(state) {
-    if (scenarioSelect.value !== state.scenario.id) {
-      scenarioSelect.value = state.scenario.id;
-    }
-    modeGradedBtn.setAttribute('aria-pressed', String(state.mode === 'graded'));
-    modePracticeBtn.setAttribute('aria-pressed', String(state.mode === 'practice'));
-
-    const xrayLocked = state.mode === 'graded' && state.stage !== 'DEBRIEF';
-    xrayToggleBtn.disabled = xrayLocked;
-    xrayToggleBtn.setAttribute('aria-pressed', String(Boolean(state.xrayVisible)));
-    xrayLabelEl.textContent = xrayLocked
-      ? 'X-Ray Tracts: Locked'
-      : state.xrayVisible
-        ? 'X-Ray Tracts: On'
-        : 'X-Ray Tracts: Off';
-
-    const curIdx = CLINICAL_STAGES.indexOf(state.stage);
-    for (const li of stageStrip.querySelectorAll('.sim-stage-step')) {
-      const stepStage = li.dataset.stageStep;
-      const stepIdx = CLINICAL_STAGES.indexOf(stepStage);
-      if (stepStage === state.stage) {
-        li.setAttribute('aria-current', 'step');
-        li.removeAttribute('data-complete');
-      } else {
-        li.removeAttribute('aria-current');
-        li.dataset.complete = stepIdx < curIdx ? 'true' : 'false';
-      }
-    }
-    viewportCaseLabel.textContent = `${state.scenario.hemisphere === 'L' ? 'Left' : 'Right'} Craniotomy · ${state.scenario.title}`;
-  }
-
-  function renderHud(state) {
-    hudTimer.textContent = formatClock(state.awakeTimeRemainingSec);
-    hudTimer.dataset.low = state.awakeTimeRemainingSec <= 600 ? 'true' : 'false';
-
-    const fatiguePct = Math.round(state.fatigue);
-    hudFatigueVal.textContent = `${fatiguePct}%`;
-    hudFatigueMeter.setAttribute('aria-valuenow', String(fatiguePct));
-    hudFatigueBar.style.width = `${Math.min(100, fatiguePct)}%`;
-    hudFatigueBar.dataset.level = fatiguePct >= 65 ? 'danger' : fatiguePct >= 35 ? 'warn' : 'ok';
-    hudFatigueNote.textContent = fatiguePct >= 65
-      ? 'High fatigue · delayed latency'
-      : fatiguePct >= 35
-        ? 'Moderate fatigue · mild slowing'
-        : 'Baseline accuracy';
-
-    const irrPct = Math.round(state.corticalIrritability);
-    hudIrritabilityMeter.setAttribute('aria-valuenow', String(irrPct));
-    hudIrritabilityBar.style.width = `${Math.min(100, irrPct)}%`;
-    hudIrritabilityBar.dataset.level = irrPct >= 65 ? 'danger' : irrPct >= 35 ? 'warn' : 'ok';
-    hudIrritabilityVal.textContent = irrPct >= 65 ? `High (${irrPct}%)` : irrPct >= 35 ? `Elevated (${irrPct}%)` : `Low (${irrPct}%)`;
-    hudIrritabilityNote.textContent = state.simState === 'SEIZURE'
-      ? 'Active ictal discharge'
-      : state.simState === 'AFTERDISCHARGE'
-        ? 'Afterdischarges — irrigate'
-        : irrPct >= 45
-          ? 'Approaching AD threshold'
-          : 'Baseline ECoG quiet';
-
-    hudEorVal.textContent = `${state.eorPercent}%`;
-    hudEorDetail.textContent = `${state.resectedVoxelIds.length} / ${state.voxels.length} voxels`;
-
-    const shiftMm = Number(state.brainShift?.magnitudeMm ?? 0);
-    hudBrainShiftVal.textContent = `${shiftMm.toFixed(1)} mm`;
-    hudBrainShiftNote.textContent = shiftMm >= 1.5
-      ? 'Subcortical drift'
-      : shiftMm > 0
-        ? 'Mild cavity shift'
-        : 'Pre-op aligned';
-
-    const confirmedCount = state.tags.filter((t) => t.confirmed).length;
-    hudTagCount.textContent = String(state.tags.length);
-    hudTagConfirmed.textContent = `${confirmedCount} confirmed`;
-
-    hudSimState.textContent = state.simState.replaceAll('_', ' ');
-    hudSimState.dataset.simState = state.simState;
-  }
-
   function renderStimEcogPanel(state) {
     const inPreop = state.stage === 'PREOP_BATTERY';
     stimEcogPanel.hidden = inPreop;
@@ -265,17 +181,41 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
     }
     lockThresholdBtn.disabled = state.stage === 'DEBRIEF';
 
-    const amp = state.stimulator.amplitudeMa;
+    const isHf = state.stimulator.mode === 'taniguchi_hf';
+    const maxMa = isHf ? 15.0 : 6.0;
+    const amp = Math.min(maxMa, state.stimulator.amplitudeMa);
+    stimAmplitude.max = String(maxMa);
     stimAmplitude.value = String(amp);
     stimAmplitudeVal.textContent = `${amp.toFixed(1)} mA`;
+    if (stimRangeTicks) {
+      const spans = stimRangeTicks.querySelectorAll('span');
+      if (spans.length === 3) {
+        spans[0].textContent = '1.0 mA';
+        spans[1].textContent = isHf ? '8.0 mA' : '3.5 mA';
+        spans[2].textContent = isHf ? '15.0 mA' : '6.0 mA';
+      }
+    }
     stimPulseWidth.value = String(state.stimulator.pulseWidthUs);
 
-    const isHf = state.stimulator.mode === 'taniguchi_hf';
     stimModePenfield.setAttribute('aria-pressed', String(!isHf));
     stimModeTaniguchi.setAttribute('aria-pressed', String(isHf));
+    if (stimPolarityRow) stimPolarityRow.hidden = !isHf;
+    const polarity = state.stimulator.polarity || (state.stage === 'SUBCORTICAL_RESECTION' ? 'cathodal' : 'anodal');
+    stimPolarityAnodal?.setAttribute('aria-pressed', String(polarity === 'anodal'));
+    stimPolarityCathodal?.setAttribute('aria-pressed', String(polarity === 'cathodal'));
+
     stimModeHint.textContent = isHf
-      ? `Monopolar HF Train-of-5 · 1 mA ≈ 1 mm CST rule (halo: ${amp.toFixed(1)} mm)`
-      : 'Bipolar Penfield 60 Hz · 5 mm disruption sphere · Keep trains ≤ 4.0 s';
+      ? `Monopolar HF (${polarity}, 0.5 ms, ISI ${state.stimulator.isiMs ?? 4} ms): ~1 mA ≈ 1 mm applies only to cathodal HF-DES near subcortical CST (PLIC), 3–5 mA stop-threshold (varies with edema/CSF).`
+      : '60 Hz Bipolar (1.0 ms biphasic, soft cap 6.0 mA; awake thresholds 1.5–4.0 mA) · Train ≤ 4.0 s';
+
+    const showStepDown = Boolean(cal.postAdStepDownPending && state.simState !== 'AFTERDISCHARGE' && state.simState !== 'SEIZURE');
+    if (adStepDownBanner) {
+      adStepDownBanner.hidden = !showStepDown;
+      if (showStepDown && adStepDownText) {
+        const rec = Number(cal.recommendedStepDownMa ?? Math.max(1.0, amp - 0.5));
+        adStepDownText.textContent = `AD cleared — step down to ${rec.toFixed(1)} mA (−0.5 mA) before remapping.`;
+      }
+    }
 
     ecogBox.dataset.simState = state.simState;
     ecogStatusBadge.dataset.simState = state.simState;
@@ -312,15 +252,17 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
     mepMonitor.render({ mepAmplitudePct: mepPct, mepStatus: mepSt });
 
     advanceStageBtn.hidden = state.stage !== 'CORTICAL_MAPPING';
-    closeCavityBtn.hidden = state.stage === 'DEBRIEF';
+    closeCavityBtn.hidden = state.stage === 'DEBRIEF' || state.stage === 'PREOP_BATTERY';
+    if (closeCavityBtn.hidden) resetCloseConfirm();
   }
 
   function renderToolPalette(state) {
     const activeStage = state.stage === 'CORTICAL_MAPPING' || state.stage === 'SUBCORTICAL_RESECTION';
     simToolPalette.hidden = state.stage === 'DEBRIEF';
     for (const btn of toolButtons) {
-      btn.setAttribute('aria-pressed', String(state.tool === btn.dataset.tool));
-      btn.disabled = !activeStage;
+      const t = btn.dataset.tool;
+      btn.setAttribute('aria-pressed', String(state.tool === t));
+      btn.disabled = !activeStage || (t === 'aspirator' && state.stage !== 'SUBCORTICAL_RESECTION');
     }
     const isStimTool = state.tool === 'bipolar' || state.tool === 'monopolar';
     stimDeliveryControls.hidden = !isStimTool;
@@ -328,7 +270,14 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
     deliveryClickBtn.setAttribute('aria-pressed', String(deliveryMode === 'click'));
     deliveryHoldBtn.setAttribute('aria-pressed', String(deliveryMode === 'hold'));
     stimDurationSelect.disabled = deliveryMode === 'hold';
-    quickDebriefBtn.disabled = state.stage === 'PREOP_BATTERY';
+  }
+
+  function render(state) {
+    latestState = state;
+    hud.renderModeBar(state);
+    hud.renderHud(state);
+    renderStimEcogPanel(state);
+    renderToolPalette(state);
   }
 
   function renderEcogFrame(state, dt) {
@@ -341,24 +290,65 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
     });
   }
 
-  scenarioSelect.addEventListener('change', () => onScenarioChange(scenarioSelect.value));
+  scenarioSelect.addEventListener('change', () => {
+    const active = latestState?.stage === 'CORTICAL_MAPPING' || latestState?.stage === 'SUBCORTICAL_RESECTION';
+    if (active && !window.confirm('Switch surgical case and discard current intraoperative progress?')) {
+      scenarioSelect.value = latestState.scenario.id;
+      return;
+    }
+    resetCloseConfirm();
+    onScenarioChange(scenarioSelect.value);
+  });
   modeGradedBtn.addEventListener('click', () => dispatch({ type: 'SET_MODE', mode: 'graded' }));
   modePracticeBtn.addEventListener('click', () => dispatch({ type: 'SET_MODE', mode: 'practice' }));
   xrayToggleBtn.addEventListener('click', () => dispatch({ type: 'TOGGLE_XRAY', enabled: !latestState?.xrayVisible }));
   lockThresholdBtn.addEventListener('click', () => dispatch({ type: 'LOCK_THRESHOLD', amplitudeMa: latestState?.stimulator.amplitudeMa }));
   stimAmplitude.addEventListener('input', () => dispatch({ type: 'SET_STIMULATOR', amplitudeMa: Number(stimAmplitude.value) }));
   stimPulseWidth.addEventListener('change', () => dispatch({ type: 'SET_STIMULATOR', pulseWidthUs: Number(stimPulseWidth.value) }));
-  stimModePenfield.addEventListener('click', () => dispatch({ type: 'SET_STIMULATOR', mode: 'penfield_60hz', pulseWidthUs: 1000 }));
-  stimModeTaniguchi.addEventListener('click', () => dispatch({ type: 'SET_STIMULATOR', mode: 'taniguchi_hf', pulseWidthUs: 500 }));
+  stimModePenfield.addEventListener('click', () => dispatch({ type: 'SET_STIMULATOR', mode: 'penfield_60hz', pulseWidthUs: 1000, polarity: 'biphasic' }));
+  stimModeTaniguchi.addEventListener('click', () => dispatch({ type: 'SET_STIMULATOR', mode: 'taniguchi_hf', pulseWidthUs: 500, isiMs: 4 }));
+  stimPolarityAnodal?.addEventListener('click', () => dispatch({ type: 'SET_STIMULATOR', polarity: 'anodal' }));
+  stimPolarityCathodal?.addEventListener('click', () => dispatch({ type: 'SET_STIMULATOR', polarity: 'cathodal' }));
+  stepDownBtn?.addEventListener('click', () => {
+    const rec = latestState?.calibration?.recommendedStepDownMa ?? Math.max(1.0, (latestState?.stimulator?.amplitudeMa ?? 2.0) - 0.5);
+    dispatch({ type: 'SET_STIMULATOR', amplitudeMa: rec });
+  });
   coldIrrigationBtn.addEventListener('click', () => dispatch({ type: 'APPLY_COLD_IRRIGATION' }));
-  advanceStageBtn.addEventListener('click', () => dispatch({ type: 'ADVANCE_STAGE', stage: 'SUBCORTICAL_RESECTION' }));
-  closeCavityBtn.addEventListener('click', () => dispatch({ type: 'CLOSE_CAVITY' }));
-  quickDebriefBtn.addEventListener('click', () => dispatch({ type: 'CLOSE_CAVITY' }));
+  advanceStageBtn.addEventListener('click', () => { resetCloseConfirm(); dispatch({ type: 'ADVANCE_STAGE', stage: 'SUBCORTICAL_RESECTION' }); });
+  closeCavityBtn.addEventListener('click', () => {
+    if (!closeConfirmPending) {
+      closeConfirmPending = true;
+      closeCavityBtn.textContent = 'Confirm Close?';
+      closeCavityBtn.dataset.confirm = 'true';
+      clearTimeout(closeConfirmTimer);
+      closeConfirmTimer = window.setTimeout(resetCloseConfirm, 4500);
+      return;
+    }
+    resetCloseConfirm();
+    dispatch({ type: 'CLOSE_CAVITY' });
+  });
+  resetViewBtn?.addEventListener('click', () => onResetView?.());
   for (const btn of toolButtons) {
     btn.addEventListener('click', () => dispatch({ type: 'SET_TOOL', tool: btn.dataset.tool }));
   }
   deliveryClickBtn.addEventListener('click', () => { deliveryMode = 'click'; if (latestState) renderToolPalette(latestState); });
   deliveryHoldBtn.addEventListener('click', () => { deliveryMode = 'hold'; if (latestState) renderToolPalette(latestState); });
+
+  window.addEventListener('keydown', (ev) => {
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    const st = latestState?.stage;
+    const active = st === 'CORTICAL_MAPPING' || st === 'SUBCORTICAL_RESECTION';
+    const k = ev.key.toLowerCase();
+    if (k === 'r') { onResetView?.(); return; }
+    if (!active) return;
+    if (k === '1') dispatch({ type: 'SET_TOOL', tool: 'bipolar' });
+    else if (k === '2') dispatch({ type: 'SET_TOOL', tool: 'monopolar' });
+    else if (k === '3' && st === 'SUBCORTICAL_RESECTION') dispatch({ type: 'SET_TOOL', tool: 'aspirator' });
+    else if (k === '4') dispatch({ type: 'SET_TOOL', tool: 'tag' });
+    else if (k === 'i') dispatch({ type: 'APPLY_COLD_IRRIGATION' });
+  });
 
   return {
     render,

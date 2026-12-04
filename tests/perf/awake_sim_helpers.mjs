@@ -213,7 +213,8 @@ export function createScreenshotter(screenshotsDir, report) {
 
 export async function triggerAfterdischarge(page, point) {
   await page.locator('.sim-tool-btn[data-tool="bipolar"]').click();
-  await setRangeValue(page, '#stimAmplitude', 8.0);
+  await page.locator('#stimModePenfield').click();
+  await setRangeValue(page, '#stimAmplitude', 6.0);
   await page.locator('#stimDurationSelect').selectOption('5.5');
   for (let attempt = 0; attempt < 6; attempt++) {
     await page.evaluate(

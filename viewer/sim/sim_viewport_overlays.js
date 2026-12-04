@@ -193,6 +193,7 @@ export function createViewportOverlays({
   container.appendChild(tagLayer);
 
   let tagRecords = [];
+  let hideConfirmedVisuals = true;
   let irrigationTimer = 0;
   const activeFeedbackPoint = new THREE.Vector3();
   const tmpProj = new THREE.Vector3();
@@ -231,6 +232,21 @@ export function createViewportOverlays({
     }
   }
 
+  function applyTagBorderStyles() {
+    for (const rec of tagRecords) {
+      const showConfirmed = !hideConfirmedVisuals && Boolean(rec.tag?.confirmed);
+      rec.el.dataset.confirmed = hideConfirmedVisuals ? 'hidden' : String(Boolean(rec.tag?.confirmed));
+      rec.el.style.border = showConfirmed
+        ? '1px solid rgba(56, 232, 255, 0.85)'
+        : '1px solid rgba(226, 232, 240, 0.65)';
+    }
+  }
+
+  function setHideConfirmedVisuals(hide) {
+    hideConfirmedVisuals = Boolean(hide);
+    applyTagBorderStyles();
+  }
+
   function syncTags(tagsArray) {
     clearTagVisuals();
     const list = Array.isArray(tagsArray) ? tagsArray : [];
@@ -243,6 +259,7 @@ export function createViewportOverlays({
       const numberLabel = rawTag.number ?? idx + 1;
       const labelText = rawTag.label || rawTag.text || `Site ${numberLabel}`;
       const confirmed = Boolean(rawTag.confirmed);
+      const showConfirmed = !hideConfirmedVisuals && confirmed;
 
       const mesh3d = createSterileTagMesh(numberLabel);
       mesh3d.position.copy(pointVec).addScaledVector(normal, 0.55);
@@ -254,7 +271,7 @@ export function createViewportOverlays({
       btn.className = 'sim-tag-pin';
       btn.setAttribute('role', 'listitem');
       btn.dataset.tagId = String(rawTag.id ?? idx);
-      btn.dataset.confirmed = String(confirmed);
+      btn.dataset.confirmed = hideConfirmedVisuals ? 'hidden' : String(confirmed);
       Object.assign(btn.style, {
         position: 'absolute',
         left: '0',
@@ -264,7 +281,7 @@ export function createViewportOverlays({
         gap: '5px',
         padding: '2px 7px 2px 2px',
         borderRadius: '4px',
-        border: confirmed
+        border: showConfirmed
           ? '1px solid rgba(56, 232, 255, 0.85)'
           : '1px solid rgba(226, 232, 240, 0.65)',
         background: 'rgba(11, 17, 24, 0.88)',
@@ -473,6 +490,7 @@ export function createViewportOverlays({
 
   return {
     syncTags,
+    setHideConfirmedVisuals,
     updateTagProjections,
     setStimVisualState,
     setFeedbackPoint,

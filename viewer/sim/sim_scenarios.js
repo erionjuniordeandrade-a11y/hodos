@@ -16,6 +16,8 @@ const VALID_DEFICIT_TYPES = Object.freeze([
   'motor_arrest',
   'visual_miss',
   'mep_twitch',
+  'anomia',
+  'sensory_paresthesia',
   'hesitation',
 ]);
 
@@ -97,6 +99,8 @@ function buildScenario(spec) {
     battery_budget_sec: spec.battery_budget_sec,
     seizure_threshold_ma: spec.seizure_threshold_ma,
     recommended_tasks: Object.freeze([...spec.recommended_tasks]),
+    optimal_loadout: Object.freeze([...(spec.optimal_loadout ?? spec.recommended_tasks)]),
+    visual_field_target_quadrant: spec.visual_field_target_quadrant ?? null,
     clinical_vignette: spec.clinical_vignette,
     learning_objectives: Object.freeze([...spec.learning_objectives]),
     tumor_mesh: Object.freeze({

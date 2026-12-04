@@ -25,12 +25,12 @@ const simAnnounce = $('simAnnounce');
 const params = new URLSearchParams(location.search);
 const initialScenario = getScenarioById(params.get('case')) || SCENARIOS[0];
 const initialMode = params.get('mode') === 'practice' ? 'practice' : 'graded';
-const initialSeed = Number.isFinite(Number(params.get('seed'))) && params.get('seed')
+const explicitSeed = params.get('seed') && Number.isFinite(Number(params.get('seed')))
   ? Number(params.get('seed'))
-  : 1337;
+  : undefined;
 
 let state = createInitialState(initialScenario, {
-  seed: initialSeed,
+  ...(explicitSeed !== undefined ? { seed: explicitSeed } : {}),
   mode: initialMode,
   selectedTaskIds: [],
   batteryTaskCosts: BATTERY_TASK_COSTS,
@@ -40,6 +40,7 @@ let spatialIndex = null;
 let viewport = null;
 let viewportReady = false;
 let activeHoldStartMs = null;
+let pendingProgrammaticDuration = null;
 let lastTickMs = performance.now();
 let tickAccumSec = 0;
 let rafHandle = 0;
@@ -76,6 +77,7 @@ const consoleUi = createConsoleController({
   dispatch: (action) => dispatch(action),
   formatClock,
   onScenarioChange: (scenarioId) => loadCase(scenarioId),
+  onResetView: () => viewport?.resetCamera?.(),
 });
 
 const patientUi = createPatientController({
@@ -84,17 +86,17 @@ const patientUi = createPatientController({
   formatClock,
   formatCoords,
   onSuggestTagLabel: (label) => consoleUi.setSuggestedTagLabel(label),
-  seed: initialSeed,
+  seed: state.seed,
 });
 
 const debriefUi = createDebriefController({
   getState: () => state,
   getViewport: () => viewport,
-  onRetryCase: () => loadCase(state.scenario.id, { mode: state.mode, seed: state.seed }),
+  onRetryCase: () => loadCase(state.scenario.id, { mode: state.mode, seed: explicitSeed }),
   onNextCase: () => {
     const idx = SCENARIOS.findIndex((s) => s.id === state.scenario.id);
     const next = SCENARIOS[(idx + 1) % SCENARIOS.length];
-    loadCase(next.id, { mode: state.mode, seed: state.seed });
+    loadCase(next.id, { mode: state.mode, seed: explicitSeed });
   },
   announce,
 });
@@ -131,19 +133,19 @@ function dispatch(action) {
   return { state, event };
 }
 
-function loadCase(scenarioId, { mode = state.mode, seed = initialSeed } = {}) {
+function loadCase(scenarioId, { mode = state.mode, seed = explicitSeed } = {}) {
   const sc = getScenarioById(scenarioId);
   if (!sc) return;
 
   debriefUi.reset();
   state = createInitialState(sc, {
-    seed,
+    ...(seed !== undefined ? { seed } : {}),
     mode,
     selectedTaskIds: [],
     batteryTaskCosts: BATTERY_TASK_COSTS,
   });
   preopUi.reset(sc);
-  patientUi.reset(seed);
+  patientUi.reset(state.seed);
   consoleUi.hideAlert();
   consoleUi.resetEcog();
 
@@ -151,6 +153,7 @@ function loadCase(scenarioId, { mode = state.mode, seed = initialSeed } = {}) {
     viewport.setReplayFrame(null);
     viewport.setBrainShift([0, 0, 0]);
     viewport.setDebriefReveal(false);
+    viewport.setGradedMode?.(state.mode === 'graded');
     viewport.loadScenario(sc);
     viewport.setTool(state.tool);
     viewport.setAmplitudeMa(state.stimulator.amplitudeMa);
@@ -173,16 +176,22 @@ async function initViewport() {
       assetBaseUrl: './atlas/',
       onSurfaceHover(hitInfo) {
         if (!hitInfo) {
-          consoleUi.setHoverReadout('Hover cortex or cavity to inspect');
+          consoleUi.setHoverReadout('Hover cortex or cavity · Ctrl+scroll to zoom · 1–4 tools · I irrigate · R reset');
+          return;
+        }
+        const surfaceName = hitInfo.surface === 'tumor' ? 'Lesion' : hitInfo.surface === 'subcortical' ? 'Subcortical bed' : 'Exposed cortex';
+        if (state.mode === 'graded') {
+          consoleUi.setHoverReadout(`${surfaceName} · ${formatCoords(hitInfo.point3)}`);
           return;
         }
         let extra = '';
-        if (state.mode === 'practice' && spatialIndex) {
+        if (spatialIndex) {
           const nearest = spatialIndex.queryAllDistances(hitInfo.point3, 12)[0];
           if (nearest) extra = ` · Nearest: ${nearest.tractId} (${nearest.minDistanceMm.toFixed(1)} mm)`;
         }
-        const siteLabel = hitInfo.gyrusId ? ` · ${hitInfo.gyrusId}` : '';
-        consoleUi.setHoverReadout(`${hitInfo.surface}${siteLabel} · ${formatCoords(hitInfo.point3)}${extra}`);
+        const siteLabel = hitInfo.siteLabel || hitInfo.gyrusLabel || '';
+        const siteText = siteLabel && !/^g_-?\d+/.test(siteLabel) ? ` · ${siteLabel}` : '';
+        consoleUi.setHoverReadout(`${surfaceName}${siteText} · ${formatCoords(hitInfo.point3)}${extra}`);
       },
       onStimHoldStart(hitInfo) {
         if (state.stage !== 'CORTICAL_MAPPING' && state.stage !== 'SUBCORTICAL_RESECTION') return;
@@ -193,7 +202,7 @@ async function initViewport() {
           point3: hitInfo.point3,
           durationSec: mode === 'hold' ? 0.5 : consoleUi.getPresetDuration(),
           surface: getEffectiveSurface(hitInfo),
-          gyrusId: hitInfo.gyrusId || null,
+          gyrusId: hitInfo.gyrusKey || hitInfo.gyrusId || null,
         });
         if (mode === 'hold') consoleUi.setHoldTimer(true, 0);
       },
@@ -203,13 +212,21 @@ async function initViewport() {
         if (state.simState !== 'STIMULATING') return;
         const rawDur = Number(hitInfo?.durationSec);
         const presetDur = consoleUi.getPresetDuration();
-        const effectiveDur = consoleUi.getDeliveryMode() === 'click' && (!Number.isFinite(rawDur) || rawDur <= 0.45)
-          ? presetDur
-          : Math.max(0.5, Number.isFinite(rawDur) ? rawDur : presetDur);
+        let effectiveDur;
+        if (pendingProgrammaticDuration != null) {
+          effectiveDur = Math.max(0.5, Number(pendingProgrammaticDuration));
+        } else if (consoleUi.getDeliveryMode() === 'click') {
+          effectiveDur = presetDur;
+        } else {
+          effectiveDur = Math.max(0.5, Number.isFinite(rawDur) ? rawDur : presetDur);
+        }
         dispatch({ type: 'COMPLETE_STIMULATION', durationSec: effectiveDur });
       },
       onResectStep(hitInfo) {
-        if (state.stage !== 'SUBCORTICAL_RESECTION' && state.stage !== 'CORTICAL_MAPPING') return;
+        if (state.stage !== 'SUBCORTICAL_RESECTION') {
+          dispatch({ type: 'RESECT_VOXELS', point3: hitInfo.point3, radiusMm: 5 });
+          return;
+        }
         dispatch({ type: 'RESECT_VOXELS', point3: hitInfo.point3, radiusMm: 5 });
       },
       onSurfaceClick(hitInfo) {
@@ -223,12 +240,14 @@ async function initViewport() {
         });
       },
       onTagClick(tag) {
-        consoleUi.showAlert(`Tag #${tag.number}: ${tag.label}${tag.confirmed ? ' (Confirmed 2/3)' : ''}`, 'info', 3000);
+        const showConf = state.mode === 'practice' || state.stage === 'DEBRIEF';
+        consoleUi.showAlert(`Tag #${tag.number}: ${tag.label}${showConf && tag.confirmed ? ' (Confirmed 2/3)' : ''}`, 'info', 3000);
       },
       onReady({ tractsJson, tractsBinBuffer, controller }) {
         viewport = controller;
         spatialIndex = buildTractSpatialIndex(tractsJson, tractsBinBuffer);
         viewportReady = true;
+        viewport.setGradedMode?.(state.mode === 'graded');
         viewport.loadScenario(state.scenario);
         viewport.setTool(state.tool);
         viewport.setAmplitudeMa(state.stimulator.amplitudeMa);
@@ -284,34 +303,51 @@ simRetryBtn.addEventListener('click', () => {
   initViewport();
 });
 
-window.__awakeSimTest = {
-  get ready() { return Boolean(viewportReady && spatialIndex); },
-  get t1Ready() { return preopUi.isT1Ready(); },
-  get scenarioId() { return state.scenario.id; },
-  get mode() { return state.mode; },
-  get stage() { return state.stage; },
-  get simState() { return state.simState; },
-  getState: () => state,
-  getScenario: () => state.scenario,
-  getScenarios: () => SCENARIOS,
-  getTasks: () => DULIP_TASKS,
-  getFeed: () => patientUi.getFeed(),
-  dispatch: (action) => dispatch(action),
-  classifyDeficit: (id) => dispatch({ type: 'CLASSIFY_RESPONSE', classifiedDeficit: id }),
-  lockThreshold: (ma) => dispatch({ type: 'LOCK_THRESHOLD', amplitudeMa: ma }),
-  getReplayFrames: () => debriefUi.getReplayFrames(),
-  scrubReplay: (index) => debriefUi.scrubReplay(index),
-  clickWorldPoint: (point3, opts) => (viewport ? viewport.simulateClickAtWorldPoint(point3, opts) : null),
-  simulateClickAtWorldPoint: (point3, opts) => (viewport ? viewport.simulateClickAtWorldPoint(point3, opts) : null),
-  getViewportDebug: () => viewport?.getDebugState() ?? null,
-  getSpatialIndexStats: () => ({
-    ready: Boolean(spatialIndex),
-    bundleCount: spatialIndex?.bundleCount ?? 0,
-    buildMs: spatialIndex?.buildMs ?? 0,
-  }),
-  getExportLog: () => exportSessionLog(state),
-  loadScenario: (scenarioId, opts) => { loadCase(scenarioId, opts); return state; },
-};
+const isTestHarnessAllowed =
+  location.hostname === '127.0.0.1' ||
+  location.hostname === 'localhost' ||
+  params.has('test');
+
+if (isTestHarnessAllowed) {
+  window.__awakeSimTest = {
+    get ready() { return Boolean(viewportReady && spatialIndex); },
+    get t1Ready() { return preopUi.isT1Ready(); },
+    get scenarioId() { return state.scenario.id; },
+    get mode() { return state.mode; },
+    get stage() { return state.stage; },
+    get simState() { return state.simState; },
+    getState: () => state,
+    getScenario: () => state.scenario,
+    getScenarios: () => SCENARIOS,
+    getTasks: () => DULIP_TASKS,
+    getFeed: () => patientUi.getFeed(),
+    dispatch: (action) => dispatch(action),
+    classifyDeficit: (id) => dispatch({ type: 'CLASSIFY_RESPONSE', classifiedDeficit: id }),
+    lockThreshold: (ma) => dispatch({ type: 'LOCK_THRESHOLD', amplitudeMa: ma }),
+    getReplayFrames: () => debriefUi.getReplayFrames(),
+    scrubReplay: (index) => debriefUi.scrubReplay(index),
+    clickWorldPoint: (point3, opts) => {
+      if (!viewport) return null;
+      pendingProgrammaticDuration = opts?.durationSec ?? null;
+      try { return viewport.simulateClickAtWorldPoint(point3, opts); }
+      finally { pendingProgrammaticDuration = null; }
+    },
+    simulateClickAtWorldPoint: (point3, opts) => {
+      if (!viewport) return null;
+      pendingProgrammaticDuration = opts?.durationSec ?? null;
+      try { return viewport.simulateClickAtWorldPoint(point3, opts); }
+      finally { pendingProgrammaticDuration = null; }
+    },
+    getViewportDebug: () => viewport?.getDebugState() ?? null,
+    getSpatialIndexStats: () => ({
+      ready: Boolean(spatialIndex),
+      bundleCount: spatialIndex?.bundleCount ?? 0,
+      buildMs: spatialIndex?.buildMs ?? 0,
+    }),
+    getExportLog: () => exportSessionLog(state),
+    loadScenario: (scenarioId, opts) => { loadCase(scenarioId, opts); return state; },
+  };
+}
 
 window.addEventListener('beforeunload', () => {
   cancelAnimationFrame(rafHandle);

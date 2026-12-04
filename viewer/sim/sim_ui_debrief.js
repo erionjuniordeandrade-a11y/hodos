@@ -25,7 +25,7 @@ export function createDebriefController({
       '<div class="sim-debrief-hero"><div class="sim-composite-score"><span class="hud-label">Composite Score</span><output id="debriefComposite" class="hud-mono sim-composite-val">0</output><span class="hud-sub">/ 100</span></div><p id="debriefSummary" class="sim-debrief-summary"></p></div>' +
       '<div id="debriefScorecard" class="sim-score-grid" aria-label="Clinical scorecard"></div>' +
       '<div id="debriefDiagnosticScore" class="sim-diag-card" hidden></div>' +
-      '<div id="debriefFalseNegatives" class="sim-fn-box" hidden><h3 class="sim-subhead">False-Negative Mapping Calls</h3><p class="sim-help">Sites where stimulation intersected an eloquent tract while an inappropriate DuLIP task was active, yielding silent false reassurance.</p><ul id="debriefFnList" class="sim-fn-list"></ul></div>' +
+      '<div id="debriefFalseNegatives" class="sim-fn-box" hidden><h3 class="sim-subhead">False-Negative Mapping Calls</h3><p class="sim-help">Sites where stimulation intersected an eloquent tract while an inappropriate mapping task was active, yielding silent false reassurance.</p><ul id="debriefFnList" class="sim-fn-list"></ul></div>' +
       '<div class="sim-debrief-section"><h3 class="sim-subhead">HCP1065 Tract Integrity (X-Ray Ground Truth)</h3><ul id="debriefTracts" class="sim-tract-audit-list"></ul></div>' +
       '<details class="sim-debrief-details" open><summary>Session Timeline Audit (<span id="debriefEventCount">0</span> events)</summary><ol id="debriefTimeline" class="sim-timeline-list"></ol></details>' +
       '<footer class="sim-debrief-actions"><button type="button" id="exportJsonBtn" class="sim-btn-primary">Export Session JSON</button><button type="button" id="printAuditBtn" class="sim-btn-secondary">Print / Save Audit PDF</button><button type="button" id="retryCaseBtn" class="sim-btn-secondary">Retry Case</button><button type="button" id="nextCaseBtn" class="sim-btn-secondary">Next Case</button></footer>' +
@@ -115,8 +115,10 @@ export function createDebriefController({
     replayFrames = buildReplayFrames(state);
     replayIndex = replayFrames.length > 0 ? replayFrames.length - 1 : -1;
     debriefOverlay.dataset.compact = 'false';
+    debriefOverlay.tabIndex = -1;
     toggleDebriefCompact.setAttribute('aria-pressed', 'false');
     toggleDebriefCompact.textContent = 'Inspect 3D X-Ray';
+    window.requestAnimationFrame(() => debriefOverlay.focus?.({ preventScroll: true }));
   }
 
   function reset() {

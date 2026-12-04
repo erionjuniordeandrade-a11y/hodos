@@ -38,9 +38,39 @@ export function evaluateResectionStep(state, point3, radiusMm = 5, spatialIndex 
     }
   }
 
-  const nextResectedVoxelIds = removedIds.length > 0
-    ? [...(state.resectedVoxelIds ?? []), ...removedIds]
-    : [...(state.resectedVoxelIds ?? [])];
+  if (removedIds.length === 0) {
+    const existingEor = voxels.length > 0
+      ? Number((((state.resectedVoxelIds ?? []).length / voxels.length) * 100).toFixed(1))
+      : 0;
+    return {
+      point3: pt,
+      shiftedPoint: applyBrainShiftToQueryPoint(pt, state.brainShift),
+      radiusMm: r,
+      noTumorHit: true,
+      message: 'No tumor voxels at this site — position aspirator inside the lesion cavity',
+      removedIds: [],
+      removedCount: 0,
+      nextResectedVoxelIds: [...(state.resectedVoxelIds ?? [])],
+      eorPercent: existingEor,
+      nextBrainShift: state.brainShift ?? { magnitudeMm: 0, vectorMm: [0, 0, 0] },
+      nextMonitoring: state.monitoring ?? {
+        modality: 'dMEP_strip',
+        mepAmplitudePct: 100,
+        mepStatus: 'stable',
+        ischemiaAlarm: false,
+        continuousSpeechStatus: 'fluent',
+        mepHistory: [{ timeSec: 0, pct: 100 }],
+      },
+      nextTractDamage: state.tractDamage ?? {},
+      tractExposures: [],
+      criticalBreaches: [],
+      taskAppropriate: true,
+      nearbyTractIds: [],
+      spatialElapsedMs: 0,
+    };
+  }
+
+  const nextResectedVoxelIds = [...(state.resectedVoxelIds ?? []), ...removedIds];
   const eorFraction = voxels.length > 0 ? nextResectedVoxelIds.length / voxels.length : 0;
   const eorPercent = Number((eorFraction * 100).toFixed(1));
   const nextBrainShift = computeBrainShift(state.scenario, eorFraction);
@@ -215,8 +245,10 @@ export function evaluateResectionStep(state, point3, radiusMm = 5, spatialIndex 
   }
 
   const nextMonitoring = {
+    modality: 'dMEP_strip',
     mepAmplitudePct,
     mepStatus,
+    ischemiaAlarm: mepAmplitudePct <= 50,
     continuousSpeechStatus,
     nearestMotorDistMm: Number.isFinite(nearestMotorDistMm) ? Number(nearestMotorDistMm.toFixed(2)) : null,
     mepHistory: [

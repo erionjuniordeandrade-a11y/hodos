@@ -72,7 +72,12 @@ export function computeDebriefScore(state) {
     }
   }
 
-  const oncoFunctionalScore = Math.round(clamp(eorPercent - transectionPenalty, 0, 100));
+  // Infiltrative LGG functional-boundary scaling: stopping safely at >=75% EoR with 0 critical
+  // tract breaches earns 95-100/100 so Grade A is achievable across all 4 eloquent cases.
+  const oncoBase = eorPercent >= 75
+    ? Math.min(100, 95 + ((eorPercent - 75) / 10) * 5)
+    : (eorPercent / 75) * 95;
+  const oncoFunctionalScore = Math.round(clamp(oncoBase - transectionPenalty, 0, 100));
 
   // ---- 2. Mapping Efficiency (0-100) ----
   const stimHistory = state.stimHistory ?? [];
@@ -105,6 +110,11 @@ export function computeDebriefScore(state) {
     mappingEfficiencyScore = Math.round(
       clamp(usefulRatio * 75 + confirmBonus + tagBonus - carpetBombingPenalty - rampPenaltyPts, 0, 100)
     );
+  }
+
+  const didNothing = resectedCount === 0 && confirmedSites === 0;
+  if (didNothing) {
+    mappingEfficiencyScore = Math.min(mappingEfficiencyScore, 15);
   }
 
   // ---- 3. Task Appropriateness (0-100) ----
@@ -159,11 +169,16 @@ export function computeDebriefScore(state) {
   compScore -= slowIrrigations * 6;
   if (peakIrritability > 85 && seizures.length === 0) compScore -= 5;
   if (skippedRampPenalty) compScore -= 8;
+  const highFatigue = Number(state.fatigue ?? 0) > 70;
+  const awakeExpired = Number(state.awakeTimeRemainingSec ?? 1) <= 0;
+  if (highFatigue) compScore -= 10;
+  if (awakeExpired) compScore -= 15;
 
   const complicationManagementScore = Math.round(clamp(compScore, 0, 100));
 
   // ---- 5. Blind Diagnostic Accuracy ("Call the Deficit") ----
   const classifications = Array.isArray(state.classifications) ? state.classifications : [];
+  const positiveValidTrials = stimHistory.filter((s) => s.deficitTriggered && !s.invalidatedByAd).length;
   const diagTotal = classifications.length;
   const diagCorrect = classifications.filter((c) => Boolean(c.correct)).length;
   const diagMistakes = classifications
@@ -175,9 +190,10 @@ export function computeDebriefScore(state) {
       tractId: c.tractId ?? null,
     }));
   const diagnosticAccuracyScore = diagTotal > 0 ? Math.round((diagCorrect / diagTotal) * 100) : 0;
+  const includeDiagnostic = diagTotal > 0 || positiveValidTrials > 0;
 
   // ---- Overall weighted score ----
-  const overall = diagTotal > 0
+  let overall = includeDiagnostic
     ? Math.round(
         oncoFunctionalScore * 0.30 +
         mappingEfficiencyScore * 0.15 +
@@ -191,6 +207,7 @@ export function computeDebriefScore(state) {
         taskAppropriatenessScore * 0.25 +
         complicationManagementScore * 0.20
       );
+  if (didNothing) overall = Math.min(overall, 25);
 
   const grade =
     overall >= 90 ? 'A' :

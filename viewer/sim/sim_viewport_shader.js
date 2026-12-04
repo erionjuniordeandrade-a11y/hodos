@@ -64,8 +64,8 @@ float simVesselRidge(vec3 p) {
 export function createCortexMaterial(sharedUniforms, { isActiveHemisphere = true } = {}) {
   const mat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    roughness: 0.42,
-    metalness: 0.02,
+    roughness: 0.64,
+    metalness: 0.0,
     side: THREE.DoubleSide,
   });
 
@@ -151,34 +151,41 @@ export function createCortexMaterial(sharedUniforms, { isActiveHemisphere = true
           '#include <color_fragment>',
           `#include <color_fragment>
           float sulc = clamp(vSulcus, 0.0, 1.0);
-          float microTex = simNoise3(vWorldPos * 0.42);
+          // 3D world-space multi-scale parenchymal micro-texture (zero UV stretching)
+          float microCoarse = simNoise3(vWorldPos * 0.36);
+          float microFine = simNoise3(vWorldPos * 1.15);
+          float microMix = (microCoarse - 0.5) * 0.045 + (microFine - 0.5) * 0.028;
 
-          vec3 gyrusCol = vec3(0.70, 0.40, 0.36) + (microTex - 0.5) * 0.035;
-          vec3 sulcusCol = vec3(0.24, 0.065, 0.085);
+          vec3 gyrusCol = vec3(0.68, 0.41, 0.38) + microMix;
+          vec3 sulcusCol = vec3(0.24, 0.075, 0.09);
           vec3 pialCol = mix(gyrusCol, sulcusCol, smoothstep(0.24, 0.86, sulc));
 
+          // Subtle diffuse WHO Grade 2 LGG gyral pallor & subpial edema halo over tumor zone
           vec3 relTum = vWorldPos - uTumorCenter;
           float tumAlong = dot(relTum, uCranioNormal);
           float tumRadial = length(relTum - uCranioNormal * tumAlong);
-          float tumProximity = (1.0 - smoothstep(uTumorRadius * 0.45, uTumorRadius * 1.25, tumRadial)) * smoothstep(-16.0, 2.0, tumAlong);
-          pialCol = mix(pialCol, vec3(0.66, 0.45, 0.34), tumProximity * 0.28);
+          float tumEdema = (1.0 - smoothstep(uTumorRadius * 0.35, uTumorRadius * 1.48, tumRadial)) * smoothstep(-16.0, 2.0, tumAlong);
+          vec3 edemaCol = vec3(0.64, 0.53, 0.49) + microMix * 0.8;
+          pialCol = mix(pialCol, edemaCol, tumEdema * 0.48);
 
+          // Procedural pial arterial (crimson) & cortical venous (deep violet) overlay, softened over edematous glioma
+          float artery = simVesselRidge(vWorldPos * 1.05 + vec3(1.4, 2.7, 0.9));
+          float vein = simVesselRidge(vWorldPos * 0.72 + vec3(19.3, -7.2, 4.4));
+          float sulcalWeight = (0.46 + 0.70 * smoothstep(0.28, 0.82, sulc)) * (1.0 - tumEdema * 0.35);
+          pialCol = mix(pialCol, vec3(0.58, 0.045, 0.055), clamp(artery * sulcalWeight * 0.85, 0.0, 0.85));
+          pialCol = mix(pialCol, vec3(0.12, 0.05, 0.19), clamp(vein * (0.35 + 0.72 * smoothstep(0.4, 0.9, sulc)) * 0.68, 0.0, 0.68));
+
+          // Matte hemostatic lip & sunken parenchymal ambient occlusion shadow rim around corticotomy
           if (uCavityOpenRadius > 0.5 && uDebriefReveal < 0.5) {
             vec3 relCavCol = vWorldPos - uCavityCenter;
             float cavAlongCol = dot(relCavCol, uCranioNormal);
             float cavRadCol = length(relCavCol - uCranioNormal * cavAlongCol);
-            float cavEdge = (1.0 - smoothstep(uCavityOpenRadius, uCavityOpenRadius + 3.2, cavRadCol)) * smoothstep(-9.0, 0.5, cavAlongCol);
-            float shadowRim = (1.0 - smoothstep(uCavityOpenRadius, uCavityOpenRadius + 5.5, cavRadCol)) * smoothstep(-10.0, 1.0, cavAlongCol);
-            vec3 rimTone = mix(vec3(0.46, 0.25, 0.24), vec3(0.16, 0.055, 0.06), clamp(0.35 + uResectionFraction * 0.65, 0.0, 1.0));
-            pialCol = mix(pialCol, rimTone, cavEdge * (0.45 + 0.42 * uResectionFraction));
-            pialCol *= (1.0 - shadowRim * (0.14 + 0.28 * uResectionFraction));
+            float cavEdge = (1.0 - smoothstep(uCavityOpenRadius, uCavityOpenRadius + 3.4, cavRadCol)) * smoothstep(-9.0, 0.5, cavAlongCol);
+            float shadowRim = (1.0 - smoothstep(uCavityOpenRadius, uCavityOpenRadius + 5.8, cavRadCol)) * smoothstep(-10.0, 1.0, cavAlongCol);
+            vec3 rimTone = mix(vec3(0.58, 0.45, 0.42), vec3(0.24, 0.10, 0.095), clamp(0.25 + uResectionFraction * 0.75, 0.0, 1.0));
+            pialCol = mix(pialCol, rimTone, cavEdge * (0.38 + 0.48 * uResectionFraction));
+            pialCol *= (1.0 - shadowRim * (0.10 + 0.30 * uResectionFraction));
           }
-
-          float artery = simVesselRidge(vWorldPos * 1.05 + vec3(1.4, 2.7, 0.9));
-          float vein = simVesselRidge(vWorldPos * 0.72 + vec3(19.3, -7.2, 4.4));
-          float sulcalWeight = 0.48 + 0.72 * smoothstep(0.28, 0.82, sulc);
-          pialCol = mix(pialCol, vec3(0.62, 0.035, 0.045), clamp(artery * sulcalWeight * 0.88, 0.0, 0.88));
-          pialCol = mix(pialCol, vec3(0.11, 0.045, 0.19), clamp(vein * (0.35 + 0.75 * smoothstep(0.4, 0.9, sulc)) * 0.72, 0.0, 0.72));
 
           float weave = (simNoise3(vWorldPos * 1.9) - 0.5) * 0.018;
           vec3 drapeCol = mix(vec3(0.032, 0.068, 0.105), vec3(0.052, 0.102, 0.148), 1.0 - sulc * 0.55) + weave;
@@ -197,9 +204,11 @@ export function createCortexMaterial(sharedUniforms, { isActiveHemisphere = true
         .replace(
           '#include <roughnessmap_fragment>',
           `#include <roughnessmap_fragment>
-          float pialRough = mix(0.32, 0.48, 1.0 - smoothstep(0.25, 0.8, vSulcus));
-          roughnessFactor = mix(0.90, pialRough, simInWindow);
-          roughnessFactor = mix(roughnessFactor, 0.68, uDebriefReveal);`
+          // Unified satin-matte microscope lighting across living pia, diffuse glioma pallor, and cavity rim
+          float pialRough = mix(0.58, 0.74, 1.0 - smoothstep(0.25, 0.8, vSulcus));
+          pialRough = mix(pialRough, 0.86, tumEdema * 0.75);
+          roughnessFactor = mix(0.92, pialRough, simInWindow);
+          roughnessFactor = mix(roughnessFactor, 0.72, uDebriefReveal);`
         )
         .replace(
           '#include <emissivemap_fragment>',
@@ -234,6 +243,6 @@ export function createCortexMaterial(sharedUniforms, { isActiveHemisphere = true
         );
   };
 
-  mat.customProgramCacheKey = () => 'hodos-sim-cortex-v2';
+  mat.customProgramCacheKey = () => 'hodos-sim-cortex-v3';
   return mat;
 }

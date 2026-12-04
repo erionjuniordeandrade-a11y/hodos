@@ -80,7 +80,7 @@ try {
 
   await verifyNavigationAndPreop(page, { base, report, captureWindowScreenshot });
   const sites = await verifyCorticalMapping(page, { report, captureWindowScreenshot });
-  await verifySubcorticalAndDebrief(page, { ...sites, out, report, captureWindowScreenshot });
+  await verifySubcorticalAndDebrief(page, { ...sites, base, out, report, captureWindowScreenshot });
 
   assert.deepEqual(report.errors, [], `Uncaught page errors: ${report.errors.join('; ')}`);
   assert.deepEqual(report.consoleErrors, [], `Console errors: ${report.consoleErrors.join('; ')}`);

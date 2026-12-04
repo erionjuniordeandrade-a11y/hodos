@@ -17,10 +17,18 @@ export function createEventHandlers({
       announce(preopUi.showBudgetError(event.totalCostSec, event.budgetSec));
     } else if (event.reason === 'locked_in_graded_mode' || event.reason === 'xray_locked_in_graded_mode') {
       consoleUi.showAlert('X-Ray HCP1065 tracts are locked during active Graded stages. Switch to Practice Mode or complete Debrief.', 'info', 3500);
-    } else if (event.reason === 'patient_in_ictal_or_recovery_state') {
-      consoleUi.showAlert(`Stimulation blocked while patient is in ${event.simState} state.`, 'warn', 3000);
+    } else if (event.reason === 'patient_in_ictal_or_recovery_state' || event.reason === 'blocked_during_seizure' || event.reason === 'blocked_during_afterdischarge') {
+      consoleUi.showAlert(`Action blocked while patient is in ${event.simState || 'AD/Seizure'} state. Apply Cold Ringer's Irrigation first.`, 'warn', 3500);
+    } else if (event.reason === 'case_already_closed' || event.stage === 'DEBRIEF') {
+      consoleUi.showAlert('Case closed in Debrief — start a new case or retry to map.', 'info', 3500);
+    } else if (event.reason === 'resection_requires_stage_3' || event.reason === 'not_in_subcortical_resection' || event.stage === 'CORTICAL_MAPPING') {
+      consoleUi.showAlert('Resection aspirator is locked during Cortical Mapping — advance to Stage 3 (Subcortical Resection) first.', 'info', 3500);
     } else if (event.reason === 'not_in_active_surgical_stage') {
       consoleUi.showAlert('Complete Pre-Op Battery selection before stimulating or resecting.', 'info', 3000);
+    } else if (event.type === 'TAG_BLOCKED_AD' || event.reason === 'invalid_during_afterdischarge') {
+      const msg = event.message || 'Deficits during ECoG afterdischarges reflect current spread (>5 mm) and cannot be logged as sterile tags.';
+      consoleUi.showAlert(msg, 'warn', 5000);
+      announce(msg);
     }
   }
 
@@ -62,7 +70,7 @@ export function createEventHandlers({
           patientUi.appendFeedEntry(nextState, {
             kind: 'event',
             meta: 'Stage 3 · Subcortical Resection',
-            text: 'Entering white-matter resection corridor. Watch Continuous MEP surveillance and progressive Brain Shift while mapping subcortical limits.',
+            text: 'Entering white-matter resection corridor. Watch Direct Cortical MEP (Strip) >50% ischemia alarm and progressive Brain Shift while mapping subcortical limits.',
             statusLabel: 'Resecting',
             statusKind: 'normal',
           });
@@ -86,6 +94,24 @@ export function createEventHandlers({
 
       case 'MODE_CHANGED':
         viewport?.setXrayVisible(nextState.xrayVisible);
+        viewport?.setGradedMode?.(nextState.mode === 'graded');
+        break;
+
+      case 'MODE_SWITCH_RESET':
+        debriefUi.reset();
+        preopUi.reset(nextState.scenario);
+        patientUi.reset(nextState.seed);
+        consoleUi.hideAlert();
+        consoleUi.resetEcog();
+        viewport?.setReplayFrame(null);
+        viewport?.setBrainShift([0, 0, 0]);
+        viewport?.setDebriefReveal(false);
+        viewport?.setGradedMode?.(nextState.mode === 'graded');
+        viewport?.setXrayVisible(false);
+        viewport?.updateResectedVoxels([]);
+        viewport?.syncTags([]);
+        viewport?.setStimVisualState('IDLE');
+        consoleUi.showAlert('Switched to Graded Mode mid-case — restarted at Stage 1 with a fresh session.', 'info', 4000);
         break;
 
       case 'TOOL_CHANGED':
@@ -103,7 +129,7 @@ export function createEventHandlers({
 
       case 'STIMULATION_STARTED':
         viewport?.setStimVisualState('STIMULATING', event.point3);
-        simAudio.playStimHum({ mode: event.mode, durationMs: 320 });
+        simAudio.playStimHum({ mode: event.mode, durationSec: Math.min(0.6, event.durationSec || 0.35) });
         break;
 
       case 'STIMULATION_COMPLETED': {
@@ -143,15 +169,22 @@ export function createEventHandlers({
         viewport?.triggerIrrigationEffect(prevState.lastStimResult?.point3);
         viewport?.setStimVisualState(nextState.simState);
         simAudio.playIrrigationCue();
-        consoleUi.showAlert('Cold Ringer\'s Irrigation applied — afterdischarges cleared, cortex cooling.', 'info', 3500);
+        const hadAd = Boolean(event.hadActiveAd ?? event.clearedAfterdischarge);
+        consoleUi.showAlert(
+          hadAd
+            ? 'Cold Ringer\'s Irrigation applied — afterdischarges cleared, step down current by −0.5 mA.'
+            : 'Prophylactic cold irrigation applied (no active AD).',
+          'info',
+          3500,
+        );
         const irrVal = Math.round(event.corticalIrritability ?? nextState.corticalIrritability ?? 0);
         patientUi.appendFeedEntry(nextState, {
           kind: 'event',
           meta: 'Cold Ringer\'s Irrigation',
-          text: event.clearedAfterdischarge
+          text: hadAd
             ? `Afterdischarges aborted (${event.adRecognitionSec?.toFixed(1) ?? '0.0'}s response). Cortical irritability reduced to ${irrVal}%.`
-            : `Preventive cortical cooling applied. Irritability reduced to ${irrVal}%.`,
-          statusLabel: 'Cooling',
+            : `Prophylactic cold irrigation (no active AD). Cortical irritability ${irrVal}%.`,
+          statusLabel: hadAd ? 'Cooling' : 'Prophylactic',
           statusKind: 'normal',
         });
         announce('Cold Ringers irrigation applied.');
@@ -163,7 +196,7 @@ export function createEventHandlers({
         patientUi.appendFeedEntry(nextState, {
           kind: 'event',
           meta: `Sterile Tag #${event.tag.number}`,
-          text: `Marked "${event.tag.label}"${event.tag.confirmed ? ' (2/3 confirmed site)' : ''}.`,
+          text: `Marked "${event.tag.label}"${(nextState.mode === 'practice' && event.tag.confirmed) ? ' (2/3 confirmed site)' : ''}.`,
         });
         announce(`Placed sterile tag ${event.tag.number}: ${event.tag.label}.`);
         break;
@@ -175,16 +208,18 @@ export function createEventHandlers({
       case 'VOXELS_RESECTED':
         viewport?.updateResectedVoxels(nextState.resectedVoxelIds);
         viewport?.setBrainShift(nextState.brainShift?.vectorMm || [0, 0, 0]);
-        if (event.removedCount > 0) {
+        if (event.noTumorHit || event.removedCount === 0) {
+          consoleUi.showAlert(event.message || 'No tumor voxels at this site — position aspirator inside the lesion cavity.', 'info', 2800);
+        } else if (event.removedCount > 0) {
           const breach = event.criticalBreaches?.length
             ? ` WARNING: ${event.criticalBreaches.map((b) => `${b.label} ${b.percent}%`).join(', ')} exposed.`
             : '';
           if (event.criticalBreaches?.length) {
             consoleUi.showAlert(`Eloquent tract warning: ${event.criticalBreaches.map((b) => b.label).join(', ')} margin breached!`, 'seizure', 4500);
-          } else if (nextState.monitoring?.mepStatus === 'critical') {
-            consoleUi.showAlert(`Continuous MEP drop to ${Math.round(nextState.monitoring.mepAmplitudePct)}% — halt resection and map CST!`, 'seizure', 4500);
+          } else if (nextState.monitoring?.mepStatus === 'critical' || nextState.monitoring?.ischemiaAlarm) {
+            consoleUi.showAlert(`Direct Cortical MEP (Strip) drop to ${Math.round(nextState.monitoring.mepAmplitudePct)}% (>50% ischemia alarm) — halt resection and inspect perforators/CST!`, 'seizure', 4500);
           } else if (nextState.monitoring?.mepStatus === 'warning') {
-            consoleUi.showAlert(`Continuous MEP warning (${Math.round(nextState.monitoring.mepAmplitudePct)}%) — approaching pyramidal tract.`, 'warn', 3500);
+            consoleUi.showAlert(`Direct Cortical MEP (Strip) warning (${Math.round(nextState.monitoring.mepAmplitudePct)}%) — approaching pyramidal tract.`, 'warn', 3500);
           }
           patientUi.appendFeedEntry(nextState, {
             kind: event.criticalBreaches?.length || nextState.monitoring?.mepStatus === 'critical' ? 'deficit' : 'normal',
@@ -201,8 +236,22 @@ export function createEventHandlers({
         break;
 
       case 'TIME_TICKED':
+      case 'AWAKE_WINDOW_EXPIRED':
         if (prevState.simState !== nextState.simState) {
           viewport?.setStimVisualState(nextState.simState);
+          if (nextState.simState === 'SEIZURE') {
+            simAudio.playSeizureAlarm();
+            consoleUi.flashSeizureDelta();
+            consoleUi.showAlert('Un-irrigated afterdischarges evolved into a FOCAL SEIZURE (−10:00 awake window)!', 'seizure', 0);
+          }
+        }
+        if (nextState.stage === 'DEBRIEF' && prevState.stage !== 'DEBRIEF') {
+          debriefUi.enterDebrief(nextState);
+          viewport?.setReplayFrame(null);
+          viewport?.setBrainShift(nextState.brainShift?.vectorMm || [0, 0, 0]);
+          viewport?.setDebriefReveal(true, nextState.tractDamage);
+          viewport?.setXrayVisible(true);
+          consoleUi.showAlert('Awake window expired — case automatically closed for Debrief.', 'warn', 5000);
         }
         break;
 

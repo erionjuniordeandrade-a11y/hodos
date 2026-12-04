@@ -21,7 +21,7 @@ const modules=[
   'sim/sim_dulip.js','sim/sim_dulip_responses.js','sim/sim_dulip_audio.js',
   'sim/sim_ecog.js','sim/sim_mri_preview.js',
   'sim/sim_viewport.js','sim/sim_viewport_cortex.js','sim/sim_viewport_shader.js','sim/sim_viewport_tumor.js','sim/sim_viewport_tracts.js','sim/sim_viewport_overlays.js','sim/sim_viewport_input.js','sim/sim_probes.js',
-  'sim/sim_ui_preop.js','sim/sim_ui_console.js','sim/sim_ui_patient.js','sim/sim_ui_stimulus.js','sim/sim_ui_debrief.js','sim/sim_ui_events.js',
+  'sim/sim_ui_preop.js','sim/sim_ui_hud.js','sim/sim_ui_console.js','sim/sim_ui_patient.js','sim/sim_ui_stimulus.js','sim/sim_ui_debrief.js','sim/sim_ui_events.js',
   'testing_sources_data.js','testing_tasks_data.js','testing_protocol_data.js','testing_tracts_data.js','testing_cortex_data.js','testing_targets_data.js','testing_presets_data.js','testing_lens_model.js','testing_sheet_model.js','testing_map_geometry.js','testing_map.js','testing_sheet.js','testing_model.js','testing.js',
   'case_content.js','case_state.js','case_audio.js','case_conference.js','case_reference.js','case_lesions.js',
   'atlas_app.js','atlas_scene.js','tract_ranges.js','atlas_data.js','atlas_catalog.js','atlas_parcel_names.js','atlas_glossary.js',
@@ -106,11 +106,12 @@ function publicHTML(html){
   // so the canonical URL, the wordmark and the sources link all agree.
   // The landing page is the site root; the atlas lives at /atlas (query strings on lesson links survive).
   html=html.replaceAll('href="./lessons.html"','href="./lessons"');
-  html=html.replace(/href="\.\/atlas\.html(\?[^"]*)?"/g,(m,q)=>`href="./atlas${q||''}"`).replaceAll('href="./index.html"','href="./"').replaceAll('href="./atlas-sources.html"','href="./atlas-sources"').replaceAll('href="./case-conference.html"','href="./case-conference"');
+  html=html.replace(/href="\.\/atlas\.html(\?[^"]*)?"/g,(m,q)=>`href="./atlas${q||''}"`).replaceAll('href="./index.html"','href="./"').replace(/href="\.\/atlas-sources\.html(#[^"]*)?"/g,(m,h)=>`href="./atlas-sources${h||''}"`).replaceAll('href="./case-conference.html"','href="./case-conference"');
   html=html.replace('THIRD_PARTY_NOTICES.md in the source checkout','<a href="./THIRD_PARTY_NOTICES.md">Third-party notices and software licenses</a>');
   html=html.replaceAll('href="./mips.html"','href="./mips"');
   html=html.replaceAll('href="./connections.html"','href="./connections"');
   html=html.replaceAll('href="./labs/lesion-lab.html"','href="./labs/lesion-lab"');
+  html=html.replaceAll('href="#limitsTitle"','href="./labs/lesion-lab#limitsTitle"');
   html=html.replace(/href="\.\/labs\/awake-sim\.html(\?[^"]*)?"/g,(m,q)=>`href="./labs/awake-sim${q||''}"`);
   html=html.replace(/href="\.\/testing\.html(\?[^"]*)?"/g,(m,q)=>`href="./testing${q||''}"`);
   if(!html.includes('name="description"'))html=html.replace('</head>','<meta name="description" content="Hodos: an interactive cortex and white matter atlas for neurosurgical residents. Explore anatomy, relationships and brain networks. Created by Dr. Erion de Andrade."></head>');
@@ -236,10 +237,11 @@ export async function buildHodos({root=repoRoot,out=path.join(root,'dist/hodos')
   if(lessonIds.length!==20)throw Error(`Expected exactly 20 lesson ids, found ${lessonIds.length}`);
   const landingLessonIds=lessonIdsFromLanding(processedPages.get('index.html'));
   if(landingLessonIds.length!==20||landingLessonIds.length!==lessonIds.length||landingLessonIds.some(id=>!lessonIds.includes(id)))throw Error(`Landing lesson ids do not match the lesson data: ${landingLessonIds.join(',')}`);
-  const sitemapUrls=[`${SITE_ORIGIN}/`,`${SITE_ORIGIN}/atlas`,`${SITE_ORIGIN}/atlas-sources`,`${SITE_ORIGIN}/case-conference`,`${SITE_ORIGIN}/mips`,`${SITE_ORIGIN}/connections`,`${SITE_ORIGIN}/testing`,`${SITE_ORIGIN}/labs/lesion-lab`,`${SITE_ORIGIN}/lessons`,
+  const sitemapUrls=[`${SITE_ORIGIN}/`,`${SITE_ORIGIN}/atlas`,`${SITE_ORIGIN}/atlas-sources`,`${SITE_ORIGIN}/case-conference`,`${SITE_ORIGIN}/mips`,`${SITE_ORIGIN}/connections`,`${SITE_ORIGIN}/testing`,`${SITE_ORIGIN}/labs/lesion-lab`,`${SITE_ORIGIN}/labs/awake-sim`,`${SITE_ORIGIN}/lessons`,
     ...lessonIds.map(id=>`${SITE_ORIGIN}/lessons/${id}`)];
+  const sitemapLastmod='2026-12-04';
   add('sitemap.xml',`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`+
-    sitemapUrls.map(u=>`  <url><loc>${u}</loc><lastmod>${lastmod}</lastmod></url>`).join('\n')+`\n</urlset>\n`);
+    sitemapUrls.map(u=>`  <url><loc>${u}</loc><lastmod>${sitemapLastmod}</lastmod></url>`).join('\n')+`\n</urlset>\n`);
   add('robots.txt',`User-agent: *\nAllow: /\n\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n`);
   // Long-cached assets referenced by plain path (fonts, brand files) get a content-hash query
   // key, so a changed file is fetched under a new key instead of served stale for 30 days.

@@ -103,18 +103,31 @@ export async function mountSurgicalViewport(container, options = {}) {
   controls.mouseButtons.left = CameraControls.ACTION.ROTATE;
   controls.mouseButtons.right = CameraControls.ACTION.TRUCK;
   controls.mouseButtons.middle = CameraControls.ACTION.DOLLY;
+  // Match /atlas: plain wheel scrolls page naturally; Ctrl/Cmd + wheel zooms 3D camera.
+  controls.mouseButtons.wheel = CameraControls.ACTION.NONE;
   controls.touches.one = CameraControls.ACTION.TOUCH_ROTATE;
   controls.touches.two = CameraControls.ACTION.TOUCH_DOLLY_TRUCK;
 
-  // --- Operating-Room Scialytic Surgical Lighting ---
-  scene.add(new THREE.HemisphereLight(0xf6f0f5, 0x162231, 0.72));
-  const keyLight = new THREE.DirectionalLight(0xfff7ee, 2.35);
+  function onCanvasWheel(ev) {
+    if (disposed) return;
+    if (ev.ctrlKey || ev.metaKey) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const step = clamp(-ev.deltaY * 0.45, -48, 48);
+      if (step) controls.dolly(step, !reducedMotion.matches);
+    }
+  }
+  renderer.domElement.addEventListener('wheel', onCanvasWheel, { passive: false });
+
+  // --- Balanced Diffuse Operating-Microscope Surgical Lighting ---
+  scene.add(new THREE.HemisphereLight(0xf6f0f5, 0x1a2533, 0.86));
+  const keyLight = new THREE.DirectionalLight(0xfff6ec, 1.95);
   keyLight.position.set(-180, 60, 180);
   scene.add(keyLight);
-  const rimLight = new THREE.DirectionalLight(0xbcd8ff, 0.95);
+  const rimLight = new THREE.DirectionalLight(0xc2daff, 0.88);
   rimLight.position.set(160, -140, 120);
   scene.add(rimLight);
-  const headLight = new THREE.PointLight(0xfff4ea, 0.7, 360, 1.2);
+  const headLight = new THREE.PointLight(0xfff4ea, 0.45, 360, 1.2);
   scene.add(headLight);
 
   // --- Shared Groups & Submodules ---
@@ -167,6 +180,7 @@ export async function mountSurgicalViewport(container, options = {}) {
   let activeTool = 'bipolar';
   let amplitudeMa = 3.0;
   let simState = 'IDLE';
+  let gradedMode = true;
   let xrayVisible = false;
   let debriefReveal = false;
   let currentTractDamageMap = null;
@@ -195,6 +209,7 @@ export async function mountSurgicalViewport(container, options = {}) {
       activeHemisphere,
       activeTool,
       simState,
+      gradedMode,
       debriefReveal,
       hemis,
       tumorLayer,
@@ -228,6 +243,7 @@ export async function mountSurgicalViewport(container, options = {}) {
     });
     tractLayer.setVisible(debriefReveal || xrayVisible);
     tractLayer.applyStyles({ debriefReveal, tractDamageMap: currentTractDamageMap });
+    overlays.setHideConfirmedVisuals(gradedMode && !debriefReveal);
   }
 
   function frameCameraToScenario(cfg, animate = true) {
@@ -327,6 +343,11 @@ export async function mountSurgicalViewport(container, options = {}) {
     syncVisualModes();
   }
 
+  function setGradedMode(isGraded) {
+    gradedMode = Boolean(isGraded);
+    syncVisualModes();
+  }
+
   function setDebriefReveal(enabled, tractDamageMap = null) {
     debriefReveal = Boolean(enabled);
     currentTractDamageMap = tractDamageMap ?? null;
@@ -411,6 +432,7 @@ export async function mountSurgicalViewport(container, options = {}) {
       activeTool,
       amplitudeMa,
       simState,
+      gradedMode,
       brainShiftMm: tractLayer.getBrainShiftMm(),
       brainShiftVector: tractLayer.getBrainShiftArray(),
       replayFrameIndex,
@@ -471,6 +493,7 @@ export async function mountSurgicalViewport(container, options = {}) {
     rafId = 0;
     resizeObserver.disconnect();
     input.dispose();
+    renderer.domElement.removeEventListener('wheel', onCanvasWheel);
     renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
     renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
 
@@ -502,6 +525,7 @@ export async function mountSurgicalViewport(container, options = {}) {
     setTool,
     setAmplitudeMa,
     setStimVisualState,
+    setGradedMode,
     setXrayVisible,
     setDebriefReveal,
     setBrainShift,

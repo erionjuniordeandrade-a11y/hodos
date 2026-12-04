@@ -22,9 +22,10 @@ try{
   const sitemap=await http.get('/sitemap.xml');
   assert.equal(sitemap.status(),200);
   const sitemapLocs=[...await sitemap.text().then(text=>text.matchAll(/<loc>([^<]+)<\/loc>/g))].map(match=>{const url=new URL(match[1]);return url.pathname+url.search;});
-  assert.equal(sitemapLocs.length,29);
+  assert.equal(sitemapLocs.length,30);
   assert(sitemapLocs.includes('/connections'));
   assert(sitemapLocs.includes('/testing'));
+  assert(sitemapLocs.includes('/labs/awake-sim'));
   assert(sitemapLocs.includes('/lessons'));
   assert.deepEqual(sitemapLocs.filter(pathname=>pathname.startsWith('/lessons/')),lessonIdsInCurriculum().map(id=>`/lessons/${id}`));
   assert(!sitemapLocs.some(pathname=>pathname.startsWith('/atlas?lesson=')));

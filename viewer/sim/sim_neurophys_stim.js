@@ -8,9 +8,6 @@ import {
   SEIZURE_TIME_PENALTY_SEC,
   SEIZURE_FATIGUE_JUMP,
   CONFIRMATION_POSITIVE_TRIALS,
-  SITE_CLUSTER_RADIUS_MM,
-  REPEAT_HIT_RADIUS_MM,
-  REPEAT_HIT_WINDOW_SEC,
   DEFICIT_TYPES,
   normalizeSeed,
   nextRandom,
@@ -20,59 +17,10 @@ import {
   isMotorCstTract,
   minFractionForTract,
   isTaskValidForTract,
+  findMatchingSiteKey,
+  countRecentRepeatHits,
+  resolveGyrusId,
 } from './sim_neurophys_core.js';
-
-function findMatchingSiteKey(siteTrials, point3) {
-  if (siteTrials && typeof siteTrials === 'object') {
-    let bestKey = null;
-    let bestDist = Infinity;
-    for (const [key, entry] of Object.entries(siteTrials)) {
-      if (!entry?.center) continue;
-      const d = dist3(entry.center, point3);
-      if (d <= SITE_CLUSTER_RADIUS_MM && d < bestDist) {
-        bestDist = d;
-        bestKey = key;
-      }
-    }
-    if (bestKey) return bestKey;
-  }
-  const qx = Math.round(point3[0] / 5) * 5;
-  const qy = Math.round(point3[1] / 5) * 5;
-  const qz = Math.round(point3[2] / 5) * 5;
-  return `site_${qx}_${qy}_${qz}`;
-}
-
-function countRecentRepeatHits(stimHistory, point3, gyrusId, currentTimeSec) {
-  if (!Array.isArray(stimHistory) || stimHistory.length === 0) return 0;
-  let count = 0;
-  for (let i = stimHistory.length - 1; i >= 0; i--) {
-    const prev = stimHistory[i];
-    if (currentTimeSec - prev.timeSec > REPEAT_HIT_WINDOW_SEC) break;
-    const sameGyrus = Boolean(gyrusId && prev.gyrusId && prev.gyrusId === gyrusId);
-    const nearPoint = Array.isArray(prev.point3) && dist3(prev.point3, point3) <= REPEAT_HIT_RADIUS_MM;
-    if (sameGyrus || nearPoint) {
-      count++;
-    }
-  }
-  return count;
-}
-
-function resolveGyrusId(scenario, point3, explicitGyrusId) {
-  if (explicitGyrusId) return explicitGyrusId;
-  const sites = scenario?.craniotomy_window?.exposedCorticalSites;
-  if (!Array.isArray(sites)) return null;
-  let best = null;
-  let bestDist = 10;
-  for (const s of sites) {
-    if (!s?.point || !s?.gyrus) continue;
-    const d = dist3(normalizePoint3(s.point), point3);
-    if (d <= bestDist) {
-      bestDist = d;
-      best = s.gyrus;
-    }
-  }
-  return best;
-}
 
 /**
  * Evaluate a single cortical or subcortical stimulation event against HCP1065 tract geometry
@@ -90,9 +38,19 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
     ? applyBrainShiftToQueryPoint(point3, state.brainShift)
     : point3;
   const mode = stimEvent.mode ?? state.stimulator?.mode ?? 'penfield_60hz';
+  const polarity = stimEvent.polarity ?? state.stimulator?.polarity ??
+    (mode === 'taniguchi_hf' ? (surface === 'subcortical' ? 'cathodal' : 'anodal') : 'biphasic');
+  const defaultPw = mode === 'taniguchi_hf' ? 500 : 1000;
+  const pulseWidthUs = Number.isFinite(Number(stimEvent.pulseWidthUs ?? state.stimulator?.pulseWidthUs))
+    ? Number(stimEvent.pulseWidthUs ?? state.stimulator?.pulseWidthUs)
+    : defaultPw;
+  const chargeFactor = pulseWidthUs / defaultPw;
   const amplitudeMa = Number.isFinite(Number(stimEvent.amplitudeMa))
     ? Number(stimEvent.amplitudeMa)
-    : Number(state.stimulator?.amplitudeMa ?? 2.0);
+    : Number(state.stimulator?.amplitudeMa ?? 1.5);
+  const effectiveAmpMa = mode === 'taniguchi_hf'
+    ? amplitudeMa * (0.6 + 0.4 * chargeFactor)
+    : amplitudeMa * (0.5 + 0.5 * chargeFactor);
   const activeTaskId = stimEvent.activeTaskId !== undefined ? stimEvent.activeTaskId : state.activeTaskId;
   const gyrusId = resolveGyrusId(scenario, point3, stimEvent.gyrusId ?? null);
   const currentTimeSec = Number(state.elapsedSec ?? 0);
@@ -120,6 +78,7 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
       preventableSeizure: true,
       seizureReason: 'stimulated_during_afterdischarge',
       afterdischargeTriggered: false,
+      invalidatedByAd: false,
       adProbability: 1.0,
       irritabilityDelta: nextIrritability - (state.corticalIrritability ?? 0),
       nextIrritability,
@@ -184,10 +143,18 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
 
     if (bestMotor && Number.isFinite(bestMotor.minDistanceMm)) {
       const minDistanceMm = bestMotor.minDistanceMm;
-      const estimatedThresholdMa = Math.max(0.5, Number(minDistanceMm.toFixed(1)));
-      const mepTriggered = minDistanceMm <= amplitudeMa;
+      const subcorticalAnodalPenalty = surface === 'subcortical' && polarity === 'anodal' ? 2.0 : 0;
+      const effectiveThresholdMa = minDistanceMm + subcorticalAnodalPenalty;
+      const estimatedThresholdMa = Math.max(0.5, Number(effectiveThresholdMa.toFixed(1)));
+      const mepTriggered = effectiveThresholdMa <= effectiveAmpMa;
       const cfg = tractThresholds[bestMotor.tractId] ?? {};
       matchedTractThresholdMa = estimatedThresholdMa;
+      const polarityCaution = subcorticalAnodalPenalty > 0
+        ? 'Anodal (+) polarity subcortically raises CST threshold (+2 mA); use Cathodal (−) for 1 mA ≈ 1 mm subcortical PLIC mapping.'
+        : null;
+      const gradedSummary = mepTriggered
+        ? `dMEP/MEP + at ${amplitudeMa.toFixed(1)} mA (est. <= ${amplitudeMa.toFixed(1)} mm to PLIC)`
+        : `No MEP at ${amplitudeMa.toFixed(1)} mA`;
 
       mepReadout = {
         tractId: bestMotor.tractId,
@@ -195,9 +162,12 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
         minDistanceMm: Number(minDistanceMm.toFixed(2)),
         estimatedThresholdMa,
         amplitudeMa,
+        polarity,
+        polarityCaution,
+        gradedSummary,
         mepTriggered,
         safetyMarginMm: Number(minDistanceMm.toFixed(2)),
-        rule: '1 mA ≈ 1 mm',
+        rule: '1 mA ≈ 1 mm (cathodal subcortical CST)',
       };
       intersectedTracts = {
         [bestMotor.tractId]: {
@@ -241,7 +211,7 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
       };
       const minFrac = minFractionForTract(tractId, cfg);
       const thresholdMa = Number(cfg.thresholdMa ?? 2.0);
-      if (hit.fraction >= minFrac && amplitudeMa >= thresholdMa) {
+      if (hit.fraction >= minFrac && effectiveAmpMa >= thresholdMa) {
         candidateEntries.push({
           tractId,
           cfg,
@@ -298,8 +268,12 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
         rngState = roll.rngState;
         if (roll.value < reproducibilityProb) {
           deficitTriggered = true;
-          deficitType = chosen.cfg.deficitType ?? 'speech_arrest';
-          symptom = chosen.cfg.symptom ?? `Disruption of ${chosen.cfg.label ?? chosen.tractId}`;
+          const rawDeficit = chosen.cfg.deficitType ?? 'speech_arrest';
+          const bipolarOnCst = isMotorCstTract(chosen.tractId, chosen.cfg) || rawDeficit === 'mep_twitch';
+          deficitType = bipolarOnCst ? 'motor_arrest' : rawDeficit;
+          symptom = bipolarOnCst
+            ? 'Involuntary rhythmic clonic twitching / motor arrest of contralateral hand (60 Hz bipolar CST)'
+            : (chosen.cfg.symptom ?? `Disruption of ${chosen.cfg.label ?? chosen.tractId}`);
           responseStatus = deficitType;
         } else {
           probabilisticMiss = true;
@@ -310,80 +284,102 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
     }
   }
 
-  // 3. Per-site trial tracking (2/3 positive trials confirms an eloquent site)
-  const siteKey = findMatchingSiteKey(state.siteTrials, point3);
-  const prevSite = state.siteTrials?.[siteKey];
-  const totalTrials = (prevSite?.totalTrials ?? 0) + 1;
-  const positiveTrials = (prevSite?.positiveTrials ?? 0) + (deficitTriggered ? 1 : 0);
-  const confirmed = positiveTrials >= CONFIRMATION_POSITIVE_TRIALS;
-  const siteTrialUpdate = {
-    siteKey,
-    center: prevSite?.center ?? point3,
-    tractId: deficitTriggered ? hitTractId : (prevSite?.tractId ?? hitTractId ?? null),
-    deficitType: deficitTriggered ? deficitType : (prevSite?.deficitType ?? null),
-    totalTrials,
-    positiveTrials,
-    confirmed,
-    lastTimeSec: currentTimeSec + durationSec,
-  };
-
-  // 4. Cortical Irritability & Afterdischarge (AD) probability
+  // 3. Cortical Irritability & Afterdischarge (AD) probability (evaluated before site confirmation!)
   const seizureThresholdMa = Number(scenario.seizure_threshold_ma ?? 6.0);
+  const workingCeiling = (state.calibration?.workingThresholdMa ?? seizureThresholdMa) + 0.5;
   const refThresholdMa = matchedTractThresholdMa != null
     ? Math.min(seizureThresholdMa, matchedTractThresholdMa)
     : seizureThresholdMa;
-  const exceededThresholdByOver2Ma = (amplitudeMa - refThresholdMa) > 2.0;
+  const exceededThresholdByOver2Ma = (amplitudeMa - refThresholdMa) >= 2.0;
   const aboveSeizureThreshold = amplitudeMa > seizureThresholdMa;
-  const durationExcessSec = Math.max(0, durationSec - 4.0);
   const repeatHitCount = countRecentRepeatHits(state.stimHistory, point3, gyrusId, currentTimeSec);
 
-  let irritabilityDelta = mode === 'taniguchi_hf' ? 2 : 4;
-  if (durationExcessSec > 0) {
-    irritabilityDelta += 18 + durationExcessSec * 12;
-  }
-  if (exceededThresholdByOver2Ma || aboveSeizureThreshold) {
-    const excessMa = Math.max(amplitudeMa - seizureThresholdMa, amplitudeMa - refThresholdMa - 2);
-    irritabilityDelta += 16 + Math.max(0, excessMa) * 8;
-  }
-  if (repeatHitCount >= 2) {
-    irritabilityDelta += 12 * (repeatHitCount - 1);
-  }
-  const nextIrritability = clamp((state.corticalIrritability ?? 0) + irritabilityDelta, 0, 100);
-
+  let irritabilityDelta = 0;
   let adProbability = 0;
-  const hasProvocation =
-    durationExcessSec > 0 ||
-    exceededThresholdByOver2Ma ||
-    aboveSeizureThreshold ||
-    repeatHitCount >= 2 ||
-    nextIrritability >= 45;
 
-  if (hasProvocation) {
+  if (mode === 'taniguchi_hf') {
+    // Raabe 2014 / Szelenyi 2007: HF Train-of-5 (~10-20 ms) has ~1.5% AD risk; no >4 s duration penalty
+    if (amplitudeMa > 12) irritabilityDelta = 2 * chargeFactor;
+    else if (chargeFactor > 1.2) irritabilityDelta = 2 * (chargeFactor - 1);
+    const baseHfAd = amplitudeMa > 12 ? 0.035 : amplitudeMa > 8 ? 0.012 : 0.005;
+    const capHfAd = amplitudeMa > 12 ? 0.04 : 0.015;
+    adProbability = clamp(baseHfAd * chargeFactor, 0, chargeFactor > 1.0 ? capHfAd * chargeFactor : capHfAd);
+  } else {
+    const durationExcessSec = Math.max(0, durationSec - 4.0);
+    // Exempt first 3 trials at one site at/below workingThreshold+0.5 from repeat-gyrus AD spike (true 2/3 verification!)
+    const repeatRisk = repeatHitCount >= 3 || (repeatHitCount >= 2 && amplitudeMa > workingCeiling);
+
+    irritabilityDelta = 4 * chargeFactor;
     if (durationExcessSec > 0) {
-      adProbability += 0.55 + Math.min(0.45, durationExcessSec * 0.20);
+      irritabilityDelta += (18 + durationExcessSec * 12) * chargeFactor;
     }
     if (exceededThresholdByOver2Ma || aboveSeizureThreshold) {
-      const excessMa = Math.max(0, amplitudeMa - seizureThresholdMa);
-      adProbability += 0.40 + excessMa * 0.15;
+      const excessMa = Math.max(amplitudeMa - seizureThresholdMa, amplitudeMa - refThresholdMa - 2);
+      irritabilityDelta += (16 + Math.max(0, excessMa) * 8) * chargeFactor;
     }
-    if (repeatHitCount >= 2) {
-      adProbability += 0.22 * (repeatHitCount - 1);
+    if (repeatRisk) {
+      irritabilityDelta += 12 * Math.max(1, repeatHitCount - 2) * chargeFactor;
     }
-    if (nextIrritability >= 45) {
-      adProbability += (nextIrritability - 40) / 100;
+
+    const previewIrr = clamp((state.corticalIrritability ?? 0) + irritabilityDelta, 0, 100);
+    const hasProvocation =
+      durationExcessSec > 0 ||
+      exceededThresholdByOver2Ma ||
+      aboveSeizureThreshold ||
+      repeatRisk ||
+      previewIrr >= 45;
+
+    if (hasProvocation) {
+      if (durationExcessSec > 0) {
+        adProbability += (0.55 + Math.min(0.45, durationExcessSec * 0.20)) * chargeFactor;
+      }
+      if (exceededThresholdByOver2Ma || aboveSeizureThreshold) {
+        const excessMa = Math.max(0, amplitudeMa - seizureThresholdMa, amplitudeMa - refThresholdMa - 2);
+        adProbability += (0.45 + excessMa * 0.15) * chargeFactor;
+      }
+      if (repeatRisk) {
+        adProbability += 0.22 * Math.max(1, repeatHitCount - 2) * chargeFactor;
+      }
+      if (previewIrr >= 45) {
+        adProbability += ((previewIrr - 40) / 100) * chargeFactor;
+      }
+      adProbability = clamp(adProbability, 0, 1);
     }
-    if (mode === 'taniguchi_hf' && durationExcessSec === 0 && !exceededThresholdByOver2Ma) {
-      adProbability *= 0.5;
-    }
-    adProbability = clamp(adProbability, 0, 1);
   }
 
+  const nextIrritability = clamp((state.corticalIrritability ?? 0) + irritabilityDelta, 0, 100);
   let afterdischargeTriggered = false;
   if (adProbability > 0) {
     const adRoll = nextRandom(rngState);
     rngState = adRoll.rngState;
     afterdischargeTriggered = adRoll.value < adProbability;
   }
+
+  // 4. Per-site trial tracking (true 2/3 over last 3 trials; DISCARDED if AD triggered!)
+  const invalidatedByAd = afterdischargeTriggered;
+  const siteKey = findMatchingSiteKey(state.siteTrials, point3);
+  const prevSite = state.siteTrials?.[siteKey];
+  const prevRecent = Array.isArray(prevSite?.recentOutcomes) ? prevSite.recentOutcomes : [];
+  const nextRecent = invalidatedByAd ? prevRecent : [...prevRecent, Boolean(deficitTriggered)].slice(-3);
+  const recentPositives = nextRecent.filter(Boolean).length;
+  const totalTrials = (prevSite?.totalTrials ?? 0) + (invalidatedByAd ? 0 : 1);
+  const positiveTrials = (prevSite?.positiveTrials ?? 0) + (!invalidatedByAd && deficitTriggered ? 1 : 0);
+  const confirmed = nextRecent.length >= CONFIRMATION_POSITIVE_TRIALS &&
+    recentPositives >= CONFIRMATION_POSITIVE_TRIALS &&
+    (recentPositives / nextRecent.length) >= (2 / 3);
+  const siteTrialUpdate = invalidatedByAd
+    ? null
+    : {
+        siteKey,
+        center: prevSite?.center ?? point3,
+        tractId: deficitTriggered ? hitTractId : (prevSite?.tractId ?? hitTractId ?? null),
+        deficitType: deficitTriggered ? deficitType : (prevSite?.deficitType ?? null),
+        totalTrials,
+        positiveTrials,
+        recentOutcomes: nextRecent,
+        confirmed,
+        lastTimeSec: currentTimeSec + durationSec,
+      };
 
   // 5. Task appropriateness & meaningful negative classification (for debrief scoring)
   let taskAppropriate = true;
@@ -420,6 +416,7 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
     durationSec,
     surface,
     mode,
+    polarity,
     amplitudeMa,
     activeTaskId,
     gyrusId,
@@ -429,6 +426,7 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
     preventableSeizure: false,
     seizureReason: null,
     afterdischargeTriggered,
+    invalidatedByAd,
     adProbability: Number(adProbability.toFixed(3)),
     irritabilityDelta: Number((nextIrritability - (state.corticalIrritability ?? 0)).toFixed(2)),
     nextIrritability: Number(nextIrritability.toFixed(2)),

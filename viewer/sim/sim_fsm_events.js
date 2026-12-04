@@ -1,26 +1,39 @@
 // FSM handlers for manual threshold locking, blind deficit classification,
 // cold Ringer's irrigation, and physiological time stepping. Zero DOM deps.
 
-import { DEFICIT_TYPES } from './sim_neurophys.js';
+import {
+  DEFICIT_TYPES,
+  SEIZURE_TIME_PENALTY_SEC,
+  SEIZURE_FATIGUE_JUMP,
+  computeDebriefScore,
+} from './sim_neurophys.js';
 import {
   clamp,
   snapAmplitudeMa,
   appendTimeline,
   upsertClassification,
   reject,
+  autoCloseIfExpired,
 } from './sim_fsm_state.js';
 
+const IRRIGATION_OR_TIME_SEC = 30;
+const AD_SPONTANEOUS_SEIZURE_SEC = 25;
+const SEIZURE_DURATION_SEC = 15;
 const RECOVERY_AFTER_SEIZURE_SEC = 15;
 const RECOVERY_AFTER_IRRIGATION_SEC = 5;
 const IRRIGATION_IRRITABILITY_DROP = 40;
 const PREVENTIVE_IRRIGATION_DROP = 20;
+const DEBRIEF_CLOSED_MSG = 'Case closed in Debrief — start a new case or retry to map.';
 
 export function handleLockThreshold(state, action) {
   if (state.stage !== 'CORTICAL_MAPPING' && state.stage !== 'SUBCORTICAL_RESECTION') {
-    return reject(state, 'THRESHOLD_LOCK_REJECTED', 'not_in_active_surgical_stage', { stage: state.stage });
+    return reject(state, 'THRESHOLD_LOCK_REJECTED', 'not_in_active_surgical_stage', {
+      stage: state.stage,
+      message: state.stage === 'DEBRIEF' ? DEBRIEF_CLOSED_MSG : 'Complete Pre-Op Battery before locking threshold.',
+    });
   }
   const lockedMa = action.amplitudeMa !== undefined
-    ? snapAmplitudeMa(action.amplitudeMa)
+    ? snapAmplitudeMa(action.amplitudeMa, state.stimulator.mode)
     : state.stimulator.amplitudeMa;
   const prevCal = state.calibration ?? {
     calibrated: false,
@@ -138,7 +151,10 @@ export function handleClassifyResponse(state, action) {
 
 export function handleApplyColdIrrigation(state) {
   if (state.stage !== 'CORTICAL_MAPPING' && state.stage !== 'SUBCORTICAL_RESECTION') {
-    return reject(state, 'IRRIGATION_REJECTED', 'not_in_active_surgical_stage', { stage: state.stage });
+    return reject(state, 'IRRIGATION_REJECTED', 'not_in_active_surgical_stage', {
+      stage: state.stage,
+      message: state.stage === 'DEBRIEF' ? DEBRIEF_CLOSED_MSG : 'Complete Pre-Op Battery before cold irrigation.',
+    });
   }
 
   const hadAd = state.simState === 'AFTERDISCHARGE' || state.complications.activeAdStartedAtSec != null;
@@ -147,7 +163,8 @@ export function handleApplyColdIrrigation(state) {
     ? Number(Math.max(0, state.elapsedSec - state.complications.activeAdStartedAtSec).toFixed(2))
     : null;
 
-  const drop = hadAd ? IRRIGATION_IRRITABILITY_DROP : hadSeizure ? 25 : PREVENTIVE_IRRIGATION_DROP;
+  const atBaseline = (state.corticalIrritability ?? 0) <= 5;
+  const drop = hadAd ? IRRIGATION_IRRITABILITY_DROP : hadSeizure ? 25 : atBaseline ? 0 : PREVENTIVE_IRRIGATION_DROP;
   const nextIrritability = Number(clamp(state.corticalIrritability - drop, 0, 100).toFixed(2));
   const nextSimState = hadAd || hadSeizure ? 'RECOVERY' : 'IDLE';
   const nextRecoveryTimer = hadAd
@@ -156,14 +173,23 @@ export function handleApplyColdIrrigation(state) {
       ? RECOVERY_AFTER_SEIZURE_SEC
       : 0;
 
+  const nextElapsedSec = Number((state.elapsedSec + IRRIGATION_OR_TIME_SEC).toFixed(2));
+  const nextAwakeRemaining = Math.max(0, Number((state.awakeTimeRemainingSec - IRRIGATION_OR_TIME_SEC).toFixed(2)));
+  const message = hadAd
+    ? `Cold Ringer's Irrigation cleared afterdischarges in ${adRecognitionSec}s (irritability -> ${Math.round(nextIrritability)}%).`
+    : hadSeizure
+      ? `Cold Ringer's Irrigation applied during seizure (irritability -> ${Math.round(nextIrritability)}%).`
+      : 'Prophylactic cold irrigation (no active AD)';
+
   const nextComp = {
     ...state.complications,
     irrigations: [
       ...state.complications.irrigations,
       {
-        timeSec: state.elapsedSec,
+        timeSec: nextElapsedSec,
         clearedAfterdischarge: hadAd,
         abortedSeizure: hadSeizure,
+        prophylactic: !hadAd && !hadSeizure,
         adRecognitionSec,
         irritabilityAfter: nextIrritability,
       },
@@ -172,16 +198,16 @@ export function handleApplyColdIrrigation(state) {
   };
 
   const nextTimeline = appendTimeline(state.timeline, {
-    timeSec: state.elapsedSec,
+    timeSec: nextElapsedSec,
     stage: state.stage,
     simState: nextSimState,
     action: 'APPLY_COLD_IRRIGATION',
-    summary: hadAd
-      ? `Applied Cold Ringer's Irrigation — afterdischarges cleared in ${adRecognitionSec}s (irritability -> ${Math.round(nextIrritability)}%).`
-      : `Applied Cold Ringer's Irrigation (irritability -> ${Math.round(nextIrritability)}%).`,
+    summary: message,
     detail: {
       hadAd,
+      hadActiveAd: hadAd,
       hadSeizure,
+      prophylactic: !hadAd && !hadSeizure,
       adRecognitionSec,
       irritabilityAfter: nextIrritability,
       point3: state.lastStimResult?.point3 ?? null,
@@ -190,10 +216,31 @@ export function handleApplyColdIrrigation(state) {
     },
   });
 
-  const nextState = {
+  const recommendedStepDownMa = Math.max(
+    1.0,
+    Math.round((state.stimulator.amplitudeMa - 0.5) * 2) / 2
+  );
+  const triggerStepDown = hadAd || hadSeizure;
+  const nextCalibration = {
+    ...(state.calibration ?? {
+      calibrated: false,
+      workingThresholdMa: null,
+      calibrationMethod: null,
+      calibratedAtSec: null,
+      rampHistory: [],
+      skippedRampPenalty: false,
+    }),
+    postAdStepDownPending: triggerStepDown ? true : Boolean(state.calibration?.postAdStepDownPending),
+    recommendedStepDownMa: triggerStepDown ? recommendedStepDownMa : (state.calibration?.recommendedStepDownMa ?? null),
+  };
+
+  const built = {
     ...state,
+    elapsedSec: nextElapsedSec,
+    awakeTimeRemainingSec: nextAwakeRemaining,
     simState: nextSimState,
     corticalIrritability: nextIrritability,
+    calibration: nextCalibration,
     complications: nextComp,
     seizureTimerSec: 0,
     recoveryTimerSec: nextRecoveryTimer,
@@ -206,16 +253,24 @@ export function handleApplyColdIrrigation(state) {
     timeline: nextTimeline,
     lastError: null,
   };
+  const exp = autoCloseIfExpired(built, 'APPLY_COLD_IRRIGATION');
 
   return {
-    state: nextState,
+    state: exp.state,
     event: {
-      type: 'COLD_IRRIGATION_APPLIED',
+      type: exp.expired ? 'AWAKE_WINDOW_EXPIRED' : 'COLD_IRRIGATION_APPLIED',
       ok: true,
       clearedAfterdischarge: hadAd,
+      hadActiveAd: hadAd,
+      prophylactic: !hadAd && !hadSeizure,
+      message,
       adRecognitionSec,
-      simState: nextSimState,
+      simState: exp.state.simState,
       corticalIrritability: nextIrritability,
+      postAdStepDownPending: nextCalibration.postAdStepDownPending,
+      recommendedStepDownMa: nextCalibration.recommendedStepDownMa,
+      awakeWindowExpired: exp.expired,
+      debrief: exp.debrief,
     },
   };
 }
@@ -233,17 +288,64 @@ export function handleTickTime(state, action) {
   }
 
   const nextElapsedSec = Number((state.elapsedSec + deltaSec).toFixed(2));
-  const nextAwakeRemaining = Math.max(0, Number((state.awakeTimeRemainingSec - deltaSec).toFixed(2)));
+  let nextAwakeRemaining = Math.max(0, Number((state.awakeTimeRemainingSec - deltaSec).toFixed(2)));
   const fatigueRate = Number(state.scenario?.patient_profile?.fatigueRate ?? 0.015);
-  const nextFatigue = Number(clamp(state.fatigue + deltaSec * fatigueRate, 0, 100).toFixed(2));
+  let nextFatigue = Number(clamp(state.fatigue + deltaSec * fatigueRate, 0, 100).toFixed(2));
 
   let nextSimState = state.simState;
   let responseWindowTimerSec = state.responseWindowTimerSec;
   let seizureTimerSec = state.seizureTimerSec;
   let recoveryTimerSec = state.recoveryTimerSec;
   let irritability = state.corticalIrritability;
+  let nextComp = state.complications;
+  let nextTimeline = state.timeline;
+  let nextMonitoring = state.monitoring;
+  let spontaneousSeizure = false;
 
-  if (nextSimState === 'RESPONSE_WINDOW') {
+  if (
+    nextSimState === 'AFTERDISCHARGE' &&
+    state.complications?.activeAdStartedAtSec != null &&
+    (nextElapsedSec - state.complications.activeAdStartedAtSec) >= AD_SPONTANEOUS_SEIZURE_SEC
+  ) {
+    spontaneousSeizure = true;
+    nextSimState = 'SEIZURE';
+    seizureTimerSec = SEIZURE_DURATION_SEC;
+    recoveryTimerSec = RECOVERY_AFTER_SEIZURE_SEC;
+    nextAwakeRemaining = Math.max(0, Number((nextAwakeRemaining - SEIZURE_TIME_PENALTY_SEC).toFixed(2)));
+    nextFatigue = Number(clamp(nextFatigue + SEIZURE_FATIGUE_JUMP, 0, 100).toFixed(2));
+    irritability = clamp(irritability + 20, 0, 100);
+    nextComp = {
+      ...state.complications,
+      seizures: [
+        ...state.complications.seizures,
+        {
+          timeSec: nextElapsedSec,
+          point3: state.lastStimResult?.point3 ?? null,
+          reason: 'unirrigated_afterdischarge_timeout',
+          timePenaltySec: SEIZURE_TIME_PENALTY_SEC,
+        },
+      ],
+      peakIrritability: Math.max(state.complications.peakIrritability ?? 0, irritability),
+      activeAdStartedAtSec: null,
+    };
+    if (nextMonitoring) {
+      nextMonitoring = { ...nextMonitoring, continuousSpeechStatus: 'degrading' };
+    }
+    nextTimeline = appendTimeline(state.timeline, {
+      timeSec: nextElapsedSec,
+      stage: state.stage,
+      simState: 'SEIZURE',
+      action: 'SPONTANEOUS_SEIZURE',
+      summary: 'Un-irrigated ECoG afterdischarges evolved into spontaneous focal seizure after >=25 s (−10 min awake time).',
+      detail: {
+        point3: state.lastStimResult?.point3 ?? null,
+        seizureTriggered: true,
+        reason: 'unirrigated_afterdischarge_timeout',
+        brainShiftMm: state.brainShift?.magnitudeMm ?? 0,
+        mepPct: nextMonitoring?.mepAmplitudePct ?? 100,
+      },
+    });
+  } else if (nextSimState === 'RESPONSE_WINDOW') {
     responseWindowTimerSec = Math.max(0, Number((responseWindowTimerSec - deltaSec).toFixed(2)));
     if (responseWindowTimerSec <= 0) {
       nextSimState = state.complications.activeAdStartedAtSec != null ? 'AFTERDISCHARGE' : 'IDLE';
@@ -277,13 +379,16 @@ export function handleTickTime(state, action) {
 
   irritability = Number(irritability.toFixed(2));
 
-  const nextState = {
+  const built = {
     ...state,
     simState: nextSimState,
     elapsedSec: nextElapsedSec,
     awakeTimeRemainingSec: nextAwakeRemaining,
     fatigue: nextFatigue,
     corticalIrritability: irritability,
+    complications: nextComp,
+    monitoring: nextMonitoring,
+    timeline: nextTimeline,
     responseWindowTimerSec,
     seizureTimerSec,
     recoveryTimerSec,
@@ -294,17 +399,76 @@ export function handleTickTime(state, action) {
     },
     lastError: null,
   };
+  const exp = autoCloseIfExpired(built, 'TICK_TIME');
 
   return {
-    state: nextState,
+    state: exp.state,
     event: {
-      type: 'TIME_TICKED',
+      type: exp.expired ? 'AWAKE_WINDOW_EXPIRED' : 'TIME_TICKED',
       ok: true,
       deltaSec,
       elapsedSec: nextElapsedSec,
       awakeTimeRemainingSec: nextAwakeRemaining,
-      simState: nextSimState,
+      simState: exp.state.simState,
+      spontaneousSeizure,
       awakeBudgetExhausted: nextAwakeRemaining === 0,
+      awakeWindowExpired: exp.expired,
+      debrief: exp.debrief,
     },
+  };
+}
+
+export function handleToggleXray(state, action) {
+  const enabled = Boolean(action.enabled);
+  if (enabled && state.mode === 'graded' && state.stage !== 'DEBRIEF') {
+    return reject(state, 'XRAY_BLOCKED', 'locked_in_graded_mode', {
+      mode: state.mode,
+      stage: state.stage,
+    });
+  }
+  const nextState = { ...state, xrayVisible: enabled, lastError: null };
+  return {
+    state: nextState,
+    event: { type: 'XRAY_TOGGLED', ok: true, enabled },
+  };
+}
+
+export function handleCloseCavity(state) {
+  const preClose = {
+    ...state,
+    stage: 'DEBRIEF',
+    simState: 'IDLE',
+    pendingStimulation: null,
+    responseWindowTimerSec: 0,
+    seizureTimerSec: 0,
+    recoveryTimerSec: 0,
+    xrayVisible: true,
+    ecog: {
+      state: 'IDLE',
+      afterdischargeActive: false,
+      irritability: state.corticalIrritability,
+    },
+    lastError: null,
+  };
+  const debrief = computeDebriefScore(preClose);
+  const nextTimeline = appendTimeline(state.timeline, {
+    timeSec: state.elapsedSec,
+    stage: 'DEBRIEF',
+    simState: 'IDLE',
+    action: 'CLOSE_CAVITY',
+    summary: `Closed cavity and entered Debrief (Overall ${debrief.overall}/100, Grade ${debrief.grade}, EoR ${debrief.oncoFunctionalBalance.breakdown.eorPercent}%).`,
+    detail: {
+      overall: debrief.overall,
+      grade: debrief.grade,
+      eorPercent: debrief.oncoFunctionalBalance.breakdown.eorPercent,
+      brainShiftMm: state.brainShift?.magnitudeMm ?? 0,
+      mepPct: state.monitoring?.mepAmplitudePct ?? 100,
+    },
+  });
+
+  const nextState = { ...preClose, debrief, timeline: nextTimeline };
+  return {
+    state: nextState,
+    event: { type: 'CAVITY_CLOSED', ok: true, debrief },
   };
 }

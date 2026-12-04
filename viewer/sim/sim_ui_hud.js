@@ -1,0 +1,130 @@
+// Top Mode Bar, Stage Progress Strip, and 8-Tile Physiological Telemetry HUD renderer.
+
+import { CLINICAL_STAGES } from './sim_fsm.js';
+
+const $ = (id) => document.getElementById(id);
+
+export function createHudRenderer({ formatClock }) {
+  const scenarioSelect = $('scenarioSelect');
+  const modeGradedBtn = $('modeGraded');
+  const modePracticeBtn = $('modePractice');
+  const xrayToggleBtn = $('xrayToggle');
+  const xrayLabelEl = $('xrayLabel');
+  const stageStrip = $('stageStrip');
+  const viewportCaseLabel = $('viewportCaseLabel');
+
+  const hudTimer = $('hudTimer');
+  const hudFatigueVal = $('hudFatigueVal');
+  const hudFatigueMeter = $('hudFatigueMeter');
+  const hudFatigueBar = $('hudFatigueBar');
+  const hudFatigueNote = $('hudFatigueNote');
+  const hudIrritabilityVal = $('hudIrritabilityVal');
+  const hudIrritabilityMeter = $('hudIrritabilityMeter');
+  const hudIrritabilityBar = $('hudIrritabilityBar');
+  const hudIrritabilityNote = $('hudIrritabilityNote');
+  const hudEorVal = $('hudEorVal');
+  const hudEorDetail = $('hudEorDetail');
+  const hudBrainShiftVal = $('hudBrainShiftVal');
+  const hudBrainShiftNote = $('hudBrainShiftNote');
+  const hudTagCount = $('hudTagCount');
+  const hudTagConfirmed = $('hudTagConfirmed');
+  const hudThresholdVal = $('hudThresholdVal');
+  const hudThresholdNote = $('hudThresholdNote');
+  const hudSimState = $('hudSimState');
+
+  function renderModeBar(state) {
+    if (scenarioSelect.value !== state.scenario.id) {
+      scenarioSelect.value = state.scenario.id;
+    }
+    modeGradedBtn.setAttribute('aria-pressed', String(state.mode === 'graded'));
+    modePracticeBtn.setAttribute('aria-pressed', String(state.mode === 'practice'));
+
+    const xrayLocked = state.mode === 'graded' && state.stage !== 'DEBRIEF';
+    xrayToggleBtn.disabled = xrayLocked;
+    xrayToggleBtn.setAttribute('aria-pressed', String(Boolean(state.xrayVisible)));
+    xrayToggleBtn.title = xrayLocked
+      ? 'X-ray HCP1065 tracts are locked off during active Graded stages'
+      : 'Toggle HCP1065 X-Ray tract overlay';
+    xrayLabelEl.textContent = xrayLocked
+      ? 'X-Ray Tracts: Locked'
+      : state.xrayVisible
+        ? 'X-Ray Tracts: On'
+        : 'X-Ray Tracts: Off';
+
+    const curIdx = CLINICAL_STAGES.indexOf(state.stage);
+    for (const li of stageStrip.querySelectorAll('.sim-stage-step')) {
+      const stepStage = li.dataset.stageStep;
+      const stepIdx = CLINICAL_STAGES.indexOf(stepStage);
+      if (stepStage === state.stage) {
+        li.setAttribute('aria-current', 'step');
+        li.removeAttribute('data-complete');
+      } else {
+        li.removeAttribute('aria-current');
+        li.dataset.complete = stepIdx < curIdx ? 'true' : 'false';
+      }
+    }
+    viewportCaseLabel.textContent = `${state.scenario.hemisphere === 'L' ? 'Left' : 'Right'} Craniotomy · ${state.scenario.title}`;
+  }
+
+  function renderHud(state) {
+    hudTimer.textContent = formatClock(state.awakeTimeRemainingSec);
+    hudTimer.dataset.low = state.awakeTimeRemainingSec <= 600 ? 'true' : 'false';
+
+    const fatiguePct = Math.round(state.fatigue);
+    hudFatigueVal.textContent = `${fatiguePct}%`;
+    hudFatigueMeter.setAttribute('aria-valuenow', String(fatiguePct));
+    hudFatigueBar.style.width = `${Math.min(100, fatiguePct)}%`;
+    hudFatigueBar.dataset.level = fatiguePct >= 65 ? 'danger' : fatiguePct >= 35 ? 'warn' : 'ok';
+    hudFatigueNote.textContent = fatiguePct >= 65
+      ? 'High fatigue · delayed latency'
+      : fatiguePct >= 35
+        ? 'Moderate fatigue · mild slowing'
+        : 'Baseline accuracy';
+
+    const irrPct = Math.round(state.corticalIrritability);
+    hudIrritabilityMeter.setAttribute('aria-valuenow', String(irrPct));
+    hudIrritabilityBar.style.width = `${Math.min(100, irrPct)}%`;
+    hudIrritabilityBar.dataset.level = irrPct >= 65 ? 'danger' : irrPct >= 35 ? 'warn' : 'ok';
+    hudIrritabilityVal.textContent = irrPct >= 65 ? `High (${irrPct}%)` : irrPct >= 35 ? `Elevated (${irrPct}%)` : `Low (${irrPct}%)`;
+    hudIrritabilityNote.textContent = state.simState === 'SEIZURE'
+      ? 'Active ictal discharge'
+      : state.simState === 'AFTERDISCHARGE'
+        ? 'Afterdischarges — irrigate'
+        : irrPct >= 45
+          ? 'Approaching AD threshold'
+          : 'Baseline ECoG quiet';
+
+    hudEorVal.textContent = `${state.eorPercent}%`;
+    hudEorDetail.textContent = `${state.resectedVoxelIds.length} / ${state.voxels.length} voxels`;
+
+    const shiftMm = Number(state.brainShift?.magnitudeMm ?? 0);
+    hudBrainShiftVal.textContent = `${shiftMm.toFixed(1)} mm`;
+    hudBrainShiftNote.textContent = shiftMm >= 1.5
+      ? 'Subcortical drift'
+      : shiftMm > 0
+        ? 'Mild cavity shift'
+        : 'Pre-op aligned';
+
+    const confirmedCount = state.tags.filter((t) => t.confirmed).length;
+    hudTagCount.textContent = String(state.tags.length);
+    hudTagConfirmed.textContent = state.mode === 'practice' || state.stage === 'DEBRIEF'
+      ? `${confirmedCount} confirmed`
+      : 'Placed sites';
+
+    const cal = state.calibration || {};
+    if (hudThresholdVal) {
+      const ma = cal.calibrated && cal.workingThresholdMa != null ? cal.workingThresholdMa : state.stimulator.amplitudeMa;
+      hudThresholdVal.textContent = `${Number(ma).toFixed(1)} mA`;
+    }
+    if (hudThresholdNote) {
+      hudThresholdNote.textContent = cal.calibrated
+        ? (cal.calibrationMethod === 'manual_lock' ? 'Locked' : cal.calibrationMethod === 'ad_ceiling' ? 'AD ceiling' : 'Confirmed')
+        : 'Uncalibrated';
+    }
+
+    hudSimState.textContent = state.simState.replaceAll('_', ' ');
+    hudSimState.dataset.simState = state.simState;
+  }
+
+  return { renderModeBar, renderHud };
+}

@@ -140,10 +140,10 @@ export function renderDulipStimulusVisual(container, {
   if (t.stimulusType === 'word') {
     const carrier = document.createElement('p');
     carrier.className = 'stim-carrier';
-    carrier.textContent = 'Repeat aloud cleanly:';
+    carrier.textContent = 'Repeat pseudoword aloud (no lexical cue):';
     const word = document.createElement('p');
     word.className = 'stim-object-label';
-    word.textContent = `"${t.word || 'Catastrophe'}"`;
+    word.textContent = `"${t.word || 'Blatrimo'}"`;
     container.append(carrier, word);
     return;
   }

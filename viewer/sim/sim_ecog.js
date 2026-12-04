@@ -495,13 +495,13 @@ export function createMepMonitor(canvasEl, { baselineLatencyMs = 22, sampleCount
     // Header & % readout
     ctx.font = '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.fillStyle = 'rgba(203, 213, 225, 0.85)';
-    ctx.fillText('MEP CMAP (50ms)', padLeft, 12);
+    ctx.fillText('dMEP Strip (50 ms)', padLeft, 12);
     ctx.fillStyle = theme.text;
     const readout = `${Math.round(pct)}% ${theme.label}`;
-    ctx.fillText(readout, Math.max(padLeft + 108, width - readout.length * 6.2 - padRight), 12);
-    ctx.fillStyle = 'rgba(245, 158, 11, 0.72)';
+    ctx.fillText(readout, Math.max(padLeft + 114, width - readout.length * 6.2 - padRight), 12);
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.78)';
     ctx.font = '500 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.fillText('50%', width - padRight - 20, Math.max(padTop + 8, warnY - 2));
+    ctx.fillText('>50% drop', Math.max(padLeft, width - padRight - 48), Math.max(padTop + 8, warnY - 2));
   }
 
   return {

@@ -9,15 +9,23 @@ import {
   triggerAfterdischarge,
 } from './awake_sim_helpers.mjs';
 
-export async function verifySubcorticalAndDebrief(page, { scenario, slf3Site, cstSite, out, report, captureWindowScreenshot }) {
+export async function verifySubcorticalAndDebrief(page, { scenario, slf3Site, cstSite, base, out, report, captureWindowScreenshot }) {
   // 4. Stage 3 (Subcortical Resection)
   await page.locator('#advanceStageBtn').click();
   await page.waitForFunction(() => window.__awakeSimTest.stage === 'SUBCORTICAL_RESECTION');
 
-  // 4a. Monopolar HF CST current-distance rule (1 mA ≈ 1 mm)
+  // 4a. Monopolar HF CST current-distance rule (1 mA ≈ 1 mm, cathodal subcortical, 1.0–15.0 mA range)
   await page.locator('.sim-tool-btn[data-tool="monopolar"]').click();
   await page.locator('#stimModeTaniguchi').click();
-  await page.locator('#activeTaskSelect').selectOption('finger_tapping');
+  assert.equal(await page.locator('#stimAmplitude').getAttribute('max'), '15', 'HF Train-of-5 must allow up to 15.0 mA');
+  assert.equal(await page.locator('#stimPulseWidth').inputValue(), '500', 'HF Train-of-5 must auto-set 0.5 ms (500 µs)');
+  assert.equal(
+    await page.locator('#stimPolarityCathodal').getAttribute('aria-pressed'),
+    'true',
+    'Subcortical HF Train-of-5 must auto-select Cathodal (−) polarity',
+  );
+  assert.match(await page.locator('#stimModeHint').innerText(), /cathodal.*CST|PLIC/i);
+  await page.locator('#activeTaskSelect').selectOption('double_task');
 
   const cstProbePoint = [cstSite.point[0] - 4.5, cstSite.point[1], cstSite.point[2]];
   await setRangeValue(page, '#stimAmplitude', 1.5);
@@ -50,8 +58,17 @@ export async function verifySubcorticalAndDebrief(page, { scenario, slf3Site, cs
     `Expected positive MEP at ${supraMa} mA for CST distance ${distToCst} mm`,
   );
   assert.equal(highMepState.lastStimResult.deficitType, 'mep_twitch');
+  assert(
+    highMepState.lastStimResult.adProbability <= 0.04,
+    `HF Monopolar AD risk must stay <=0.04 (Raabe/Szelenyi), got ${highMepState.lastStimResult.adProbability}`,
+  );
   const topMepMeta = await page.locator('#responseFeed .sim-feed-item .sim-feed-meta').first().innerText();
-  assert.match(topMepMeta, /MEP \+/, `Expected MEP + distance readout in feed meta, got: ${topMepMeta}`);
+  assert.match(topMepMeta, /MEP \+/, `Expected MEP + readout in feed meta, got: ${topMepMeta}`);
+  assert.doesNotMatch(
+    topMepMeta,
+    new RegExp(`\\(${distToCst.toFixed(1)} mm\\)`),
+    `Graded Mode must hide exact ground-truth CST distance (${distToCst.toFixed(1)} mm), got: ${topMepMeta}`,
+  );
 
   await page.locator('#deficitClassifierChips [data-classify-deficit="mep_twitch"]').click();
   if (highMepState.simState === 'RESPONSE_WINDOW') {
@@ -61,8 +78,21 @@ export async function verifySubcorticalAndDebrief(page, { scenario, slf3Site, cs
   const allFeedText = await page.locator('#responseFeed').innerText();
   assert.doesNotMatch(allFeedText, /\bNaN\b|\bundefined\b/, `Feed must not contain NaN/undefined: ${allFeedText}`);
 
-  // 4b. Resection Aspirator -> EoR%, Sunken Cavity, Progressive Brain Shift > 0 mm, Continuous MEP
+  // 4b. Wave 4 Zero Silent Transection: aspirating intact cortex outside tumor must NOT damage any tract!
   await page.locator('.sim-tool-btn[data-tool="aspirator"]').click();
+  const intactDamageBefore = await page.evaluate(() => JSON.stringify(window.__awakeSimTest.getState().tractDamage));
+  const intactResect = await page.evaluate(
+    (pt) => window.__awakeSimTest.dispatch({ type: 'RESECT_VOXELS', point3: pt, radiusMm: 5 }),
+    slf3Site.point,
+  );
+  assert.equal(intactResect.event.removedCount, 0, 'Clicking intact cortex far from tumor must remove 0 voxels');
+  assert.equal(
+    await page.evaluate(() => JSON.stringify(window.__awakeSimTest.getState().tractDamage)),
+    intactDamageBefore,
+    'Clicking intact cortex with 0 tumor voxels removed must NOT cause silent tract transection',
+  );
+
+  // Resection Aspirator -> EoR%, Sunken Cavity, Progressive Brain Shift > 0 mm, Direct Cortical MEP
   const beforeResect = await page.evaluate(() => ({
     eor: window.__awakeSimTest.getState().eorPercent,
     resected: window.__awakeSimTest.getState().resectedVoxelIds.length,
@@ -118,7 +148,10 @@ export async function verifySubcorticalAndDebrief(page, { scenario, slf3Site, cs
     `Stage 3 Subcortical Resection: Monopolar HF CST (${distToCst.toFixed(1)} mm: neg@1.5mA, pos@${supraMa}mA), Aspirator (${afterResect.resected} voxels, EoR ${afterResect.eor}%), Brain Shift (${afterResect.brainShiftMm.toFixed(2)} mm), Continuous MEP (${afterResect.monitoring.mepAmplitudePct}%) verified`,
   );
 
-  // 5. Stage 4 (Debrief): X-ray reveal, 4+1 Scorecard, 3D Timeline Scrubber, Print Audit, JSON export
+  // 5. Stage 4 (Debrief): 2-click Close Cavity confirmation -> X-ray reveal, 4+1 Scorecard, 3D Timeline Scrubber, Print Audit, JSON export
+  await page.locator('#closeCavityBtn').click();
+  assert.equal(await page.evaluate(() => window.__awakeSimTest.stage), 'SUBCORTICAL_RESECTION', '1st click on #closeCavityBtn must arm confirmation');
+  assert.match(await page.locator('#closeCavityBtn').innerText(), /Confirm Close/i);
   await page.locator('#closeCavityBtn').click();
   await page.waitForFunction(() => window.__awakeSimTest.stage === 'DEBRIEF');
   await page.locator('#debriefOverlay').waitFor({ state: 'visible' });
@@ -211,6 +244,7 @@ export async function verifySubcorticalAndDebrief(page, { scenario, slf3Site, cs
   assert(exportedLog.classifications?.length >= 2);
   assert(exportedLog.brainShift?.magnitudeMm > 0);
   assert(exportedLog.monitoring?.mepHistory?.length >= 2);
+  assert.equal(exportedLog.monitoring?.modality, 'dMEP_strip');
   assert.equal(typeof exportedLog.debrief?.diagnosticAccuracy?.score, 'number');
   for (const key of ['oncoFunctionalBalance', 'mappingEfficiency', 'taskAppropriateness', 'complicationManagement']) {
     const sc = exportedLog.debrief?.[key]?.score;
@@ -221,7 +255,7 @@ export async function verifySubcorticalAndDebrief(page, { scenario, slf3Site, cs
     `Stage 4 Debrief: X-ray reveal, 4+1 Scorecard (overall ${exportedLog.debrief.overall}/100, diag ${exportedLog.debrief.diagnosticAccuracy.score}/100), 3D Timeline Scrubber (${debriefCheck.replayFrames.length} frames), Print Audit, and Wave 2 JSON export verified`,
   );
 
-  // 6. Practice Mode X-ray toggle & multi-case switching
+  // 6. Practice Mode X-ray toggle, multi-case switch (right-parietal), & awake-window expiry -> auto-DEBRIEF
   await page.locator('#modePractice').click();
   assert.equal(await page.locator('#xrayToggle').isDisabled(), false, 'X-ray toggle must be unlocked in Practice Mode');
   await page.locator('#scenarioSelect').selectOption('right-parietal');
@@ -234,5 +268,15 @@ export async function verifySubcorticalAndDebrief(page, { scenario, slf3Site, cs
     true,
     'Practice Mode X-ray toggle updates 3D viewport',
   );
-  report.checks.push('Practice Mode X-ray toggle and multi-case switching (right-parietal) verified cleanly');
+  await page.locator('#startMappingBtn').click();
+  await page.waitForFunction(() => window.__awakeSimTest.stage === 'CORTICAL_MAPPING');
+  await page.evaluate(() => window.__awakeSimTest.dispatch({ type: 'TICK_TIME', deltaSec: 3000 }));
+  assert.equal(await page.evaluate(() => window.__awakeSimTest.stage), 'DEBRIEF', 'Awake window expiry must auto-transition to DEBRIEF');
+
+  // Verify Lesion Lab #limitsTitle clean anchor under <base href="/">
+  await page.goto(new URL('/labs/lesion-lab', base).href, { waitUntil: 'domcontentloaded' });
+  const limitsHref = await page.locator('a[href*="limitsTitle"]').first().getAttribute('href');
+  assert.equal(limitsHref, './labs/lesion-lab#limitsTitle', `Expected Lesion Lab #limitsTitle anchor fix, got ${limitsHref}`);
+
+  report.checks.push('Practice Mode X-ray, multi-case switch, awake expiry -> Debrief, and Lesion Lab #limitsTitle anchor verified');
 }

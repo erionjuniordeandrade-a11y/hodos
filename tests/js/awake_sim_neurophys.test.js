@@ -46,7 +46,17 @@ describe('sim_neurophys.js — neurophysiological rules, brain shift, continuous
     assert.equal(supRes.event.result.mepReadout.mepTriggered, true);
     assert.equal(supRes.event.result.deficitTriggered, true);
     assert.equal(supRes.event.result.deficitType, 'mep_twitch');
+    assert.equal(supRes.event.result.mepReadout.polarity, 'cathodal');
+    assert.equal(supRes.event.result.mepReadout.polarityCaution, null);
     assert.ok(Math.abs(supRes.event.result.mepReadout.minDistanceMm - exactDist) < 0.05);
+
+    // Subcortical anodal polarity raises CST threshold by +2 mA and attaches polarityCaution
+    s = simTransition(supRes.state, { type: 'FINISH_RESPONSE_WINDOW' }).state;
+    s = simTransition(s, { type: 'SET_STIMULATOR', amplitudeMa: highMa, mode: 'taniguchi_hf', polarity: 'anodal' }).state;
+    s = simTransition(s, { type: 'START_STIMULATION', point3: offsetPt, durationSec: 2.0, surface: 'subcortical' }).state;
+    const anodalRes = simTransition(s, { type: 'COMPLETE_STIMULATION' }, insularSpatialIndex);
+    assert.equal(anodalRes.event.result.mepReadout.mepTriggered, false);
+    assert.ok(anodalRes.event.result.mepReadout.polarityCaution);
   });
 
   test('Bipolar Ojemann DES: 5 mm sphere >=15% fraction gives 80-90% reproducibility and 2/3 site confirmation', () => {
@@ -205,25 +215,20 @@ describe('sim_neurophys.js — neurophysiological rules, brain shift, continuous
     assert.ok(res1.state.tractDamage.IFOF_L.fraction > 0.20);
     assert.equal(res1.state.tractDamage.IFOF_L.breached20Pct, true);
 
+    // Re-aspirating empty spot returns noTumorHit=true and causes ZERO silent tract transection
+    const prevFrac = res1.state.tractDamage.IFOF_L.fraction;
     const res2 = simTransition(res1.state, {
       type: 'RESECT_VOXELS',
       point3: IFOF_DENSE.point,
       radiusMm: 5,
     }, insularSpatialIndex);
     assert.equal(res2.event.removedCount, 0);
-    assert.ok(res2.state.brainShift.magnitudeMm > 2.0);
-    const prevFrac = res2.state.tractDamage.IFOF_L.fraction;
-    const res3 = simTransition(res2.state, {
-      type: 'RESECT_VOXELS',
-      point3: IFOF_DENSE.point,
-      radiusMm: 5,
-    }, insularSpatialIndex);
-    assert.equal(res3.event.removedCount, 0);
-    assert.equal(res3.state.tractDamage.IFOF_L.fraction, prevFrac);
+    assert.equal(res2.event.noTumorHit, true);
+    assert.equal(res2.state.tractDamage.IFOF_L.fraction, prevFrac);
 
-    const debrief = computeDebriefScore(res3.state);
+    const debrief = computeDebriefScore(res2.state);
     assert.ok(debrief.oncoFunctionalBalance.breakdown.criticalBreaches.length >= 1);
-    assert.ok(debrief.oncoFunctionalBalance.score < res3.state.eorPercent - 30);
+    assert.ok(debrief.oncoFunctionalBalance.score < res2.state.eorPercent - 30);
   });
 
   test('Progressive brain shift (0 -> 3.5 mm) drifts subcortical spatial queries & continuous MEP/speech monitoring updates on resection', () => {
@@ -256,6 +261,8 @@ describe('sim_neurophys.js — neurophysiological rules, brain shift, continuous
     const rWarn = simTransition(s, { type: 'RESECT_VOXELS', point3: scenario.tumor_mesh.center, radiusMm: 8 }, warningCstIndex);
     s = rWarn.state;
     assert.ok(s.brainShift.magnitudeMm > 0 && s.brainShift.magnitudeMm <= 3.5);
+    assert.equal(rWarn.state.monitoring.modality, 'dMEP_strip');
+    assert.equal(rWarn.state.monitoring.ischemiaAlarm, false);
     assert.equal(s.monitoring.mepStatus, 'warning');
     assert.ok(s.monitoring.mepAmplitudePct >= 58 && s.monitoring.mepAmplitudePct <= 78);
     assert.equal(s.monitoring.continuousSpeechStatus, 'hesitant');
@@ -272,7 +279,8 @@ describe('sim_neurophys.js — neurophysiological rules, brain shift, continuous
     };
     s = simTransition(s, { type: 'SET_TOOL', tool: 'monopolar' }).state;
     s = simTransition(s, { type: 'START_STIMULATION', point3: [-30, 0, 10], durationSec: 2.0, surface: 'subcortical' }).state;
-    simTransition(s, { type: 'COMPLETE_STIMULATION' }, spyIndex);
+    s = simTransition(s, { type: 'COMPLETE_STIMULATION' }, spyIndex).state;
+    s = simTransition(s, { type: 'FINISH_RESPONSE_WINDOW' }).state;
     assert.ok(queriedPt);
     assert.ok(Math.abs(queriedPt[0] - (-30 - s.brainShift.vectorMm[0])) < 1e-3);
     assert.ok(Math.abs(queriedPt[2] - (10 - s.brainShift.vectorMm[2])) < 1e-3);
@@ -282,8 +290,12 @@ describe('sim_neurophys.js — neurophysiological rules, brain shift, continuous
       queryAllDistances: () => [{ tractId: 'CST_L', minDistanceMm: 2.0, fraction: 0.2 }],
       queryNearestTract: (pt, id) => ({ tractId: id, found: true, minDistanceMm: 2.0, hitStreamlines: 20, totalStreamlines: 220, fraction: 0.09 }),
     };
-    const rCrit = simTransition(s, { type: 'RESECT_VOXELS', point3: [scenario.tumor_mesh.center[0] + 6, 0, 8], radiusMm: 5 }, criticalCstIndex);
+    const remaining = s.voxels.find((v) => !s.resectedVoxelIds.includes(v.id));
+    const rCrit = simTransition(s, { type: 'RESECT_VOXELS', point3: [remaining.x, remaining.y, remaining.z], radiusMm: 5 }, criticalCstIndex);
+    assert.equal(rCrit.event.removedCount > 0, true);
     assert.equal(rCrit.state.monitoring.mepStatus, 'critical');
+    assert.equal(rCrit.state.monitoring.modality, 'dMEP_strip');
+    assert.equal(rCrit.state.monitoring.ischemiaAlarm, true);
     assert.ok(rCrit.state.monitoring.mepAmplitudePct >= 25 && rCrit.state.monitoring.mepAmplitudePct <= 48);
   });
 

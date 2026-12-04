@@ -59,6 +59,115 @@ describe('sim_fsm.js — explicit state machine, determinism, calibration, class
     assert.equal(good.state.activeTaskId, 'do80_naming');
   });
 
+  test('Practice Mode bypasses battery budget cap for all 8 tasks and pre-populates recommended tasks', () => {
+    const allEight = [
+      'counting',
+      'do80_naming',
+      'pptt_semantic',
+      'repetition_phonological',
+      'line_bisection',
+      'finger_tapping',
+      'double_task',
+      'visual_field_naming',
+    ];
+    const scenario = makeScenario({ battery_budget_sec: 300 });
+
+    // Graded Mode strictly blocks all 8 tasks (530s > 300s)
+    const graded = createInitialState(scenario, { seed: 19, mode: 'graded' });
+    assert.deepEqual(graded.selectedTaskIds, []);
+    const gradedOver = simTransition(graded, { type: 'SELECT_BATTERY', taskIds: allEight });
+    assert.equal(gradedOver.event.ok, false);
+    assert.equal(gradedOver.event.reason, 'budget_exceeded');
+    assert.equal(gradedOver.state.stage, 'PREOP_BATTERY');
+
+    // Switching Graded -> Practice in PREOP_BATTERY pre-populates recommended_tasks
+    const switched = simTransition(graded, { type: 'SET_MODE', mode: 'practice' });
+    assert.equal(switched.event.ok, true);
+    assert.deepEqual(switched.state.selectedTaskIds, scenario.recommended_tasks);
+
+    // Practice Mode initial state also pre-populates recommended_tasks
+    const practice = createInitialState(scenario, { seed: 19, mode: 'practice' });
+    assert.deepEqual(practice.selectedTaskIds, scenario.recommended_tasks);
+    assert.equal(practice.activeTaskId, scenario.recommended_tasks[0]);
+
+    // Practice Mode accepts all 8 tasks past battery_budget_sec (530s > 300s)
+    const practiceAll = simTransition(practice, { type: 'SELECT_BATTERY', taskIds: allEight });
+    assert.equal(practiceAll.event.ok, true);
+    assert.equal(practiceAll.event.budgetBypassed, true);
+    assert.equal(practiceAll.state.stage, 'CORTICAL_MAPPING');
+    assert.equal(practiceAll.state.selectedTaskIds.length, 8);
+  });
+
+  test('Double-Task swap synergy fits left-insular loadout under 360 s & Practice preloads optimal_loadout', () => {
+    const optimal = ['counting', 'double_task', 'pptt_semantic', 'repetition_phonological'];
+    const scenario = makeScenario({ battery_budget_sec: 360, optimal_loadout: optimal });
+    const s0 = createInitialState(scenario, { seed: 29, mode: 'graded' });
+
+    const practiceOpt = createInitialState(scenario, { seed: 29, mode: 'practice' });
+    assert.deepEqual(practiceOpt.selectedTaskIds, optimal);
+
+    // Raw 400 s - 125 s excluded standalone naming (75) + motor (50) = 275 s <= 360 s
+    const montpellierSet = [...optimal, 'do80_naming', 'finger_tapping'];
+    const ok = simTransition(s0, { type: 'SELECT_BATTERY', taskIds: montpellierSet });
+    assert.equal(ok.event.ok, true);
+    assert.equal(ok.event.rawCostSec, 400);
+    assert.equal(ok.event.mergeSavingsSec, 125);
+    assert.equal(ok.event.totalCostSec, 275);
+    assert.equal(ok.state.stage, 'CORTICAL_MAPPING');
+
+    // Adding unrelated line_bisection (60) + visual_field_naming (65) -> 400 s > 360 s blocked
+    const over = simTransition(s0, {
+      type: 'SELECT_BATTERY',
+      taskIds: [...montpellierSet, 'line_bisection', 'visual_field_naming'],
+    });
+    assert.equal(over.event.ok, false);
+    assert.equal(over.event.reason, 'budget_exceeded');
+    assert.equal(over.event.totalCostSec, 400);
+    assert.equal(over.state.stage, 'PREOP_BATTERY');
+  });
+
+  test('Stimulator ceilings, polarity auto-switch, AD tag block & post-AD step-down prompt', () => {
+    const scenario = makeScenario();
+    let s = createInitialState(scenario, { seed: 71, mode: 'graded' });
+    assert.equal(s.stimulator.polarity, 'biphasic');
+    assert.equal(s.stimulator.isiMs, null);
+    s = simTransition(s, { type: 'SELECT_BATTERY', taskIds: ['do80_naming', 'pptt_semantic'] }).state;
+
+    // 60 Hz Penfield soft-capped at 6.0 mA
+    s = simTransition(s, { type: 'SET_STIMULATOR', amplitudeMa: 9.0, mode: 'penfield_60hz' }).state;
+    assert.equal(s.stimulator.amplitudeMa, 6.0);
+    assert.equal(s.stimulator.pulseWidthUs, 1000);
+
+    // HF Train-of-5: anodal in cortical, up to 15.0 mA, auto-cathodal on SUBCORTICAL_RESECTION
+    let hf = simTransition(s, { type: 'SET_TOOL', tool: 'monopolar' }).state;
+    assert.equal(hf.stimulator.mode, 'taniguchi_hf');
+    assert.equal(hf.stimulator.pulseWidthUs, 500);
+    assert.equal(hf.stimulator.isiMs, 4);
+    assert.equal(hf.stimulator.polarity, 'anodal');
+    hf = simTransition(hf, { type: 'SET_STIMULATOR', amplitudeMa: 14.0 }).state;
+    assert.equal(hf.stimulator.amplitudeMa, 14.0);
+    hf = simTransition(hf, { type: 'ADVANCE_STAGE', stage: 'SUBCORTICAL_RESECTION' }).state;
+    assert.equal(hf.stimulator.polarity, 'cathodal');
+
+    // Trigger AD on 60 Hz -> siteTrials NOT incremented, PLACE_TAG blocked with TAG_BLOCKED_AD
+    s = simTransition(s, { type: 'START_STIMULATION', point3: IFOF_DENSE.point, durationSec: 6.0, surface: 'cortical' }).state;
+    const adRes = simTransition(s, { type: 'COMPLETE_STIMULATION' }, insularSpatialIndex);
+    assert.equal(adRes.state.simState, 'AFTERDISCHARGE');
+    assert.equal(adRes.event.result.invalidatedByAd, true);
+    assert.deepEqual(adRes.state.siteTrials, {});
+    const blockedTag = simTransition(adRes.state, { type: 'PLACE_TAG', point3: IFOF_DENSE.point, label: 'Invalid AD' });
+    assert.equal(blockedTag.event.ok, false);
+    assert.equal(blockedTag.event.type, 'TAG_BLOCKED_AD');
+    assert.equal(blockedTag.event.reason, 'invalid_during_afterdischarge');
+
+    // APPLY_COLD_IRRIGATION sets postAdStepDownPending -> cleared by stepping down >= 0.5 mA
+    const irr = simTransition(adRes.state, { type: 'APPLY_COLD_IRRIGATION' }).state;
+    assert.equal(irr.calibration.postAdStepDownPending, true);
+    assert.equal(irr.calibration.recommendedStepDownMa, 5.5);
+    const stepped = simTransition(irr, { type: 'SET_STIMULATOR', amplitudeMa: 5.5 }).state;
+    assert.equal(stepped.calibration.postAdStepDownPending, false);
+  });
+
   test('TOGGLE_XRAY is blocked in active graded stages, allowed in practice mode and DEBRIEF', () => {
     const scenario = makeScenario();
     let s = createInitialState(scenario, { seed: 11, mode: 'graded' });
@@ -154,13 +263,13 @@ describe('sim_fsm.js — explicit state machine, determinism, calibration, class
 
     let jump = createInitialState(scenario, { seed: 303, mode: 'graded' });
     jump = simTransition(jump, { type: 'SELECT_BATTERY', taskIds: ['do80_naming'] }).state;
-    jump = simTransition(jump, { type: 'SET_STIMULATOR', amplitudeMa: 7.0, mode: 'penfield_60hz' }).state;
+    jump = simTransition(jump, { type: 'SET_STIMULATOR', amplitudeMa: 6.0, mode: 'penfield_60hz' }).state;
     jump = simTransition(jump, { type: 'START_STIMULATION', point3: [-38, 0, 8], durationSec: 6.5, surface: 'cortical' }).state;
     jump = simTransition(jump, { type: 'COMPLETE_STIMULATION' }, insularSpatialIndex).state;
     assert.equal(jump.calibration.skippedRampPenalty, true);
     assert.equal(jump.calibration.calibrated, true);
     assert.equal(jump.calibration.calibrationMethod, 'ad_ceiling');
-    assert.equal(jump.calibration.workingThresholdMa, 6.5);
+    assert.equal(jump.calibration.workingThresholdMa, 5.5);
 
     const jumpScore = computeDebriefScore(jump);
     assert.equal(jumpScore.complicationManagement.breakdown.skippedRampPenalty, true);

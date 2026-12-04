@@ -1,9 +1,11 @@
 // Shared neurophysiological constants, pure Mulberry32 PRNG, and brain shift helpers.
 // Zero DOM dependencies.
 
+import { normalizePoint3 } from './sim_spatial.js';
+
 export const BIPOLAR_SPHERE_RADIUS_MM = 5;
 export const BIPOLAR_MIN_FRACTION = 0.15;
-export const COMMISSURAL_MIN_FRACTION = 0.06;
+export const COMMISSURAL_MIN_FRACTION = 0.005;
 export const SEIZURE_TIME_PENALTY_SEC = 600; // 10 minutes of awake window lost
 export const SEIZURE_FATIGUE_JUMP = 25;
 export const CONFIRMATION_POSITIVE_TRIALS = 2; // 2/3 positive trials confirms a site
@@ -18,6 +20,8 @@ export const DEFICIT_TYPES = Object.freeze([
   'semantic_paraphasia',
   'phonological_paraphasia',
   'articulatory_slur',
+  'anomia',
+  'sensory_paresthesia',
   'neglect_shift',
   'motor_arrest',
   'visual_miss',
@@ -26,15 +30,35 @@ export const DEFICIT_TYPES = Object.freeze([
 ]);
 
 export const DEFAULT_TASK_TIME_COSTS = Object.freeze({
-  counting: 45,
+  counting: 40,
   do80_naming: 75,
   pptt_semantic: 75,
   repetition_phonological: 65,
-  line_bisection: 65,
-  finger_tapping: 55,
-  double_task: 80,
-  visual_field_naming: 70,
+  finger_tapping: 50,
+  double_task: 95,
+  line_bisection: 60,
+  visual_field_naming: 65,
 });
+
+/**
+ * Compute intraoperative mapping-cycle budget cost.
+ * When 'double_task' (95 s) is selected, standalone 'do80_naming' (75 s) and
+ * 'finger_tapping' (50 s) are excluded from being double-charged (replaces #2 + #5, saving 30 s).
+ */
+export function computeEffectiveBatteryCost(taskIds, taskCosts = DEFAULT_TASK_TIME_COSTS) {
+  const uniqueIds = [...new Set(Array.isArray(taskIds) ? taskIds : [])];
+  const costs = taskCosts && typeof taskCosts === 'object' ? taskCosts : DEFAULT_TASK_TIME_COSTS;
+  const costOf = (id) => Number(costs[id]) || 180;
+  const rawCostSec = uniqueIds.reduce((sum, id) => sum + costOf(id), 0);
+  const hasDouble = uniqueIds.includes('double_task');
+  let mergeSavingsSec = 0;
+  if (hasDouble) {
+    if (uniqueIds.includes('do80_naming')) mergeSavingsSec += costOf('do80_naming');
+    if (uniqueIds.includes('finger_tapping')) mergeSavingsSec += costOf('finger_tapping');
+  }
+  const effectiveCostSec = Math.max(0, rawCostSec - mergeSavingsSec);
+  return { rawCostSec, mergeSavingsSec, effectiveCostSec };
+}
 
 /** Normalize any numeric/string seed into an unsigned 32-bit integer. */
 export function normalizeSeed(seed) {
@@ -145,4 +169,54 @@ export function isTaskValidForTract(cfg, taskId) {
   if (!cfg || !Array.isArray(cfg.validTasks) || cfg.validTasks.length === 0) return true;
   if (!taskId) return false;
   return cfg.validTasks.includes(taskId);
+}
+
+export function findMatchingSiteKey(siteTrials, point3) {
+  if (siteTrials && typeof siteTrials === 'object') {
+    let bestKey = null;
+    let bestDist = Infinity;
+    for (const [key, entry] of Object.entries(siteTrials)) {
+      if (!entry?.center) continue;
+      const d = dist3(entry.center, point3);
+      if (d <= SITE_CLUSTER_RADIUS_MM && d < bestDist) {
+        bestDist = d;
+        bestKey = key;
+      }
+    }
+    if (bestKey) return bestKey;
+  }
+  const qx = Math.round(point3[0] / 5) * 5;
+  const qy = Math.round(point3[1] / 5) * 5;
+  const qz = Math.round(point3[2] / 5) * 5;
+  return `site_${qx}_${qy}_${qz}`;
+}
+
+export function countRecentRepeatHits(stimHistory, point3, gyrusId, currentTimeSec) {
+  if (!Array.isArray(stimHistory) || stimHistory.length === 0) return 0;
+  let count = 0;
+  for (let i = stimHistory.length - 1; i >= 0; i--) {
+    const prev = stimHistory[i];
+    if (currentTimeSec - prev.timeSec > REPEAT_HIT_WINDOW_SEC) break;
+    const sameGyrus = Boolean(gyrusId && prev.gyrusId && prev.gyrusId === gyrusId);
+    const nearPoint = Array.isArray(prev.point3) && dist3(prev.point3, point3) <= REPEAT_HIT_RADIUS_MM;
+    if (sameGyrus || nearPoint) count++;
+  }
+  return count;
+}
+
+export function resolveGyrusId(scenario, point3, explicitGyrusId) {
+  if (explicitGyrusId) return explicitGyrusId;
+  const sites = scenario?.craniotomy_window?.exposedCorticalSites;
+  if (!Array.isArray(sites)) return null;
+  let best = null;
+  let bestDist = 10;
+  for (const s of sites) {
+    if (!s?.point || !s?.gyrus) continue;
+    const d = dist3(normalizePoint3(s.point), point3);
+    if (d <= bestDist) {
+      bestDist = d;
+      best = s.gyrus;
+    }
+  }
+  return best;
 }

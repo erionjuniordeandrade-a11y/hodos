@@ -3,7 +3,7 @@
 
 import { normalizePoint3 } from './sim_spatial.js';
 import {
-  DEFICIT_TYPES,
+  computeEffectiveBatteryCost,
   evaluateResectionStep,
   computeDebriefScore,
 } from './sim_neurophys.js';
@@ -11,18 +11,25 @@ import {
   CLINICAL_STAGES,
   TOOLS,
   STIM_MODES,
+  STIM_POLARITIES,
   SIM_MODES,
   clamp,
   snapAmplitudeMa,
-  dist3,
   appendTimeline,
-  upsertClassification,
   reject,
+  createInitialState,
+  autoCloseIfExpired,
 } from './sim_fsm_state.js';
+
+const RESECT_OR_TIME_SEC = 20;
+const DEBRIEF_CLOSED_MSG = 'Case closed in Debrief — start a new case or retry to map.';
 
 export function handleSelectBattery(state, action) {
   if (state.stage !== 'PREOP_BATTERY') {
-    return reject(state, 'BATTERY_REJECTED', 'not_in_preop_battery', { stage: state.stage });
+    return reject(state, 'BATTERY_REJECTED', 'not_in_preop_battery', {
+      stage: state.stage,
+      message: state.stage === 'DEBRIEF' ? DEBRIEF_CLOSED_MSG : 'Battery already locked for this case.',
+    });
   }
   const rawIds = Array.isArray(action.taskIds) ? action.taskIds : [];
   const taskIds = [...new Set(rawIds.filter((id) => typeof id === 'string' && id.length > 0))];
@@ -33,26 +40,36 @@ export function handleSelectBattery(state, action) {
     ? { ...state.batteryTaskCosts, ...action.taskCosts }
     : state.batteryTaskCosts;
   const budgetSec = Number(action.budgetSec) > 0 ? Number(action.budgetSec) : state.batteryBudgetSec;
-  const totalCostSec = taskIds.reduce((sum, id) => sum + (Number(costs[id]) || 180), 0);
+  const { rawCostSec, mergeSavingsSec, effectiveCostSec } = computeEffectiveBatteryCost(taskIds, costs);
+  const totalCostSec = effectiveCostSec;
+  const budgetBypassed = state.mode === 'practice';
 
-  if (totalCostSec > budgetSec) {
+  if (!budgetBypassed && effectiveCostSec > budgetSec) {
     return reject(state, 'BATTERY_REJECTED', 'budget_exceeded', {
       taskIds,
       totalCostSec,
+      rawCostSec,
+      mergeSavingsSec,
       budgetSec,
     });
   }
 
+  const synergyText = mergeSavingsSec > 0 ? `, −${mergeSavingsSec}s Double-Task merge` : '';
   const nextTimeline = appendTimeline(state.timeline, {
     timeSec: state.elapsedSec,
     stage: 'CORTICAL_MAPPING',
     simState: state.simState,
     action: 'SELECT_BATTERY',
-    summary: `Selected pre-op battery (${taskIds.length} tasks, ${totalCostSec}s / ${budgetSec}s budget).`,
+    summary: budgetBypassed
+      ? `Selected practice battery (${taskIds.length} tasks, ${totalCostSec}s${synergyText} — budget unlocked).`
+      : `Selected intraoperative battery (${taskIds.length} tasks, ${totalCostSec}s / ${budgetSec}s budget${synergyText}).`,
     detail: {
       taskIds,
       totalCostSec,
+      rawCostSec,
+      mergeSavingsSec,
       budgetSec,
+      budgetBypassed,
       brainShiftMm: state.brainShift?.magnitudeMm ?? 0,
       mepPct: state.monitoring?.mepAmplitudePct ?? 100,
     },
@@ -61,7 +78,13 @@ export function handleSelectBattery(state, action) {
   const nextState = {
     ...state,
     stage: 'CORTICAL_MAPPING',
-    stimulator: { ...state.stimulator, amplitudeMa: 1.5, mode: 'penfield_60hz' },
+    stimulator: {
+      amplitudeMa: 1.5,
+      pulseWidthUs: 1000,
+      mode: 'penfield_60hz',
+      polarity: 'biphasic',
+      isiMs: null,
+    },
     selectedTaskIds: taskIds,
     activeTaskId: taskIds[0],
     batteryTaskCosts: costs,
@@ -70,7 +93,16 @@ export function handleSelectBattery(state, action) {
   };
   return {
     state: nextState,
-    event: { type: 'BATTERY_SELECTED', ok: true, taskIds, totalCostSec, budgetSec },
+    event: {
+      type: 'BATTERY_SELECTED',
+      ok: true,
+      taskIds,
+      totalCostSec,
+      rawCostSec,
+      mergeSavingsSec,
+      budgetSec,
+      budgetBypassed,
+    },
   };
 }
 
@@ -95,12 +127,23 @@ export function handleAdvanceStage(state, action) {
 
   const enteringDebrief = target === 'DEBRIEF';
   const enteringCortical = state.stage === 'PREOP_BATTERY' && target === 'CORTICAL_MAPPING';
+  const enteringSubcortical = target === 'SUBCORTICAL_RESECTION';
+  let nextStimulator = state.stimulator;
+  if (enteringCortical) {
+    nextStimulator = {
+      amplitudeMa: 1.5,
+      pulseWidthUs: 1000,
+      mode: 'penfield_60hz',
+      polarity: 'biphasic',
+      isiMs: null,
+    };
+  } else if (enteringSubcortical && state.stimulator.mode === 'taniguchi_hf') {
+    nextStimulator = { ...state.stimulator, polarity: 'cathodal' };
+  }
   const baseNext = {
     ...state,
     stage: target,
-    stimulator: enteringCortical
-      ? { ...state.stimulator, amplitudeMa: 1.5, mode: 'penfield_60hz' }
-      : state.stimulator,
+    stimulator: nextStimulator,
     simState: enteringDebrief ? 'IDLE' : state.simState,
     pendingStimulation: enteringDebrief ? null : state.pendingStimulation,
     xrayVisible: enteringDebrief ? true : state.xrayVisible,
@@ -136,16 +179,57 @@ export function handleSetMode(state, action) {
   if (!SIM_MODES.includes(nextMode)) {
     return reject(state, 'MODE_REJECTED', 'invalid_mode', { mode: nextMode });
   }
+  // Switching Practice -> Graded mid-case resets cleanly to PREOP_BATTERY with a fresh seed
+  if (state.mode === 'practice' && nextMode === 'graded' && state.stage !== 'PREOP_BATTERY') {
+    const fresh = createInitialState(state.scenario, {
+      mode: 'graded',
+      batteryTaskCosts: state.batteryTaskCosts,
+    });
+    return {
+      state: fresh,
+      event: {
+        type: 'MODE_SWITCH_RESET',
+        ok: true,
+        mode: 'graded',
+        reason: 'practice_to_graded_reset',
+        xrayVisible: false,
+        selectedTaskIds: fresh.selectedTaskIds,
+      },
+    };
+  }
   const lockXray = nextMode === 'graded' && state.stage !== 'DEBRIEF';
+  let selectedTaskIds = state.selectedTaskIds;
+  let activeTaskId = state.activeTaskId;
+  if (nextMode === 'practice' && state.stage === 'PREOP_BATTERY' && selectedTaskIds.length === 0) {
+    const opt = state.scenario?.optimal_loadout;
+    const rec = state.scenario?.recommended_tasks;
+    const fallback = Array.isArray(opt) && opt.length > 0
+      ? opt
+      : Array.isArray(rec) && rec.length > 0
+        ? rec
+        : Object.keys(state.batteryTaskCosts ?? {});
+    selectedTaskIds = [...new Set(fallback)];
+    if (!activeTaskId && selectedTaskIds.length > 0) {
+      activeTaskId = selectedTaskIds[0];
+    }
+  }
   const nextState = {
     ...state,
     mode: nextMode,
+    selectedTaskIds,
+    activeTaskId,
     xrayVisible: lockXray ? false : state.xrayVisible,
     lastError: null,
   };
   return {
     state: nextState,
-    event: { type: 'MODE_CHANGED', ok: true, mode: nextMode, xrayVisible: nextState.xrayVisible },
+    event: {
+      type: 'MODE_CHANGED',
+      ok: true,
+      mode: nextMode,
+      xrayVisible: nextState.xrayVisible,
+      selectedTaskIds: nextState.selectedTaskIds,
+    },
   };
 }
 
@@ -156,9 +240,21 @@ export function handleSetTool(state, action) {
   }
   let stimulator = state.stimulator;
   if (tool === 'monopolar' && stimulator.mode !== 'taniguchi_hf') {
-    stimulator = { ...stimulator, mode: 'taniguchi_hf', pulseWidthUs: 500 };
+    stimulator = {
+      amplitudeMa: snapAmplitudeMa(stimulator.amplitudeMa, 'taniguchi_hf'),
+      pulseWidthUs: 500,
+      mode: 'taniguchi_hf',
+      polarity: state.stage === 'SUBCORTICAL_RESECTION' ? 'cathodal' : 'anodal',
+      isiMs: 4,
+    };
   } else if (tool === 'bipolar' && stimulator.mode !== 'penfield_60hz') {
-    stimulator = { ...stimulator, mode: 'penfield_60hz', pulseWidthUs: 1000 };
+    stimulator = {
+      amplitudeMa: snapAmplitudeMa(stimulator.amplitudeMa, 'penfield_60hz'),
+      pulseWidthUs: 1000,
+      mode: 'penfield_60hz',
+      polarity: 'biphasic',
+      isiMs: null,
+    };
   }
   const nextState = { ...state, tool, stimulator, lastError: null };
   return {
@@ -168,25 +264,55 @@ export function handleSetTool(state, action) {
 }
 
 export function handleSetStimulator(state, action) {
-  const nextAmp = action.amplitudeMa !== undefined
-    ? snapAmplitudeMa(action.amplitudeMa)
-    : state.stimulator.amplitudeMa;
-  const nextPw = action.pulseWidthUs !== undefined
-    ? Math.round(clamp(Number(action.pulseWidthUs) || 1000, 100, 2000))
-    : state.stimulator.pulseWidthUs;
   const nextMode = action.mode !== undefined ? action.mode : state.stimulator.mode;
   if (!STIM_MODES.includes(nextMode)) {
     return reject(state, 'STIMULATOR_REJECTED', 'invalid_stim_mode', { mode: nextMode });
   }
+  const modeChanged = nextMode !== state.stimulator.mode;
+  const nextAmp = snapAmplitudeMa(
+    action.amplitudeMa !== undefined ? action.amplitudeMa : state.stimulator.amplitudeMa,
+    nextMode
+  );
+  const defaultPw = nextMode === 'taniguchi_hf' ? 500 : 1000;
+  const nextPw = action.pulseWidthUs !== undefined
+    ? Math.round(clamp(Number(action.pulseWidthUs) || defaultPw, 100, 2000))
+    : modeChanged
+      ? defaultPw
+      : state.stimulator.pulseWidthUs;
+  const defaultPolarity = nextMode === 'taniguchi_hf'
+    ? (state.stage === 'SUBCORTICAL_RESECTION' ? 'cathodal' : 'anodal')
+    : 'biphasic';
+  const nextPolarity = action.polarity !== undefined
+    ? action.polarity
+    : modeChanged
+      ? defaultPolarity
+      : (state.stimulator.polarity ?? defaultPolarity);
+  if (!STIM_POLARITIES.includes(nextPolarity)) {
+    return reject(state, 'STIMULATOR_REJECTED', 'invalid_polarity', { polarity: nextPolarity });
+  }
+  const nextIsiMs = nextMode === 'taniguchi_hf'
+    ? Number(clamp(Number(action.isiMs ?? (modeChanged ? 4 : state.stimulator.isiMs ?? 4)) || 4, 2, 4).toFixed(1))
+    : null;
+
   const stimulator = {
     amplitudeMa: nextAmp,
     pulseWidthUs: nextPw,
     mode: nextMode,
+    polarity: nextPolarity,
+    isiMs: nextIsiMs,
   };
-  const nextState = { ...state, stimulator, lastError: null };
+  let nextTool = state.tool;
+  if (action.mode !== undefined) {
+    nextTool = nextMode === 'taniguchi_hf' ? 'monopolar' : 'bipolar';
+  }
+  let nextCalibration = state.calibration;
+  if (state.calibration?.postAdStepDownPending && nextAmp <= state.stimulator.amplitudeMa - 0.5) {
+    nextCalibration = { ...state.calibration, postAdStepDownPending: false };
+  }
+  const nextState = { ...state, tool: nextTool, stimulator, calibration: nextCalibration, lastError: null };
   return {
     state: nextState,
-    event: { type: 'STIMULATOR_UPDATED', ok: true, stimulator },
+    event: { type: 'STIMULATOR_UPDATED', ok: true, tool: nextTool, stimulator },
   };
 }
 
@@ -212,133 +338,30 @@ export function handleSetActiveTask(state, action) {
   };
 }
 
-export function handlePlaceTag(state, action) {
-  if (state.stage === 'PREOP_BATTERY' || state.stage === 'DEBRIEF') {
-    return reject(state, 'TAG_REJECTED', 'not_in_active_surgical_stage', { stage: state.stage });
-  }
-  let point3;
-  try {
-    point3 = normalizePoint3(action.point3);
-  } catch {
-    return reject(state, 'TAG_REJECTED', 'invalid_point3');
-  }
-  const label = typeof action.label === 'string' && action.label.trim().length > 0
-    ? action.label.trim()
-    : `Site ${state.nextTagNumber}`;
-
-  let nearestSite = null;
-  let nearestDist = 6.5;
-  for (const site of Object.values(state.siteTrials)) {
-    if (!site?.center) continue;
-    const d = dist3(site.center, point3);
-    if (d <= nearestDist) {
-      nearestDist = d;
-      nearestSite = site;
-    }
-  }
-
-  const number = state.nextTagNumber;
-  const classifiedDeficit =
-    typeof action.classifiedDeficit === 'string' && DEFICIT_TYPES.includes(action.classifiedDeficit)
-      ? action.classifiedDeficit
-      : null;
-  const tag = {
-    id: `tag_${number}`,
-    number,
-    point3,
-    label,
-    tractId: action.tractId ?? nearestSite?.tractId ?? null,
-    confirmed: action.confirmed !== undefined ? Boolean(action.confirmed) : Boolean(nearestSite?.confirmed),
-    classifiedDeficit,
-    stage: state.stage,
-    timeSec: state.elapsedSec,
-  };
-
-  let nextClassifications = state.classifications ?? [];
-  let nextLastStimulation = state.lastStimulation;
-  if (classifiedDeficit && state.stimHistory.length > 0) {
-    const stimIndex = state.stimHistory.length - 1;
-    const target = state.stimHistory[stimIndex];
-    const trueDeficit = target.trueDeficit ?? (target.deficitTriggered ? (target.deficitType ?? 'speech_arrest') : 'normal');
-    const record = {
-      id: `cls_${stimIndex + 1}`,
-      stimIndex,
-      timeSec: target.timeSec,
-      trueDeficit,
-      classifiedDeficit,
-      correct: classifiedDeficit === trueDeficit,
-      tractId: target.hitTractId ?? null,
-      wasFalseNegative: Boolean(target.falseNegative),
-    };
-    nextClassifications = upsertClassification(nextClassifications, record);
-    if (nextLastStimulation && nextLastStimulation.stimIndex === stimIndex) {
-      nextLastStimulation = { ...nextLastStimulation, classified: true, classifiedDeficit };
-    }
-  }
-
-  const nextTimeline = appendTimeline(state.timeline, {
-    timeSec: state.elapsedSec,
-    stage: state.stage,
-    simState: state.simState,
-    action: 'PLACE_TAG',
-    summary: `Placed sterile tag #${number}: "${label}"${tag.confirmed ? ' (confirmed)' : ''}.`,
-    detail: {
-      ...tag,
-      tool: 'tag',
-      brainShiftMm: state.brainShift?.magnitudeMm ?? 0,
-      mepPct: state.monitoring?.mepAmplitudePct ?? 100,
-    },
-  });
-
-  const nextState = {
-    ...state,
-    tags: [...state.tags, tag],
-    nextTagNumber: number + 1,
-    classifications: nextClassifications,
-    lastStimulation: nextLastStimulation,
-    timeline: nextTimeline,
-    lastError: null,
-  };
-  return {
-    state: nextState,
-    event: { type: 'TAG_PLACED', ok: true, tag },
-  };
-}
-
-export function handleRemoveTag(state, action) {
-  const tagId = action.tagId;
-  const existing = state.tags.find((t) => t.id === tagId);
-  if (!existing) {
-    return reject(state, 'TAG_REMOVE_REJECTED', 'tag_not_found', { tagId });
-  }
-  const nextTags = state.tags.filter((t) => t.id !== tagId);
-  const nextTimeline = appendTimeline(state.timeline, {
-    timeSec: state.elapsedSec,
-    stage: state.stage,
-    simState: state.simState,
-    action: 'REMOVE_TAG',
-    summary: `Removed sterile tag #${existing.number}: "${existing.label}".`,
-    detail: {
-      tagId,
-      point3: existing.point3,
-      tool: 'tag',
-      brainShiftMm: state.brainShift?.magnitudeMm ?? 0,
-      mepPct: state.monitoring?.mepAmplitudePct ?? 100,
-    },
-  });
-  const nextState = { ...state, tags: nextTags, timeline: nextTimeline, lastError: null };
-  return {
-    state: nextState,
-    event: { type: 'TAG_REMOVED', ok: true, tagId, removed: existing },
-  };
-}
-
 export function handleResectVoxels(state, action, spatialIndex) {
-  if (state.stage !== 'SUBCORTICAL_RESECTION' && state.stage !== 'CORTICAL_MAPPING') {
-    return reject(state, 'RESECTION_REJECTED', 'not_in_active_surgical_stage', { stage: state.stage });
+  if (state.stage !== 'SUBCORTICAL_RESECTION') {
+    const msg = state.stage === 'CORTICAL_MAPPING'
+      ? 'Advance to Subcortical Resection (Stage 3) before aspirating tumor voxels.'
+      : state.stage === 'DEBRIEF'
+        ? DEBRIEF_CLOSED_MSG
+        : 'Complete Pre-Op Battery and Cortical Mapping before subcortical resection.';
+    return reject(state, 'RESECTION_REJECTED', 'not_in_subcortical_resection', {
+      stage: state.stage,
+      message: msg,
+    });
   }
-  if (state.simState === 'SEIZURE') {
-    return reject(state, 'RESECTION_REJECTED', 'blocked_during_seizure');
+  if (state.simState !== 'IDLE' && state.simState !== 'RESPONSE_WINDOW') {
+    const reason = state.simState === 'SEIZURE'
+      ? 'blocked_during_seizure'
+      : state.simState === 'AFTERDISCHARGE'
+        ? 'blocked_during_afterdischarge'
+        : 'blocked_during_active_state';
+    const msg = state.simState === 'AFTERDISCHARGE'
+      ? "Resection blocked during active ECoG afterdischarges — apply Cold Ringer's Irrigation first."
+      : state.simState === 'SEIZURE'
+        ? 'Resection blocked during active focal seizure.'
+        : 'Wait until stimulation or recovery completes before resecting.';
+    return reject(state, 'RESECTION_REJECTED', reason, { simState: state.simState, message: msg });
   }
   let point3;
   try {
@@ -352,10 +375,35 @@ export function handleResectVoxels(state, action, spatialIndex) {
 
   const step = evaluateResectionStep(state, point3, radiusMm, spatialIndex);
 
+  if (step.noTumorHit) {
+    return {
+      state: { ...state, lastError: null },
+      event: {
+        type: 'VOXELS_RESECTED',
+        ok: true,
+        noTumorHit: true,
+        message: step.message,
+        removedIds: [],
+        removedCount: 0,
+        eorPercent: state.eorPercent,
+        brainShift: state.brainShift,
+        monitoring: state.monitoring,
+        tractExposures: [],
+        criticalBreaches: [],
+        taskAppropriate: true,
+      },
+    };
+  }
+
+  const nextElapsedSec = Number((state.elapsedSec + RESECT_OR_TIME_SEC).toFixed(2));
+  const nextAwakeRemaining = Math.max(0, Number((state.awakeTimeRemainingSec - RESECT_OR_TIME_SEC).toFixed(2)));
+  const fatigueRate = Number(state.scenario?.patient_profile?.fatigueRate ?? 0.015);
+  const nextFatigue = Number(clamp(state.fatigue + RESECT_OR_TIME_SEC * fatigueRate, 0, 100).toFixed(2));
+
   const nextResectionHistory = [
     ...state.resectionHistory,
     {
-      timeSec: state.elapsedSec,
+      timeSec: nextElapsedSec,
       point3: step.point3,
       radiusMm: step.radiusMm,
       removedCount: step.removedCount,
@@ -370,35 +418,33 @@ export function handleResectVoxels(state, action, spatialIndex) {
     },
   ];
 
-  let nextTimeline = state.timeline;
-  const mepAlerted = step.nextMonitoring.mepStatus !== 'stable' &&
-    step.nextMonitoring.mepStatus !== (state.monitoring?.mepStatus ?? 'stable');
-  if (step.removedCount > 0 || step.criticalBreaches.length > 0 || mepAlerted) {
-    const breachNote = step.criticalBreaches.length > 0
-      ? ` — WARNING: >20% transection of ${step.criticalBreaches.map((b) => b.label).join(', ')}`
-      : '';
-    nextTimeline = appendTimeline(state.timeline, {
-      timeSec: state.elapsedSec,
-      stage: state.stage,
-      simState: state.simState,
-      action: 'RESECT_VOXELS',
-      summary: `Aspirated ${step.removedCount} tumor voxel${step.removedCount === 1 ? '' : 's'} (EoR ${step.eorPercent}%, MEP ${step.nextMonitoring.mepAmplitudePct}%)${breachNote}.`,
-      detail: {
-        point3: step.point3,
-        tool: 'aspirator',
-        radiusMm: step.radiusMm,
-        removedIds: step.removedIds,
-        eorPercent: step.eorPercent,
-        brainShiftMm: step.nextBrainShift.magnitudeMm,
-        mepPct: step.nextMonitoring.mepAmplitudePct,
-        mepStatus: step.nextMonitoring.mepStatus,
-        criticalBreaches: step.criticalBreaches,
-      },
-    });
-  }
+  const breachNote = step.criticalBreaches.length > 0
+    ? ` — WARNING: >20% transection of ${step.criticalBreaches.map((b) => b.label).join(', ')}`
+    : '';
+  const nextTimeline = appendTimeline(state.timeline, {
+    timeSec: nextElapsedSec,
+    stage: state.stage,
+    simState: state.simState,
+    action: 'RESECT_VOXELS',
+    summary: `Aspirated ${step.removedCount} tumor voxel${step.removedCount === 1 ? '' : 's'} (EoR ${step.eorPercent}%, dMEP ${step.nextMonitoring.mepAmplitudePct}%)${breachNote}.`,
+    detail: {
+      point3: step.point3,
+      tool: 'aspirator',
+      radiusMm: step.radiusMm,
+      removedIds: step.removedIds,
+      eorPercent: step.eorPercent,
+      brainShiftMm: step.nextBrainShift.magnitudeMm,
+      mepPct: step.nextMonitoring.mepAmplitudePct,
+      mepStatus: step.nextMonitoring.mepStatus,
+      criticalBreaches: step.criticalBreaches,
+    },
+  });
 
-  const nextState = {
+  const built = {
     ...state,
+    elapsedSec: nextElapsedSec,
+    awakeTimeRemainingSec: nextAwakeRemaining,
+    fatigue: nextFatigue,
     resectedVoxelIds: step.nextResectedVoxelIds,
     eorPercent: step.eorPercent,
     brainShift: step.nextBrainShift,
@@ -408,12 +454,14 @@ export function handleResectVoxels(state, action, spatialIndex) {
     timeline: nextTimeline,
     lastError: null,
   };
+  const exp = autoCloseIfExpired(built, 'RESECT_VOXELS');
 
   return {
-    state: nextState,
+    state: exp.state,
     event: {
-      type: 'VOXELS_RESECTED',
+      type: exp.expired ? 'AWAKE_WINDOW_EXPIRED' : 'VOXELS_RESECTED',
       ok: true,
+      noTumorHit: false,
       removedIds: step.removedIds,
       removedCount: step.removedCount,
       eorPercent: step.eorPercent,
@@ -422,61 +470,8 @@ export function handleResectVoxels(state, action, spatialIndex) {
       tractExposures: step.tractExposures,
       criticalBreaches: step.criticalBreaches,
       taskAppropriate: step.taskAppropriate,
+      awakeWindowExpired: exp.expired,
+      debrief: exp.debrief,
     },
-  };
-}
-
-export function handleToggleXray(state, action) {
-  const enabled = Boolean(action.enabled);
-  if (enabled && state.mode === 'graded' && state.stage !== 'DEBRIEF') {
-    return reject(state, 'XRAY_BLOCKED', 'locked_in_graded_mode', {
-      mode: state.mode,
-      stage: state.stage,
-    });
-  }
-  const nextState = { ...state, xrayVisible: enabled, lastError: null };
-  return {
-    state: nextState,
-    event: { type: 'XRAY_TOGGLED', ok: true, enabled },
-  };
-}
-
-export function handleCloseCavity(state) {
-  const preClose = {
-    ...state,
-    stage: 'DEBRIEF',
-    simState: 'IDLE',
-    pendingStimulation: null,
-    responseWindowTimerSec: 0,
-    seizureTimerSec: 0,
-    recoveryTimerSec: 0,
-    xrayVisible: true,
-    ecog: {
-      state: 'IDLE',
-      afterdischargeActive: false,
-      irritability: state.corticalIrritability,
-    },
-    lastError: null,
-  };
-  const debrief = computeDebriefScore(preClose);
-  const nextTimeline = appendTimeline(state.timeline, {
-    timeSec: state.elapsedSec,
-    stage: 'DEBRIEF',
-    simState: 'IDLE',
-    action: 'CLOSE_CAVITY',
-    summary: `Closed cavity and entered Debrief (Overall ${debrief.overall}/100, Grade ${debrief.grade}, EoR ${debrief.oncoFunctionalBalance.breakdown.eorPercent}%).`,
-    detail: {
-      overall: debrief.overall,
-      grade: debrief.grade,
-      eorPercent: debrief.oncoFunctionalBalance.breakdown.eorPercent,
-      brainShiftMm: state.brainShift?.magnitudeMm ?? 0,
-      mepPct: state.monitoring?.mepAmplitudePct ?? 100,
-    },
-  });
-
-  const nextState = { ...preClose, debrief, timeline: nextTimeline };
-  return {
-    state: nextState,
-    event: { type: 'CAVITY_CLOSED', ok: true, debrief },
   };
 }

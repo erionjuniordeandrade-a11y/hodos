@@ -10,6 +10,7 @@ import {
   SIM_STATES,
   TOOLS,
   STIM_MODES,
+  STIM_POLARITIES,
   SIM_MODES,
   DEFICIT_TYPES,
   createInitialState,
@@ -23,22 +24,22 @@ import {
   handleSetTool,
   handleSetStimulator,
   handleSetActiveTask,
-  handlePlaceTag,
-  handleRemoveTag,
   handleResectVoxels,
-  handleToggleXray,
-  handleCloseCavity,
 } from './sim_fsm_ops.js';
 import {
   handleStartStimulation,
   handleCompleteStimulation,
   handleFinishResponseWindow,
+  handlePlaceTag,
+  handleRemoveTag,
 } from './sim_fsm_stim.js';
 import {
   handleLockThreshold,
   handleClassifyResponse,
   handleApplyColdIrrigation,
   handleTickTime,
+  handleToggleXray,
+  handleCloseCavity,
 } from './sim_fsm_events.js';
 import { buildReplayFrames } from './sim_fsm_replay.js';
 
@@ -47,6 +48,7 @@ export {
   SIM_STATES,
   TOOLS,
   STIM_MODES,
+  STIM_POLARITIES,
   SIM_MODES,
   DEFICIT_TYPES,
   createInitialState,

@@ -62,9 +62,27 @@ export function createSimAudio({ muted = true, speechEnabled = false } = {}) {
     playPacingTick() {
       return playTone({ freq: 880, durationSec: 0.045, gain: 0.04, type: 'sine' });
     },
-    playStimHum(durationMs = 250, mode = 'penfield_60hz') {
+    playStimHum(modeOrDuration = 'penfield_60hz', durationArg) {
+      let mode = 'penfield_60hz';
+      let durationSec = 0.25;
+      if (modeOrDuration && typeof modeOrDuration === 'object') {
+        mode = modeOrDuration.mode ?? 'penfield_60hz';
+        if (Number.isFinite(modeOrDuration.durationSec)) {
+          durationSec = modeOrDuration.durationSec;
+        } else if (Number.isFinite(modeOrDuration.durationMs)) {
+          durationSec = modeOrDuration.durationMs / 1000;
+        }
+      } else if (typeof modeOrDuration === 'string') {
+        mode = modeOrDuration;
+        if (Number.isFinite(durationArg)) {
+          durationSec = durationArg > 20 ? durationArg / 1000 : durationArg;
+        }
+      } else if (Number.isFinite(modeOrDuration)) {
+        durationSec = modeOrDuration > 20 ? modeOrDuration / 1000 : modeOrDuration;
+        if (typeof durationArg === 'string') mode = durationArg;
+      }
       const freq = mode === 'taniguchi_hf' ? 240 : 120;
-      const dur = Math.max(0.06, Math.min(1.5, durationMs / 1000));
+      const dur = Math.max(0.06, Math.min(1.5, Number.isFinite(durationSec) ? durationSec : 0.25));
       return playTone({ freq, durationSec: dur, gain: 0.03, type: 'triangle' });
     },
     playAdAlarm() {
