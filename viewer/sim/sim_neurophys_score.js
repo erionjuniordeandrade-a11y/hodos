@@ -84,8 +84,8 @@ export function computeDebriefScore(state) {
   const totalStimulations = stimHistory.length;
   const siteTrials = Object.values(state.siteTrials ?? {});
   const confirmedSites = siteTrials.filter((s) => s.confirmed).length;
-  const positiveHits = stimHistory.filter((s) => s.deficitTriggered).length;
-  const meaningfulNegatives = stimHistory.filter((s) => s.meaningfulNegative).length;
+  const positiveHits = stimHistory.filter((s) => s.deficitTriggered && !s.invalidatedByAd && !s.afterdischargeTriggered).length;
+  const meaningfulNegatives = stimHistory.filter((s) => s.meaningfulNegative && !s.invalidatedByAd && !s.afterdischargeTriggered).length;
   const tagsPlaced = (state.tags ?? []).length;
 
   let redundantStimulations = 0;
@@ -177,8 +177,12 @@ export function computeDebriefScore(state) {
   const complicationManagementScore = Math.round(clamp(compScore, 0, 100));
 
   // ---- 5. Blind Diagnostic Accuracy ("Call the Deficit") ----
-  const classifications = Array.isArray(state.classifications) ? state.classifications : [];
-  const positiveValidTrials = stimHistory.filter((s) => s.deficitTriggered && !s.invalidatedByAd).length;
+  const rawClassifications = Array.isArray(state.classifications) ? state.classifications : [];
+  const classifications = rawClassifications.filter((c) => {
+    const stim = Number.isInteger(c.stimIndex) ? stimHistory[c.stimIndex] : null;
+    return !(stim && (stim.invalidatedByAd || stim.afterdischargeTriggered));
+  });
+  const positiveValidTrials = positiveHits;
   const diagTotal = classifications.length;
   const diagCorrect = classifications.filter((c) => Boolean(c.correct)).length;
   const diagMistakes = classifications

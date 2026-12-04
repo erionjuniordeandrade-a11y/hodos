@@ -97,6 +97,12 @@ export function handleClassifyResponse(state, action) {
   if (!target) {
     return reject(state, 'CLASSIFY_REJECTED', 'invalid_stim_index', { stimIndex });
   }
+  if (target.invalidatedByAd || target.afterdischargeTriggered) {
+    return reject(state, 'CLASSIFY_BLOCKED_AD', 'invalid_during_afterdischarge', {
+      stimIndex,
+      message: 'Responses elicited during ECoG afterdischarges reflect current spread (>5 mm) and cannot be classified.',
+    });
+  }
 
   const trueDeficit = target.trueDeficit ?? (target.deficitTriggered ? (target.deficitType ?? 'speech_arrest') : 'normal');
   const correct = classifiedDeficit === trueDeficit;

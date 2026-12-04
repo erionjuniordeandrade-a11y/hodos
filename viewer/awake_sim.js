@@ -306,7 +306,8 @@ simRetryBtn.addEventListener('click', () => {
 const isTestHarnessAllowed =
   location.hostname === '127.0.0.1' ||
   location.hostname === 'localhost' ||
-  params.has('test');
+  location.hostname === '::1' ||
+  location.hostname === '[::1]';
 
 if (isTestHarnessAllowed) {
   window.__awakeSimTest = {
