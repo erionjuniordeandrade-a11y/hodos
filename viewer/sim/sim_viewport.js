@@ -1,0 +1,567 @@
+// Browser-native 3D Surgical Viewport entry for the Hodos Awake Mapping Simulator.
+// Orchestrates Three.js WebGL scene, HCP S1200 cortex, subpial tumor/cavity, HCP1065 tracts, probes, and overlays.
+import * as THREE from '../vendor/three.module.js';
+import CameraControls from '../vendor/camera-controls.js';
+import {
+  acceleratedRaycast,
+  computeBoundsTree,
+  disposeBoundsTree,
+} from '../vendor/three-mesh-bvh.js';
+import { createSurgicalProbes } from './sim_probes.js';
+import {
+  clamp,
+  createCortexUniforms,
+  createCortexMaterial,
+  computeCraniotomyConfig,
+  updateCraniotomyRingMesh,
+  applyCortexOpacityMode,
+  loadCortexGeometries,
+} from './sim_viewport_cortex.js';
+import { createTumorLayer } from './sim_viewport_tumor.js';
+import { loadTractAssets, createTractLayer } from './sim_viewport_tracts.js';
+import { createViewportOverlays } from './sim_viewport_overlays.js';
+import { createViewportInput } from './sim_viewport_input.js';
+
+THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
+THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
+THREE.Mesh.prototype.raycast = acceleratedRaycast;
+CameraControls.install({ THREE });
+
+/**
+ * Mounts the 3D Surgical Viewport on Hodos's Three.js stack with real HCP S1200 cortex
+ * and HCP1065 tractography assets.
+ */
+export async function mountSurgicalViewport(container, options = {}) {
+  if (!container) throw new TypeError('mountSurgicalViewport requires a DOM container');
+
+  const {
+    assetBaseUrl = '../atlas/',
+    dracoDecoderPath = null,
+    onSurfaceHover = null,
+    onSurfaceClick = null,
+    onStimHoldStart = null,
+    onStimHoldEnd = null,
+    onResectStep = null,
+    onTagClick = null,
+    onReady = null,
+    onError = null,
+  } = options;
+
+  const resolvedAssetRoot = new URL(
+    assetBaseUrl.endsWith('/') ? assetBaseUrl : `${assetBaseUrl}/`,
+    document.baseURI
+  );
+  const resolvedDracoPath =
+    dracoDecoderPath ||
+    new URL('../vendor/addons/libs/draco/gltf/', resolvedAssetRoot).href;
+
+  const computedPos = globalThis.getComputedStyle?.(container)?.position;
+  if (!computedPos || computedPos === 'static') {
+    container.style.position = 'relative';
+  }
+
+  const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') ?? {
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  };
+
+  // --- Scene, Renderer, Camera, Controls ---
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0a1017);
+
+  const renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    alpha: false,
+    powerPreference: 'high-performance',
+    preserveDrawingBuffer: true,
+  });
+  renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.06;
+  Object.assign(renderer.domElement.style, {
+    display: 'block',
+    width: '100%',
+    height: '100%',
+    touchAction: 'none',
+  });
+  renderer.domElement.setAttribute('aria-label', 'Interactive 3D awake craniotomy surgical viewport');
+  renderer.domElement.tabIndex = 0;
+  container.appendChild(renderer.domElement);
+
+  const camera = new THREE.PerspectiveCamera(34, 1, 0.5, 1200);
+  camera.up.set(0, 0, 1);
+  camera.position.set(-160, -25, 40);
+
+  const controls = new CameraControls(camera, renderer.domElement);
+  controls.updateCameraUp();
+  controls.smoothTime = reducedMotion.matches ? 0 : 0.2;
+  controls.draggingSmoothTime = reducedMotion.matches ? 0 : 0.1;
+  controls.minDistance = 60;
+  controls.maxDistance = 320;
+  controls.mouseButtons.left = CameraControls.ACTION.ROTATE;
+  controls.mouseButtons.right = CameraControls.ACTION.TRUCK;
+  controls.mouseButtons.middle = CameraControls.ACTION.DOLLY;
+  controls.touches.one = CameraControls.ACTION.TOUCH_ROTATE;
+  controls.touches.two = CameraControls.ACTION.TOUCH_DOLLY_TRUCK;
+
+  // --- Operating-Room Scialytic Surgical Lighting ---
+  scene.add(new THREE.HemisphereLight(0xf6f0f5, 0x162231, 0.72));
+  const keyLight = new THREE.DirectionalLight(0xfff7ee, 2.35);
+  keyLight.position.set(-180, 60, 180);
+  scene.add(keyLight);
+  const rimLight = new THREE.DirectionalLight(0xbcd8ff, 0.95);
+  rimLight.position.set(160, -140, 120);
+  scene.add(rimLight);
+  const headLight = new THREE.PointLight(0xfff4ea, 0.7, 360, 1.2);
+  scene.add(headLight);
+
+  // --- Shared Groups & Submodules ---
+  const cortexUniforms = createCortexUniforms();
+
+  const brainGroup = new THREE.Group();
+  brainGroup.name = 'hcp-cortex-group';
+  scene.add(brainGroup);
+
+  const tumorGroup = new THREE.Group();
+  tumorGroup.name = 'scenario-tumor-group';
+  scene.add(tumorGroup);
+
+  const tractGroup = new THREE.Group();
+  tractGroup.name = 'hcp1065-tracts-group';
+  tractGroup.visible = false;
+  scene.add(tractGroup);
+
+  const probes = createSurgicalProbes();
+  scene.add(probes.group);
+
+  const raycaster = new THREE.Raycaster();
+  raycaster.firstHitOnly = true;
+
+  const tumorLayer = createTumorLayer({ tumorGroup, cortexUniforms });
+  const tractLayer = createTractLayer({ tractGroup });
+  const overlays = createViewportOverlays({
+    container,
+    scene,
+    camera,
+    renderer,
+    cortexUniforms,
+    tumorGroup,
+    probes,
+    onTagClick,
+  });
+
+  // --- Viewport State ---
+  let disposed = false;
+  let ready = false;
+  let contextLost = false;
+  let rafId = 0;
+  let lastFrameMs = 0;
+  let elapsedSec = 0;
+  let draco = null;
+
+  const hemis = {};
+  let activeScenario = null;
+  let activeHemisphere = 'L';
+  let activeTool = 'bipolar';
+  let amplitudeMa = 3.0;
+  let simState = 'IDLE';
+  let xrayVisible = false;
+  let debriefReveal = false;
+  let currentTractDamageMap = null;
+  let craniotomyRing = null;
+  let replayFrameIndex = null;
+  let savedDebriefSnapshot = null;
+
+  function renderNow() {
+    if (ready && !disposed && !contextLost) {
+      renderer.render(scene, camera);
+      overlays.updateTagProjections();
+    }
+  }
+
+  const input = createViewportInput({
+    container,
+    renderer,
+    camera,
+    controls,
+    probes,
+    cortexUniforms,
+    raycaster,
+    getContext: () => ({
+      disposed,
+      activeScenario,
+      activeHemisphere,
+      activeTool,
+      simState,
+      debriefReveal,
+      hemis,
+      tumorLayer,
+      overlays,
+      renderNow,
+    }),
+    callbacks: { onSurfaceHover, onSurfaceClick, onStimHoldStart, onStimHoldEnd, onResectStep },
+  });
+
+  function resize() {
+    if (disposed) return;
+    const w = Math.max(1, container.clientWidth || container.getBoundingClientRect().width || 640);
+    const h = Math.max(1, container.clientHeight || container.getBoundingClientRect().height || 480);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false);
+    overlays.updateTagProjections();
+  }
+  const resizeObserver = new ResizeObserver(resize);
+  resizeObserver.observe(container);
+  resize();
+
+  function syncVisualModes() {
+    applyCortexOpacityMode({
+      hemis,
+      cortexUniforms,
+      activeHemisphere,
+      xrayVisible,
+      debriefReveal,
+      craniotomyRing,
+    });
+    tractLayer.setVisible(debriefReveal || xrayVisible);
+    tractLayer.applyStyles({ debriefReveal, tractDamageMap: currentTractDamageMap });
+  }
+
+  function frameCameraToScenario(cfg, animate = true) {
+    const useTween = Boolean(animate && !reducedMotion.matches);
+    if (debriefReveal) {
+      controls.minDistance = 75;
+      controls.maxDistance = 420;
+      const debriefPos = cfg.cameraTarget.clone().addScaledVector(cfg.normal, 185);
+      controls.setLookAt(
+        debriefPos.x,
+        debriefPos.y,
+        debriefPos.z,
+        cfg.cameraTarget.x,
+        cfg.cameraTarget.y,
+        cfg.cameraTarget.z,
+        useTween
+      );
+    } else {
+      controls.minDistance = cfg.minDistance;
+      controls.maxDistance = cfg.maxDistance;
+      controls.setLookAt(
+        cfg.cameraPos.x,
+        cfg.cameraPos.y,
+        cfg.cameraPos.z,
+        cfg.cameraTarget.x,
+        cfg.cameraTarget.y,
+        cfg.cameraTarget.z,
+        useTween
+      );
+    }
+    keyLight.position.copy(cfg.cameraPos).add(new THREE.Vector3(0, 35, 75));
+    controls.update(0);
+  }
+
+  // --- Controller Methods ---
+  function loadScenario(scenario) {
+    activeScenario = scenario || null;
+    if (!activeScenario) return;
+
+    debriefReveal = false;
+    currentTractDamageMap = null;
+    simState = 'IDLE';
+    replayFrameIndex = null;
+    savedDebriefSnapshot = null;
+    tractLayer.setBrainShift(null);
+    overlays.resetForScenario();
+    probes.setVisible(false);
+    probes.setActive(false, 'IDLE');
+
+    const cfg = computeCraniotomyConfig(activeScenario);
+    activeHemisphere = cfg.hemi;
+
+    cortexUniforms.uCranioCenter.value.copy(cfg.center);
+    cortexUniforms.uCranioNormal.value.copy(cfg.normal);
+    cortexUniforms.uCranioRadius.value = cfg.radiusMm;
+    cortexUniforms.uFeedbackPoint.value.copy(cfg.center);
+    cortexUniforms.uIrrigationPoint.value.copy(cfg.center);
+
+    craniotomyRing = updateCraniotomyRingMesh({
+      scene,
+      hemis,
+      raycaster,
+      cfg,
+      debriefReveal,
+      prevRing: craniotomyRing,
+    });
+    tumorLayer.build(activeScenario);
+    tractLayer.buildForScenario(activeScenario, { debriefReveal, tractDamageMap: null });
+    syncVisualModes();
+    frameCameraToScenario(cfg, false);
+    overlays.updateTagProjections();
+  }
+
+  function setTool(tool) {
+    if (!['bipolar', 'monopolar', 'aspirator', 'tag'].includes(tool)) return;
+    activeTool = tool;
+    probes.setTool(tool);
+  }
+
+  function setAmplitudeMa(ma) {
+    const val = Number(ma);
+    if (!Number.isFinite(val)) return;
+    amplitudeMa = clamp(val, 0.5, 12.0);
+    probes.setAmplitudeMa(amplitudeMa);
+  }
+
+  function setStimVisualState(nextSimState, activePoint3 = null) {
+    simState = nextSimState || 'IDLE';
+    overlays.setStimVisualState(simState, activePoint3, {
+      debriefReveal,
+      stimHoldActive: input.isStimHoldActive(),
+    });
+  }
+
+  function setXrayVisible(visible) {
+    xrayVisible = Boolean(visible);
+    syncVisualModes();
+  }
+
+  function setDebriefReveal(enabled, tractDamageMap = null) {
+    debriefReveal = Boolean(enabled);
+    currentTractDamageMap = tractDamageMap ?? null;
+    if (debriefReveal) {
+      probes.setVisible(false);
+      overlays.hideFeedback();
+    } else if (replayFrameIndex !== null) {
+      setReplayFrame(null);
+    }
+    syncVisualModes();
+    if (activeScenario) {
+      frameCameraToScenario(computeCraniotomyConfig(activeScenario), true);
+    }
+  }
+
+  function setBrainShift(vectorMm) {
+    tractLayer.setBrainShift(vectorMm);
+    renderNow();
+  }
+
+  function setReplayFrame(frame) {
+    if (!frame) {
+      replayFrameIndex = null;
+      overlays.hideReplayMarker();
+      if (savedDebriefSnapshot) {
+        const snap = savedDebriefSnapshot;
+        savedDebriefSnapshot = null;
+        tumorLayer.updateResected(snap.resectedIds);
+        overlays.syncTags(snap.tags);
+        if (snap.brainShift) tractLayer.setBrainShift(snap.brainShift);
+      }
+      renderNow();
+      return;
+    }
+
+    if (replayFrameIndex === null && !savedDebriefSnapshot) {
+      savedDebriefSnapshot = {
+        resectedIds: [...tumorLayer.getResectedSet()],
+        tags: overlays.getTagsSnapshot(),
+        brainShift: tractLayer.getBrainShiftVec().toArray(),
+      };
+    }
+
+    replayFrameIndex = Number.isFinite(Number(frame.index)) ? Number(frame.index) : 0;
+    tumorLayer.updateResected(frame.resectedVoxelIds || []);
+    overlays.syncTags(frame.tags || []);
+    if (frame.brainShiftVector || frame.vectorMm) {
+      tractLayer.setBrainShift(frame.brainShiftVector || frame.vectorMm);
+    }
+    overlays.setReplayMarker(frame);
+    renderNow();
+  }
+
+  function updateResectedVoxels(resectedIds) {
+    tumorLayer.updateResected(resectedIds);
+  }
+
+  function syncTags(tagsArray) {
+    overlays.syncTags(tagsArray);
+  }
+
+  function triggerIrrigationEffect(point3 = null) {
+    overlays.triggerIrrigationEffect(point3);
+  }
+
+  function resetCamera() {
+    if (!activeScenario) return;
+    frameCameraToScenario(computeCraniotomyConfig(activeScenario), true);
+  }
+
+  function getDebugState() {
+    const target = controls.getTarget(new THREE.Vector3());
+    return {
+      ready,
+      scenarioId: activeScenario?.id ?? null,
+      visibleVoxelCount: tumorLayer.getVisibleCount(),
+      totalVoxelCount: tumorLayer.getVoxels().length,
+      resectedVoxelCount: tumorLayer.getResectedSet().size,
+      tagCount: overlays.getTagCount(),
+      xrayVisible,
+      debriefReveal,
+      activeTool,
+      amplitudeMa,
+      simState,
+      brainShiftMm: tractLayer.getBrainShiftMm(),
+      brainShiftVector: tractLayer.getBrainShiftArray(),
+      replayFrameIndex,
+      cameraPos: camera.position.toArray().map((n) => Math.round(n * 10) / 10),
+      cameraTarget: target.toArray().map((n) => Math.round(n * 10) / 10),
+      tractIds: tractLayer.getTractIds(),
+    };
+  }
+
+  // --- Render Loop & Context Handling ---
+  function renderFrame(now = performance.now()) {
+    if (disposed || contextLost) return;
+    rafId = requestAnimationFrame(renderFrame);
+
+    const dt = lastFrameMs ? Math.min((now - lastFrameMs) / 1000, 0.05) : 0.016;
+    lastFrameMs = now;
+    elapsedSec += dt;
+
+    controls.update(dt);
+    headLight.position.copy(camera.position);
+    overlays.updateAnimations(dt, elapsedSec, {
+      ready,
+      debriefReveal,
+      reducedMotion: reducedMotion.matches,
+      activeTool,
+      amplitudeMa,
+    });
+    probes.update(elapsedSec);
+    renderer.render(scene, camera);
+    overlays.updateTagProjections();
+  }
+
+  function startLoop() {
+    if (!rafId && !disposed && !contextLost) {
+      lastFrameMs = 0;
+      rafId = requestAnimationFrame(renderFrame);
+    }
+  }
+
+  function onContextLost(ev) {
+    ev.preventDefault();
+    contextLost = true;
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+  }
+  function onContextRestored() {
+    contextLost = false;
+    resize();
+    startLoop();
+  }
+  renderer.domElement.addEventListener('webglcontextlost', onContextLost);
+  renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
+
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+    resizeObserver.disconnect();
+    input.dispose();
+    renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+    renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
+
+    overlays.dispose();
+    tumorLayer.dispose();
+    tractLayer.dispose();
+    if (craniotomyRing) {
+      scene.remove(craniotomyRing);
+      craniotomyRing.traverse((o) => {
+        o.geometry?.dispose();
+        o.material?.dispose();
+      });
+      craniotomyRing = null;
+    }
+    probes.dispose();
+    for (const host of Object.values(hemis)) {
+      host.geo?.disposeBoundsTree?.();
+      host.geo?.dispose();
+      host.material?.dispose();
+    }
+    draco?.dispose();
+    controls.dispose();
+    renderer.dispose();
+    renderer.domElement.remove();
+  }
+
+  const controller = {
+    loadScenario,
+    setTool,
+    setAmplitudeMa,
+    setStimVisualState,
+    setXrayVisible,
+    setDebriefReveal,
+    setBrainShift,
+    setReplayFrame,
+    updateResectedVoxels,
+    syncTags,
+    triggerIrrigationEffect,
+    getTractData: tractLayer.getTractData,
+    getDebugState,
+    simulateClickAtWorldPoint: input.simulateClickAtWorldPoint,
+    resetCamera,
+    dispose,
+  };
+
+  // --- Load Real HCP S1200 Cortex + HCP1065 Tracts in Parallel ---
+  try {
+    const [cortexAssets, tractAssets] = await Promise.all([
+      loadCortexGeometries({ resolvedAssetRoot, resolvedDracoPath }),
+      loadTractAssets(resolvedAssetRoot),
+    ]);
+    draco = cortexAssets.draco;
+
+    if (disposed) {
+      cortexAssets.leftGeo.disposeBoundsTree?.();
+      cortexAssets.leftGeo.dispose();
+      cortexAssets.rightGeo.disposeBoundsTree?.();
+      cortexAssets.rightGeo.dispose();
+      draco?.dispose();
+      return controller;
+    }
+
+    tractLayer.setCatalog(tractAssets.tractsJson, tractAssets.tractsBinBuffer);
+
+    for (const [h, geo] of [
+      ['L', cortexAssets.leftGeo],
+      ['R', cortexAssets.rightGeo],
+    ]) {
+      const material = createCortexMaterial(cortexUniforms, {
+        isActiveHemisphere: h === activeHemisphere,
+      });
+      const shell = new THREE.Mesh(geo, material);
+      shell.name = `cortex-${h}`;
+      shell.userData = { kind: 'cortex', hemisphere: h };
+      brainGroup.add(shell);
+      hemis[h] = { geo, shell, material };
+    }
+
+    syncVisualModes();
+    ready = true;
+    renderer.render(scene, camera);
+    startLoop();
+    onReady?.({
+      tractsJson: tractAssets.tractsJson,
+      tractsBinBuffer: tractAssets.tractsBinBuffer,
+      controller,
+    });
+    return controller;
+  } catch (error) {
+    onError?.(error);
+    dispose();
+    throw error;
+  }
+}

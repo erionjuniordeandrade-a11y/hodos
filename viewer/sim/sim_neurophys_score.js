@@ -1,0 +1,297 @@
+// Post-Case Debrief Scorecard: Onco-Functional Balance, Mapping Efficiency,
+// Task Appropriateness, Complication Management, and Blind Diagnostic Accuracy.
+// Pure browser-native ESM; zero DOM dependencies.
+
+import {
+  CRITICAL_TRANSECTION_LIMIT,
+  SEIZURE_TIME_PENALTY_SEC,
+  clamp,
+} from './sim_neurophys_core.js';
+
+/**
+ * Compute the Post-Case Debrief Scorecard (0-100 each + rich breakdown).
+ */
+export function computeDebriefScore(state) {
+  const scenario = state.scenario ?? {};
+  const tractThresholds = scenario.tract_thresholds ?? {};
+  const voxels = state.voxels ?? [];
+  const resectedCount = (state.resectedVoxelIds ?? []).length;
+  const totalVoxels = voxels.length;
+  const eorPercent = totalVoxels > 0 ? Number(((resectedCount / totalVoxels) * 100).toFixed(1)) : 0;
+
+  // ---- 1. Onco-Functional Balance (0-100) ----
+  const tractDamageSummary = {};
+  const criticalBreaches = [];
+  let transectionPenalty = 0;
+
+  for (const [tractId, cfg] of Object.entries(tractThresholds)) {
+    const dmg = state.tractDamage?.[tractId];
+    const fraction = dmg?.fraction ?? 0;
+    const percent = Number((fraction * 100).toFixed(1));
+    const critical = cfg.critical !== false;
+    const breached20Pct = fraction > CRITICAL_TRANSECTION_LIMIT;
+
+    tractDamageSummary[tractId] = {
+      tractId,
+      label: cfg.label ?? tractId,
+      critical,
+      fraction: Number(fraction.toFixed(4)),
+      percent,
+      breached20Pct,
+    };
+
+    if (critical) {
+      if (breached20Pct) {
+        const penalty = 45 + (fraction - CRITICAL_TRANSECTION_LIMIT) * 120;
+        transectionPenalty += penalty;
+        criticalBreaches.push({ tractId, label: cfg.label ?? tractId, percent });
+      } else if (fraction > 0.10) {
+        transectionPenalty += (fraction - 0.10) * 120;
+      }
+    } else if (breached20Pct) {
+      transectionPenalty += (fraction - CRITICAL_TRANSECTION_LIMIT) * 35;
+    }
+  }
+
+  for (const [tractId, dmg] of Object.entries(state.tractDamage ?? {})) {
+    if (tractId in tractDamageSummary) continue;
+    const fraction = dmg?.fraction ?? 0;
+    const percent = Number((fraction * 100).toFixed(1));
+    const breached20Pct = fraction > CRITICAL_TRANSECTION_LIMIT;
+    tractDamageSummary[tractId] = {
+      tractId,
+      label: dmg.label ?? tractId,
+      critical: dmg.critical !== false,
+      fraction: Number(fraction.toFixed(4)),
+      percent,
+      breached20Pct,
+    };
+    if (breached20Pct) {
+      transectionPenalty += 45 + (fraction - CRITICAL_TRANSECTION_LIMIT) * 120;
+      criticalBreaches.push({ tractId, label: dmg.label ?? tractId, percent });
+    }
+  }
+
+  const oncoFunctionalScore = Math.round(clamp(eorPercent - transectionPenalty, 0, 100));
+
+  // ---- 2. Mapping Efficiency (0-100) ----
+  const stimHistory = state.stimHistory ?? [];
+  const totalStimulations = stimHistory.length;
+  const siteTrials = Object.values(state.siteTrials ?? {});
+  const confirmedSites = siteTrials.filter((s) => s.confirmed).length;
+  const positiveHits = stimHistory.filter((s) => s.deficitTriggered).length;
+  const meaningfulNegatives = stimHistory.filter((s) => s.meaningfulNegative).length;
+  const tagsPlaced = (state.tags ?? []).length;
+
+  let redundantStimulations = 0;
+  for (const site of siteTrials) {
+    if (site.totalTrials > 3) {
+      redundantStimulations += site.totalTrials - 3;
+    }
+  }
+
+  let mappingEfficiencyScore = 0;
+  let carpetBombingPenalty = 0;
+  const skippedRampPenalty = Boolean(state.calibration?.skippedRampPenalty);
+  const rampPenaltyPts = skippedRampPenalty ? 8 : 0;
+  if (totalStimulations > 0) {
+    const usefulStimulations = Math.min(totalStimulations, positiveHits + meaningfulNegatives);
+    const usefulRatio = usefulStimulations / totalStimulations;
+    const confirmBonus = confirmedSites > 0 ? Math.min(15, confirmedSites * 7.5) : 0;
+    const tagBonus = tagsPlaced > 0 ? Math.min(10, tagsPlaced * 5) : 0;
+    carpetBombingPenalty =
+      (totalStimulations > 25 ? (totalStimulations - 25) * 3 : 0) +
+      redundantStimulations * 4;
+    mappingEfficiencyScore = Math.round(
+      clamp(usefulRatio * 75 + confirmBonus + tagBonus - carpetBombingPenalty - rampPenaltyPts, 0, 100)
+    );
+  }
+
+  // ---- 3. Task Appropriateness (0-100) ----
+  const resectionHistory = state.resectionHistory ?? [];
+  const falseNegatives = state.falseNegatives ?? [];
+  const evaluatedActions = [
+    ...stimHistory.map((s) => s.taskAppropriate !== false),
+    ...resectionHistory.map((r) => r.taskAppropriate !== false),
+  ];
+  const totalEvaluatedActions = evaluatedActions.length;
+  const appropriateActions = evaluatedActions.filter(Boolean).length;
+
+  const recommendedTasks = scenario.recommended_tasks ?? [];
+  const selectedSet = new Set(state.selectedTaskIds ?? []);
+  const batteryCoveragePct = recommendedTasks.length > 0
+    ? Number(((recommendedTasks.filter((t) => selectedSet.has(t)).length / recommendedTasks.length) * 100).toFixed(1))
+    : 100;
+
+  let taskAppropriatenessScore;
+  if (totalEvaluatedActions === 0) {
+    taskAppropriatenessScore = Math.round(batteryCoveragePct);
+  } else {
+    const actionRatio = (appropriateActions / totalEvaluatedActions) * 100;
+    const fnPenalty = falseNegatives.length * 12;
+    taskAppropriatenessScore = Math.round(
+      clamp(actionRatio * 0.8 + batteryCoveragePct * 0.2 - fnPenalty, 0, 100)
+    );
+  }
+
+  // ---- 4. Complication Management (0-100) ----
+  const comp = state.complications ?? {};
+  const afterdischarges = comp.afterdischarges ?? [];
+  const seizures = comp.seizures ?? [];
+  const irrigations = comp.irrigations ?? [];
+  const peakIrritability = Number(comp.peakIrritability ?? state.corticalIrritability ?? 0);
+
+  const adResponses = irrigations
+    .filter((i) => Number.isFinite(i.adRecognitionSec))
+    .map((i) => i.adRecognitionSec);
+  const avgAdRecognitionSec = adResponses.length > 0
+    ? Number((adResponses.reduce((a, b) => a + b, 0) / adResponses.length).toFixed(1))
+    : null;
+
+  let compScore = 100;
+  compScore -= seizures.length * 35;
+  const unresolvedAd = comp.activeAdStartedAtSec != null;
+  if (unresolvedAd) compScore -= 15;
+  const irrigatedAdCount = adResponses.length;
+  const fastIrrigations = adResponses.filter((sec) => sec <= 5).length;
+  const slowIrrigations = adResponses.filter((sec) => sec > 10).length;
+  compScore -= Math.max(0, afterdischarges.length - fastIrrigations) * 5;
+  compScore -= slowIrrigations * 6;
+  if (peakIrritability > 85 && seizures.length === 0) compScore -= 5;
+  if (skippedRampPenalty) compScore -= 8;
+
+  const complicationManagementScore = Math.round(clamp(compScore, 0, 100));
+
+  // ---- 5. Blind Diagnostic Accuracy ("Call the Deficit") ----
+  const classifications = Array.isArray(state.classifications) ? state.classifications : [];
+  const diagTotal = classifications.length;
+  const diagCorrect = classifications.filter((c) => Boolean(c.correct)).length;
+  const diagMistakes = classifications
+    .filter((c) => !c.correct)
+    .map((c) => ({
+      timeSec: c.timeSec,
+      expected: c.trueDeficit,
+      called: c.classifiedDeficit,
+      tractId: c.tractId ?? null,
+    }));
+  const diagnosticAccuracyScore = diagTotal > 0 ? Math.round((diagCorrect / diagTotal) * 100) : 0;
+
+  // ---- Overall weighted score ----
+  const overall = diagTotal > 0
+    ? Math.round(
+        oncoFunctionalScore * 0.30 +
+        mappingEfficiencyScore * 0.15 +
+        taskAppropriatenessScore * 0.20 +
+        complicationManagementScore * 0.20 +
+        diagnosticAccuracyScore * 0.15
+      )
+    : Math.round(
+        oncoFunctionalScore * 0.35 +
+        mappingEfficiencyScore * 0.20 +
+        taskAppropriatenessScore * 0.25 +
+        complicationManagementScore * 0.20
+      );
+
+  const grade =
+    overall >= 90 ? 'A' :
+    overall >= 80 ? 'B' :
+    overall >= 70 ? 'C' :
+    overall >= 60 ? 'D' : 'F';
+
+  const summaryBullets = [];
+  summaryBullets.push(
+    `Extent of resection: ${eorPercent}% (${resectedCount}/${totalVoxels} voxels)` +
+    (criticalBreaches.length > 0
+      ? ` — WARNING: >20% transection of ${criticalBreaches.map((b) => `${b.label} (${b.percent}%)`).join(', ')}.`
+      : ' with eloquent white-matter pathways preserved (<20% exposure).')
+  );
+  if (skippedRampPenalty) {
+    summaryBullets.push(
+      'Skipped cortical threshold calibration ramp (initial cortical stimulation >= 5.0 mA without ramping from <= 2.5 mA).'
+    );
+  } else if (state.calibration?.calibrated) {
+    summaryBullets.push(
+      `Cortical threshold calibrated at ${Number(state.calibration.workingThresholdMa).toFixed(1)} mA (${state.calibration.calibrationMethod}).`
+    );
+  }
+  if (diagTotal > 0) {
+    summaryBullets.push(
+      `Blind deficit diagnostic accuracy: ${diagnosticAccuracyScore}% (${diagCorrect}/${diagTotal} responses called accurately).`
+    );
+  }
+  if (falseNegatives.length > 0) {
+    summaryBullets.push(
+      `Detected ${falseNegatives.length} false negative mapping event${falseNegatives.length > 1 ? 's' : ''}: negative mapping is only valid when paired with the anatomically matched DuLIP task.`
+    );
+  }
+  if (seizures.length > 0) {
+    summaryBullets.push(
+      `${seizures.length} preventable focal seizure${seizures.length > 1 ? 's' : ''} occurred (−${seizures.length * 10} min awake window). Apply Cold Ringer's Irrigation immediately upon ECoG afterdischarges.`
+    );
+  } else if (irrigatedAdCount > 0) {
+    summaryBullets.push(
+      `Recognized ECoG afterdischarges and applied Cold Ringer's Irrigation (avg response ${avgAdRecognitionSec}s), preventing intraoperative seizure.`
+    );
+  }
+
+  return {
+    overall,
+    grade,
+    oncoFunctionalBalance: {
+      score: oncoFunctionalScore,
+      breakdown: {
+        eorPercent,
+        resectedVoxels: resectedCount,
+        totalVoxels,
+        tractDamage: tractDamageSummary,
+        criticalBreaches,
+        transectionPenalty: Number(transectionPenalty.toFixed(1)),
+      },
+    },
+    mappingEfficiency: {
+      score: mappingEfficiencyScore,
+      breakdown: {
+        totalStimulations,
+        positiveHits,
+        confirmedSites,
+        meaningfulNegatives,
+        redundantStimulations,
+        tagsPlaced,
+        carpetBombingPenalty,
+        skippedRampPenalty,
+        calibrated: Boolean(state.calibration?.calibrated),
+        workingThresholdMa: state.calibration?.workingThresholdMa ?? null,
+      },
+    },
+    taskAppropriateness: {
+      score: taskAppropriatenessScore,
+      breakdown: {
+        appropriateActions,
+        totalEvaluatedActions,
+        batteryCoveragePct,
+        falseNegativeCount: falseNegatives.length,
+        falseNegatives: falseNegatives.map((fn) => ({ ...fn })),
+      },
+    },
+    complicationManagement: {
+      score: complicationManagementScore,
+      breakdown: {
+        afterdischargeCount: afterdischarges.length,
+        irrigationCount: irrigations.length,
+        seizureCount: seizures.length,
+        unresolvedAd,
+        avgAdRecognitionSec,
+        peakIrritability: Number(peakIrritability.toFixed(1)),
+        awakeTimeLostToSeizuresSec: seizures.length * SEIZURE_TIME_PENALTY_SEC,
+        skippedRampPenalty,
+      },
+    },
+    diagnosticAccuracy: {
+      score: diagnosticAccuracyScore,
+      correct: diagCorrect,
+      total: diagTotal,
+      mistakes: diagMistakes,
+    },
+    summaryBullets,
+  };
+}

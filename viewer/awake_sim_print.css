@@ -1,0 +1,33 @@
+/* Hodos Awake Craniotomy Simulator — Responsive Breakpoints & Printable Clinical Audit Sheet. */
+
+@media(max-width:1180px){
+  .sim-hud{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .hud-metric{border-left:0;border-bottom:1px solid var(--color-rule);padding:4px 0}
+  .sim-workspace{grid-template-columns:minmax(280px,330px) minmax(0,1fr);height:auto}
+  .sim-rail-right{grid-column:1 / -1;border-left:0;border-top:1px solid var(--color-rule)}
+}
+@media(max-width:860px){
+  .sim-hud{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sim-workspace{grid-template-columns:minmax(0,1fr)}
+  .sim-rail-left{border-right:0;border-bottom:1px solid var(--color-rule)}
+  .sim-viewport-wrap{min-height:460px}
+  .sim-tools-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sim-debrief-overlay{position:static;width:100%;margin-top:var(--space-sm)}
+  .sim-score-grid{grid-template-columns:minmax(0,1fr)}
+}
+
+@media print{
+  @page{margin:14mm}
+  body.sim-page{background:#fff;color:#111418;display:block;min-height:auto}
+  .studio-header,.sim-mode-bar,.sim-hud,.sim-rail,.sim-viewport-canvas,.sim-viewport-hud-top,.sim-viewport-alert,.sim-viewport-status,.sim-tool-palette,.sim-replay-bar,.sim-debrief-head-actions,.sim-debrief-actions,.source-footer,.skip-link{display:none!important}
+  .sim-workspace,.sim-viewport-wrap{display:block;height:auto;min-height:0;overflow:visible;background:#fff;position:static}
+  .sim-debrief-overlay{display:block!important;position:static;width:100%;inset:auto}
+  .sim-debrief-overlay[data-compact="true"] .sim-debrief-body{display:flex!important}
+  .sim-debrief-panel{border:1px solid #333;background:#fff;box-shadow:none;overflow:visible;max-height:none}
+  .sim-debrief-head{background:#f2f4f7;border-bottom:1px solid #333;color:#111418}
+  .sim-debrief-body{overflow:visible;color:#111418}
+  .sim-print-watermark{display:block;margin:0 0 8px;padding:6px 8px;border:1px solid #333;background:#f7f7f7;font-size:0.75rem;font-weight:700;color:#111418}
+  .sim-debrief-hero,.sim-score-card,.sim-diag-card,.sim-fn-box,.sim-tract-audit-row{background:#fff;border-color:#999;color:#111418;break-inside:avoid}
+  .sim-composite-val,.sim-score-name,.sim-score-num,.sim-debrief-summary,.sim-fn-list,.sim-tract-audit-row,.sim-timeline-list{color:#111418!important}
+  .sim-timeline-list{max-height:none;overflow:visible}
+}

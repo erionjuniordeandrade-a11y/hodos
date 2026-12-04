@@ -13,6 +13,15 @@ const modules=[
   'mips.js','mips_content.js','corridor_geometry.js','corridor_overlay.js',
   'connections.js','connections_route.js','connections_graph.js','connections_data.js',
   'lesion_lab.js','lesion_model.js','lesion_evidence.js','lesion_story.js','lesion_labels.js',
+  'awake_sim.js',
+  'sim/sim_spatial.js','sim/sim_spatial_build.js',
+  'sim/sim_fsm.js','sim/sim_fsm_state.js','sim/sim_fsm_ops.js','sim/sim_fsm_stim.js','sim/sim_fsm_events.js','sim/sim_fsm_replay.js',
+  'sim/sim_neurophys.js','sim/sim_neurophys_core.js','sim/sim_neurophys_stim.js','sim/sim_neurophys_resect.js','sim/sim_neurophys_score.js',
+  'sim/sim_scenarios.js','sim/sim_scenarios_cases.js',
+  'sim/sim_dulip.js','sim/sim_dulip_responses.js','sim/sim_dulip_audio.js',
+  'sim/sim_ecog.js','sim/sim_mri_preview.js',
+  'sim/sim_viewport.js','sim/sim_viewport_cortex.js','sim/sim_viewport_shader.js','sim/sim_viewport_tumor.js','sim/sim_viewport_tracts.js','sim/sim_viewport_overlays.js','sim/sim_viewport_input.js','sim/sim_probes.js',
+  'sim/sim_ui_preop.js','sim/sim_ui_console.js','sim/sim_ui_patient.js','sim/sim_ui_stimulus.js','sim/sim_ui_debrief.js','sim/sim_ui_events.js',
   'testing_sources_data.js','testing_tasks_data.js','testing_protocol_data.js','testing_tracts_data.js','testing_cortex_data.js','testing_targets_data.js','testing_presets_data.js','testing_lens_model.js','testing_sheet_model.js','testing_map_geometry.js','testing_map.js','testing_sheet.js','testing_model.js','testing.js',
   'case_content.js','case_state.js','case_audio.js','case_conference.js','case_reference.js','case_lesions.js',
   'atlas_app.js','atlas_scene.js','tract_ranges.js','atlas_data.js','atlas_catalog.js','atlas_parcel_names.js','atlas_glossary.js',
@@ -30,7 +39,7 @@ const modules=[
 const supportingFiles=[
   'case-images/medial-frontal.webp','case-images/insular.webp','case-images/temporoparietal.webp','case-images/right-medial-frontal.webp',
   'case-images/medial-frontal-t1c.webp','case-images/insular-t1c.webp','case-images/temporoparietal-t1c.webp','case-images/right-medial-frontal-t1c.webp','case-images/README.md',
-  'case_conference.css','mips.css','connections.css','lesion-lab.css','testing.css','testing_sheet.css',
+  'case_conference.css','mips.css','connections.css','lesion-lab.css','testing.css','testing_sheet.css','awake_sim.css','awake_sim_panels.css','awake_sim_print.css',
   'vendor/vis-data.min.js','vendor/vis-network.min.js','vendor/vis-LICENSE.md',
   'tokens.css','hodos.css','landing.css','lesson-page.css',
   'media/landing/hero-blender-s1-1080-20261107.jpg','media/landing/hero-blender-s1-880-20261107.jpg',
@@ -102,6 +111,7 @@ function publicHTML(html){
   html=html.replaceAll('href="./mips.html"','href="./mips"');
   html=html.replaceAll('href="./connections.html"','href="./connections"');
   html=html.replaceAll('href="./labs/lesion-lab.html"','href="./labs/lesion-lab"');
+  html=html.replace(/href="\.\/labs\/awake-sim\.html(\?[^"]*)?"/g,(m,q)=>`href="./labs/awake-sim${q||''}"`);
   html=html.replace(/href="\.\/testing\.html(\?[^"]*)?"/g,(m,q)=>`href="./testing${q||''}"`);
   if(!html.includes('name="description"'))html=html.replace('</head>','<meta name="description" content="Hodos: an interactive cortex and white matter atlas for neurosurgical residents. Explore anatomy, relationships and brain networks. Created by Dr. Erion de Andrade."></head>');
   if(/profile=clinical|Case reconstruction/.test(html))throw Error('Local case navigation remains in the public page');
@@ -166,6 +176,7 @@ export async function buildHodos({root=repoRoot,out=path.join(root,'dist/hodos')
     {entry:'case_conference.js',out:'case_conference.bundle.js'},
     {entry:'connections.js',out:'connections.bundle.js'},
     {entry:'testing.js',out:'testing.bundle.js'},
+    {entry:'awake_sim.js',out:'awake_sim.bundle.js'},
   ];
   const {outputs:bundledFiles,includedByEntry:bundleIncluded}=await bundleEntries(bundleSpecs,files);
   const bundleOutputs=new Map(bundleSpecs.map(({entry,out})=>[entry,out]));
@@ -177,7 +188,7 @@ export async function buildHodos({root=repoRoot,out=path.join(root,'dist/hodos')
   }
   const reEscape=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
   const processedPages=new Map();
-  for(const name of ['index.html','atlas.html','atlas-sources.html','case-conference.html','mips.html','connections.html','testing.html','labs/lesion-lab.html']){
+  for(const name of ['index.html','atlas.html','atlas-sources.html','case-conference.html','mips.html','connections.html','testing.html','labs/lesion-lab.html','labs/awake-sim.html']){
     let html=publicHTML((await safeRead(viewer,name)).toString());
     for(const [entry,out] of bundleOutputs){
       const before=html;
@@ -257,6 +268,8 @@ export async function buildHodos({root=repoRoot,out=path.join(root,'dist/hodos')
   if(mipsInline.length!==1||mipsInline[0]!==inlineScripts[0])throw Error('MIPS must use the same single import map as the atlas');
   const labInline=[...files.get('labs/lesion-lab.html').toString().matchAll(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/gi)].filter(m=>!isLdJson(m[1])).map(m=>m[2]);
   if(labInline.length!==1||labInline[0]!==inlineScripts[0])throw Error('The lesion lab must use the same single import map as the atlas');
+  const simInline=[...files.get('labs/awake-sim.html').toString().matchAll(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/gi)].filter(m=>!isLdJson(m[1])).map(m=>m[2]);
+  if(simInline.length!==1||simInline[0]!==inlineScripts[0])throw Error('The awake simulator must use the same single import map as the atlas');
   const scriptHashes=inlineScripts.map(s=>`'sha256-${createHash('sha256').update(s).digest('base64')}'`);
   // Cloudflare Web Analytics (auto-injected beacon) is the only third-party script allowed; it is
   // the site's usage signal and carries no user identity beyond Cloudflare's own privacy terms.

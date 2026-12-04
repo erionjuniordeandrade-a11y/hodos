@@ -1,0 +1,256 @@
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  CLINICAL_STAGES,
+  SIM_STATES,
+  TOOLS,
+  createInitialState,
+  simTransition,
+  buildReplayFrames,
+  exportSessionLog,
+} from '../../viewer/sim/sim_fsm.js';
+import { computeDebriefScore } from '../../viewer/sim/sim_neurophys.js';
+import {
+  insularSpatialIndex,
+  IFOF_DENSE,
+  makeScenario,
+} from './awake_sim_test_helpers.js';
+
+describe('sim_fsm.js — explicit state machine, determinism, calibration, classification & replay', () => {
+  test('exports frozen state lists and never mutates input state', () => {
+    assert.ok(Object.isFrozen(CLINICAL_STAGES));
+    assert.ok(Object.isFrozen(SIM_STATES));
+    assert.ok(Object.isFrozen(TOOLS));
+    assert.deepEqual([...CLINICAL_STAGES], ['PREOP_BATTERY', 'CORTICAL_MAPPING', 'SUBCORTICAL_RESECTION', 'DEBRIEF']);
+    assert.deepEqual([...SIM_STATES], ['IDLE', 'STIMULATING', 'RESPONSE_WINDOW', 'AFTERDISCHARGE', 'SEIZURE', 'RECOVERY']);
+    assert.deepEqual([...TOOLS], ['bipolar', 'monopolar', 'aspirator', 'tag']);
+
+    const scenario = makeScenario();
+    const s0 = createInitialState(scenario, { seed: 42, mode: 'graded' });
+    const snapshot = JSON.stringify(s0);
+    const { state: s1, event } = simTransition(s0, {
+      type: 'SELECT_BATTERY',
+      taskIds: ['do80_naming', 'pptt_semantic'],
+    });
+    assert.equal(event.ok, true);
+    assert.equal(s1.stage, 'CORTICAL_MAPPING');
+    assert.equal(JSON.stringify(s0), snapshot, 'initial state must remain untouched');
+  });
+
+  test('SELECT_BATTERY enforces battery time budget before entering CORTICAL_MAPPING', () => {
+    const scenario = makeScenario({ battery_budget_sec: 160 });
+    const s0 = createInitialState(scenario, { seed: 7, mode: 'graded' });
+
+    const bad = simTransition(s0, {
+      type: 'SELECT_BATTERY',
+      taskIds: ['do80_naming', 'pptt_semantic', 'repetition_phonological'],
+    });
+    assert.equal(bad.event.ok, false);
+    assert.equal(bad.event.reason, 'budget_exceeded');
+    assert.equal(bad.state.stage, 'PREOP_BATTERY');
+
+    const good = simTransition(s0, {
+      type: 'SELECT_BATTERY',
+      taskIds: ['do80_naming', 'counting'],
+    });
+    assert.equal(good.event.ok, true);
+    assert.equal(good.state.stage, 'CORTICAL_MAPPING');
+    assert.equal(good.state.activeTaskId, 'do80_naming');
+  });
+
+  test('TOGGLE_XRAY is blocked in active graded stages, allowed in practice mode and DEBRIEF', () => {
+    const scenario = makeScenario();
+    let s = createInitialState(scenario, { seed: 11, mode: 'graded' });
+    s = simTransition(s, { type: 'SELECT_BATTERY', taskIds: ['do80_naming', 'pptt_semantic'] }).state;
+
+    const blocked = simTransition(s, { type: 'TOGGLE_XRAY', enabled: true });
+    assert.equal(blocked.event.ok, false);
+    assert.equal(blocked.event.reason, 'locked_in_graded_mode');
+    assert.equal(blocked.state.xrayVisible, false);
+
+    let p = createInitialState(scenario, { seed: 11, mode: 'practice' });
+    p = simTransition(p, { type: 'SELECT_BATTERY', taskIds: ['do80_naming'] }).state;
+    const allowed = simTransition(p, { type: 'TOGGLE_XRAY', enabled: true });
+    assert.equal(allowed.event.ok, true);
+    assert.equal(allowed.state.xrayVisible, true);
+
+    const closed = simTransition(s, { type: 'CLOSE_CAVITY' });
+    assert.equal(closed.state.stage, 'DEBRIEF');
+    assert.equal(closed.state.xrayVisible, true);
+    const toggleOff = simTransition(closed.state, { type: 'TOGGLE_XRAY', enabled: false });
+    assert.equal(toggleOff.event.ok, true);
+    assert.equal(toggleOff.state.xrayVisible, false);
+  });
+
+  test('same seed produces 100% reproducible session trajectories and JSON logs', () => {
+    const scenario = makeScenario();
+    const runSession = (seed) => {
+      let s = createInitialState(scenario, { seed, mode: 'graded' });
+      const steps = [
+        { type: 'SELECT_BATTERY', taskIds: ['pptt_semantic', 'counting'] },
+        { type: 'SET_STIMULATOR', amplitudeMa: 3.0, mode: 'penfield_60hz' },
+        { type: 'START_STIMULATION', point3: IFOF_DENSE.point, durationSec: 3.0, surface: 'cortical' },
+        { type: 'COMPLETE_STIMULATION' },
+        { type: 'FINISH_RESPONSE_WINDOW' },
+        { type: 'START_STIMULATION', point3: IFOF_DENSE.point, durationSec: 3.0, surface: 'cortical' },
+        { type: 'COMPLETE_STIMULATION' },
+        { type: 'PLACE_TAG', point3: IFOF_DENSE.point, label: 'Semantic Paraphasia' },
+        { type: 'ADVANCE_STAGE', stage: 'SUBCORTICAL_RESECTION' },
+        { type: 'RESECT_VOXELS', point3: scenario.tumor_mesh.center, radiusMm: 5 },
+        { type: 'CLOSE_CAVITY' },
+      ];
+      for (const action of steps) {
+        s = simTransition(s, action, insularSpatialIndex).state;
+      }
+      return exportSessionLog(s);
+    };
+
+    const logA = runSession(20261204);
+    const logB = runSession(20261204);
+    assert.deepEqual(logA, logB);
+    assert.deepEqual(JSON.parse(JSON.stringify(logA)), logA);
+  });
+
+  test('Cortical threshold calibration: 1.5 mA start, ramp history, auto-calibrate (positive & AD ceiling), LOCK_THRESHOLD, and skippedRampPenalty', () => {
+    const scenario = makeScenario();
+    let s = createInitialState(scenario, { seed: 2026, mode: 'graded' });
+    assert.equal(s.stimulator.amplitudeMa, 1.5);
+    assert.equal(s.calibration.calibrated, false);
+    assert.deepEqual(s.calibration.rampHistory, []);
+
+    s = simTransition(s, { type: 'SELECT_BATTERY', taskIds: ['pptt_semantic', 'do80_naming'] }).state;
+    assert.equal(s.stimulator.amplitudeMa, 1.5, 'Entry to CORTICAL_MAPPING starts at 1.5 mA');
+
+    s = simTransition(s, { type: 'START_STIMULATION', point3: IFOF_DENSE.point, durationSec: 2.5, surface: 'cortical' }).state;
+    s = simTransition(s, { type: 'COMPLETE_STIMULATION' }, insularSpatialIndex).state;
+    s = simTransition(s, { type: 'FINISH_RESPONSE_WINDOW' }).state;
+    assert.equal(s.calibration.rampHistory.length, 1);
+    assert.equal(s.calibration.skippedRampPenalty, false);
+    assert.equal(s.calibration.calibrated, false);
+
+    s = simTransition(s, { type: 'SET_STIMULATOR', amplitudeMa: 2.5, mode: 'penfield_60hz' }).state;
+    for (let i = 0; i < 4 && !s.calibration.calibrated; i++) {
+      s = simTransition(s, { type: 'START_STIMULATION', point3: IFOF_DENSE.point, durationSec: 2.5, surface: 'cortical' }).state;
+      s = simTransition(s, { type: 'COMPLETE_STIMULATION' }, insularSpatialIndex).state;
+      if (s.simState === 'AFTERDISCHARGE') {
+        s = simTransition(s, { type: 'APPLY_COLD_IRRIGATION' }).state;
+        s = simTransition(s, { type: 'TICK_TIME', deltaSec: 10 }).state;
+      } else {
+        s = simTransition(s, { type: 'FINISH_RESPONSE_WINDOW' }).state;
+        s = simTransition(s, { type: 'TICK_TIME', deltaSec: 25 }).state;
+      }
+    }
+    assert.equal(s.calibration.calibrated, true);
+    assert.equal(s.calibration.workingThresholdMa, 2.5);
+    assert.equal(s.calibration.calibrationMethod, 'positive_response');
+    assert.equal(s.calibration.skippedRampPenalty, false);
+
+    const locked = simTransition(s, { type: 'LOCK_THRESHOLD', amplitudeMa: 3.5 });
+    assert.equal(locked.event.ok, true);
+    assert.equal(locked.state.calibration.workingThresholdMa, 3.5);
+    assert.equal(locked.state.calibration.calibrationMethod, 'manual_lock');
+    assert.equal(locked.state.stimulator.amplitudeMa, 3.5);
+
+    let jump = createInitialState(scenario, { seed: 303, mode: 'graded' });
+    jump = simTransition(jump, { type: 'SELECT_BATTERY', taskIds: ['do80_naming'] }).state;
+    jump = simTransition(jump, { type: 'SET_STIMULATOR', amplitudeMa: 7.0, mode: 'penfield_60hz' }).state;
+    jump = simTransition(jump, { type: 'START_STIMULATION', point3: [-38, 0, 8], durationSec: 6.5, surface: 'cortical' }).state;
+    jump = simTransition(jump, { type: 'COMPLETE_STIMULATION' }, insularSpatialIndex).state;
+    assert.equal(jump.calibration.skippedRampPenalty, true);
+    assert.equal(jump.calibration.calibrated, true);
+    assert.equal(jump.calibration.calibrationMethod, 'ad_ceiling');
+    assert.equal(jump.calibration.workingThresholdMa, 6.5);
+
+    const jumpScore = computeDebriefScore(jump);
+    assert.equal(jumpScore.complicationManagement.breakdown.skippedRampPenalty, true);
+    assert.equal(jumpScore.mappingEfficiency.breakdown.skippedRampPenalty, true);
+  });
+
+  test('Blind deficit classification (CLASSIFY_RESPONSE & PLACE_TAG) scores diagnosticAccuracy and handles false negatives', () => {
+    const scenario = makeScenario();
+    const ifofIndex = {
+      querySphere: () => ({
+        tracts: { IFOF_L: { hitStreamlines: 110, totalStreamlines: 220, fraction: 0.5, minDistanceMm: 1.0 } },
+        elapsedMs: 0.05,
+      }),
+      queryAllDistances: () => [{ tractId: 'IFOF_L', minDistanceMm: 1.0, fraction: 0.5 }],
+      queryNearestTract: () => ({ found: false, minDistanceMm: 25, hitStreamlines: 0, totalStreamlines: 220, fraction: 0 }),
+    };
+
+    let s = createInitialState(scenario, { seed: 42, mode: 'graded' });
+    s = simTransition(s, { type: 'SELECT_BATTERY', taskIds: ['pptt_semantic', 'counting'] }).state;
+    s = simTransition(s, { type: 'SET_STIMULATOR', amplitudeMa: 2.5, mode: 'penfield_60hz' }).state;
+
+    s = simTransition(s, { type: 'START_STIMULATION', point3: IFOF_DENSE.point, durationSec: 2.5, surface: 'cortical' }).state;
+    s = simTransition(s, { type: 'COMPLETE_STIMULATION' }, ifofIndex).state;
+    assert.equal(s.lastStimulation.trueDeficit, 'semantic_paraphasia');
+    const c1 = simTransition(s, { type: 'CLASSIFY_RESPONSE', classifiedDeficit: 'semantic_paraphasia' });
+    assert.equal(c1.event.ok, true);
+    assert.equal(c1.event.classification.correct, true);
+    s = simTransition(c1.state, { type: 'FINISH_RESPONSE_WINDOW' }).state;
+    s = simTransition(s, { type: 'TICK_TIME', deltaSec: 20 }).state;
+
+    s = simTransition(s, { type: 'START_STIMULATION', point3: IFOF_DENSE.point, durationSec: 2.5, surface: 'cortical' }).state;
+    s = simTransition(s, { type: 'COMPLETE_STIMULATION' }, ifofIndex).state;
+    const tagWrong = simTransition(s, {
+      type: 'PLACE_TAG',
+      point3: IFOF_DENSE.point,
+      label: 'Phonological?',
+      classifiedDeficit: 'phonological_paraphasia',
+    });
+    assert.equal(tagWrong.event.tag.classifiedDeficit, 'phonological_paraphasia');
+    s = simTransition(tagWrong.state, { type: 'FINISH_RESPONSE_WINDOW' }).state;
+    s = simTransition(s, { type: 'TICK_TIME', deltaSec: 20 }).state;
+
+    s = simTransition(s, { type: 'SET_ACTIVE_TASK', taskId: 'counting' }).state;
+    s = simTransition(s, { type: 'START_STIMULATION', point3: IFOF_DENSE.point, durationSec: 2.5, surface: 'cortical' }).state;
+    s = simTransition(s, { type: 'COMPLETE_STIMULATION' }, ifofIndex).state;
+    assert.equal(s.lastStimulation.falseNegative, true);
+    assert.equal(s.lastStimulation.trueDeficit, 'normal');
+    const c3 = simTransition(s, { type: 'CLASSIFY_RESPONSE', classifiedDeficit: 'normal' });
+    assert.equal(c3.event.classification.correct, true);
+
+    const debrief = computeDebriefScore(c3.state);
+    assert.equal(debrief.diagnosticAccuracy.total, 3);
+    assert.equal(debrief.diagnosticAccuracy.correct, 2);
+    assert.equal(debrief.diagnosticAccuracy.score, 67);
+    assert.equal(debrief.diagnosticAccuracy.mistakes.length, 1);
+    assert.equal(debrief.diagnosticAccuracy.mistakes[0].expected, 'semantic_paraphasia');
+    assert.equal(debrief.diagnosticAccuracy.mistakes[0].called, 'phonological_paraphasia');
+  });
+
+  test('buildReplayFrames(state) builds deterministic 3D Debrief timeline keyframes matching live & exported logs', () => {
+    const scenario = makeScenario();
+    let s = createInitialState(scenario, { seed: 808, mode: 'graded' });
+    s = simTransition(s, { type: 'SELECT_BATTERY', taskIds: ['pptt_semantic', 'counting'] }).state;
+    s = simTransition(s, { type: 'SET_STIMULATOR', amplitudeMa: 2.5, mode: 'penfield_60hz' }).state;
+    s = simTransition(s, { type: 'START_STIMULATION', point3: IFOF_DENSE.point, durationSec: 2.5, surface: 'cortical' }).state;
+    s = simTransition(s, { type: 'COMPLETE_STIMULATION' }, insularSpatialIndex).state;
+    s = simTransition(s, { type: 'CLASSIFY_RESPONSE', classifiedDeficit: s.lastStimulation.trueDeficit }).state;
+    s = simTransition(s, { type: 'FINISH_RESPONSE_WINDOW' }).state;
+    s = simTransition(s, { type: 'PLACE_TAG', point3: IFOF_DENSE.point, label: 'IFOF Semantic' }).state;
+    s = simTransition(s, { type: 'ADVANCE_STAGE', stage: 'SUBCORTICAL_RESECTION' }).state;
+    s = simTransition(s, { type: 'RESECT_VOXELS', point3: scenario.tumor_mesh.center, radiusMm: 5 }, insularSpatialIndex).state;
+    s = simTransition(s, { type: 'CLOSE_CAVITY' }).state;
+
+    const frames = buildReplayFrames(s);
+    assert.equal(frames.length, s.timeline.length);
+    assert.equal(frames[0].index, 0);
+    assert.equal(frames[0].actionType, 'SELECT_BATTERY');
+    assert.equal(frames[0].resectedVoxelIds.length, 0);
+    assert.equal(frames[0].tags.length, 0);
+
+    const last = frames[frames.length - 1];
+    assert.equal(last.actionType, 'CLOSE_CAVITY');
+    assert.equal(last.stage, 'DEBRIEF');
+    assert.equal(last.resectedVoxelIds.length, s.resectedVoxelIds.length);
+    assert.equal(last.tags.length, 1);
+    assert.ok(last.brainShiftMm > 0);
+    assert.ok(typeof last.mepPct === 'number');
+
+    const exported = JSON.parse(JSON.stringify(exportSessionLog(s)));
+    const framesFromExport = buildReplayFrames(exported);
+    assert.deepEqual(framesFromExport, frames);
+  });
+});

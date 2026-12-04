@@ -1,0 +1,384 @@
+// Raycasting, surgical tool pointer handling, and deterministic Playwright click hook for the 3D viewport.
+import * as THREE from '../vendor/three.module.js';
+import { vec3FromAny } from './sim_viewport_cortex.js';
+
+export function createViewportInput({
+  container,
+  renderer,
+  camera,
+  controls,
+  probes,
+  cortexUniforms,
+  raycaster,
+  getContext,
+  callbacks,
+}) {
+  const {
+    onSurfaceHover,
+    onSurfaceClick,
+    onStimHoldStart,
+    onStimHoldEnd,
+    onResectStep,
+  } = callbacks;
+
+  const ndc = new THREE.Vector2();
+  let lastHoverHit = null;
+  let pointerDownInfo = null;
+  let stimHoldActive = false;
+  let stimHoldStartMs = 0;
+  let stimHoldHit = null;
+  let resectDragActive = false;
+  let resectIntervalId = 0;
+
+  function findNearestSiteInfo(pointVec, activeScenario) {
+    const sites = activeScenario?.craniotomy_window?.exposedCorticalSites;
+    if (!Array.isArray(sites) || !sites.length) return null;
+    let best = null;
+    let bestD2 = 64; // within 8 mm
+    for (const s of sites) {
+      if (!s?.point) continue;
+      const dx = pointVec.x - s.point[0];
+      const dy = pointVec.y - s.point[1];
+      const dz = pointVec.z - s.point[2];
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        best = s;
+      }
+    }
+    return best;
+  }
+
+  function isInsideCorticotomyOpening(worldPoint, debriefReveal) {
+    const openR = cortexUniforms.uCavityOpenRadius.value;
+    if (openR <= 0.5 || debriefReveal) return false;
+    const rel = worldPoint.clone().sub(cortexUniforms.uCavityCenter.value);
+    const along = rel.dot(cortexUniforms.uCranioNormal.value);
+    if (along <= -5.5) return false;
+    const tan = rel.addScaledVector(cortexUniforms.uCranioNormal.value, -along);
+    return tan.length() < openR - 0.5;
+  }
+
+  function isInsideCraniotomyWindow(worldPoint) {
+    const rel = worldPoint.clone().sub(cortexUniforms.uCranioCenter.value);
+    const along = rel.dot(cortexUniforms.uCranioNormal.value);
+    if (along < -36) return false;
+    const tan = rel.addScaledVector(cortexUniforms.uCranioNormal.value, -along);
+    return tan.length() <= cortexUniforms.uCranioRadius.value + 4.0;
+  }
+
+  function buildHitInfo({ pointVec, normalVec, surface, voxelId = null, screen = null }) {
+    const ctx = getContext();
+    const site = findNearestSiteInfo(pointVec, ctx.activeScenario);
+    const gyrusId =
+      site?.gyrus ||
+      site?.id ||
+      `g_${Math.round(pointVec.x / 8)}_${Math.round(pointVec.y / 8)}_${Math.round(pointVec.z / 8)}`;
+    const pt = [
+      Math.round(pointVec.x * 10) / 10,
+      Math.round(pointVec.y * 10) / 10,
+      Math.round(pointVec.z * 10) / 10,
+    ];
+    return {
+      point: pt,
+      point3: [...pt],
+      normal: [
+        Math.round(normalVec.x * 1000) / 1000,
+        Math.round(normalVec.y * 1000) / 1000,
+        Math.round(normalVec.z * 1000) / 1000,
+      ],
+      surface,
+      voxelId,
+      hemisphere: ctx.activeHemisphere,
+      gyrusId,
+      siteId: site?.id ?? null,
+      inWindow: isInsideCraniotomyWindow(pointVec),
+      screen,
+    };
+  }
+
+  function hitTestClientXY(clientX, clientY) {
+    const ctx = getContext();
+    const rect = renderer.domElement.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    ndc.set(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1
+    );
+    raycaster.setFromCamera(ndc, camera);
+    const screen = { x: clientX - rect.left, y: clientY - rect.top };
+
+    const candidates = [];
+    const { tumorInstancedMesh, cavityInstancedMesh } = ctx.tumorLayer.getMeshes();
+    const tumorVoxels = ctx.tumorLayer.getVoxels();
+    const resectedSet = ctx.tumorLayer.getResectedSet();
+
+    if (tumorInstancedMesh) {
+      const tHits = raycaster.intersectObject(tumorInstancedMesh, false);
+      for (const h of tHits) {
+        if (h.instanceId == null) continue;
+        const voxel = tumorVoxels[h.instanceId];
+        if (!voxel || resectedSet.has(voxel.id)) continue;
+        const n = h.face ? h.face.normal.clone().normalize() : cortexUniforms.uCranioNormal.value.clone();
+        candidates.push({
+          distance: h.distance,
+          surface: ctx.activeTool === 'monopolar' ? 'subcortical' : 'tumor',
+          pointVec: h.point.clone(),
+          normalVec: n,
+          voxelId: voxel.id,
+        });
+        break;
+      }
+    }
+
+    if (cavityInstancedMesh && resectedSet.size > 0) {
+      const cHits = raycaster.intersectObject(cavityInstancedMesh, false);
+      for (const h of cHits) {
+        if (h.instanceId == null) continue;
+        const voxel = tumorVoxels[h.instanceId];
+        if (!voxel || !resectedSet.has(voxel.id)) continue;
+        candidates.push({
+          distance: h.distance,
+          surface: 'subcortical',
+          pointVec: h.point.clone(),
+          normalVec: cortexUniforms.uCranioNormal.value.clone(),
+          voxelId: voxel.id,
+        });
+        break;
+      }
+    }
+
+    const activeShell = ctx.hemis[ctx.activeHemisphere]?.shell;
+    if (activeShell && !ctx.debriefReveal) {
+      const prevFirstOnly = raycaster.firstHitOnly;
+      raycaster.firstHitOnly = false;
+      const cortexHits = raycaster.intersectObject(activeShell, false);
+      raycaster.firstHitOnly = prevFirstOnly;
+      for (const h of cortexHits) {
+        if (isInsideCorticotomyOpening(h.point, ctx.debriefReveal)) continue;
+        const n = h.face ? h.face.normal.clone().normalize() : cortexUniforms.uCranioNormal.value.clone();
+        candidates.push({
+          distance: h.distance,
+          surface: 'cortical',
+          pointVec: h.point.clone(),
+          normalVec: n,
+          voxelId: null,
+        });
+        break;
+      }
+    }
+
+    if (!candidates.length) return null;
+    candidates.sort((a, b) => a.distance - b.distance);
+    const best = candidates[0];
+    return buildHitInfo({
+      pointVec: best.pointVec,
+      normalVec: best.normalVec,
+      surface: best.surface,
+      voxelId: best.voxelId,
+      screen,
+    });
+  }
+
+  function stopResectLoop() {
+    resectDragActive = false;
+    if (resectIntervalId) {
+      clearInterval(resectIntervalId);
+      resectIntervalId = 0;
+    }
+  }
+
+  function finishStimHold(cancel = false) {
+    if (!stimHoldActive) return;
+    const ctx = getContext();
+    stimHoldActive = false;
+    probes.setActive(false, ctx.simState);
+    const durationSec = Math.max(0.05, (performance.now() - stimHoldStartMs) / 1000);
+    const hit = stimHoldHit;
+    stimHoldHit = null;
+    if (!cancel && hit) {
+      if (onStimHoldEnd) {
+        onStimHoldEnd({ ...hit, durationSec });
+      } else if (!onStimHoldStart && onSurfaceClick) {
+        onSurfaceClick({ ...hit, durationSec });
+      }
+    }
+  }
+
+  function onPointerMove(e) {
+    const ctx = getContext();
+    if (ctx.disposed) return;
+    const hit = hitTestClientXY(e.clientX, e.clientY);
+    lastHoverHit = hit;
+
+    if (hit && hit.inWindow && !ctx.debriefReveal) {
+      probes.setPose(hit.point, hit.normal, camera.position);
+      renderer.domElement.style.cursor = 'none';
+    } else {
+      probes.setVisible(false);
+      renderer.domElement.style.cursor = ctx.debriefReveal ? 'grab' : 'default';
+    }
+
+    if (stimHoldActive && hit && hit.inWindow) {
+      stimHoldHit = hit;
+      ctx.overlays.setFeedbackPoint(hit.point);
+    }
+
+    onSurfaceHover?.(hit);
+  }
+
+  function onPointerDown(e) {
+    const ctx = getContext();
+    if (ctx.disposed || e.button !== 0 || e.shiftKey || e.altKey || ctx.debriefReveal) return;
+    const hit = hitTestClientXY(e.clientX, e.clientY);
+    lastHoverHit = hit;
+    if (!hit || !hit.inWindow) return;
+
+    controls.enabled = false;
+    pointerDownInfo = { x: e.clientX, y: e.clientY, hit };
+    probes.setPose(hit.point, hit.normal, camera.position);
+
+    if (ctx.activeTool === 'bipolar' || ctx.activeTool === 'monopolar') {
+      stimHoldActive = true;
+      stimHoldStartMs = performance.now();
+      stimHoldHit = hit;
+      probes.setActive(true, 'STIMULATING');
+      ctx.overlays.setFeedbackPoint(hit.point);
+      onStimHoldStart?.(hit);
+    } else if (ctx.activeTool === 'aspirator') {
+      resectDragActive = true;
+      probes.setActive(true, ctx.simState);
+      if (onResectStep) {
+        onResectStep(hit);
+        resectIntervalId = setInterval(() => {
+          if (!resectDragActive || getContext().disposed) return;
+          if (lastHoverHit && lastHoverHit.inWindow) onResectStep(lastHoverHit);
+        }, 220);
+      } else {
+        onSurfaceClick?.(hit);
+      }
+    }
+  }
+
+  function onPointerUp(e) {
+    controls.enabled = true;
+    const ctx = getContext();
+    if (ctx.disposed) return;
+
+    if (stimHoldActive) finishStimHold(false);
+    if (resectDragActive) {
+      stopResectLoop();
+      probes.setActive(false, ctx.simState);
+    }
+
+    if (pointerDownInfo && ctx.activeTool === 'tag') {
+      const dist = Math.hypot(e.clientX - pointerDownInfo.x, e.clientY - pointerDownInfo.y);
+      if (dist <= 8) {
+        const hit = hitTestClientXY(e.clientX, e.clientY) || pointerDownInfo.hit;
+        if (hit) onSurfaceClick?.(hit);
+      }
+    }
+    pointerDownInfo = null;
+  }
+
+  function onPointerLeave() {
+    probes.setVisible(false);
+    renderer.domElement.style.cursor = 'default';
+    lastHoverHit = null;
+    onSurfaceHover?.(null);
+  }
+
+  function onPointerCancel() {
+    controls.enabled = true;
+    finishStimHold(true);
+    stopResectLoop();
+    probes.setActive(false, getContext().simState);
+    pointerDownInfo = null;
+  }
+
+  renderer.domElement.addEventListener('pointermove', onPointerMove);
+  renderer.domElement.addEventListener('pointerdown', onPointerDown);
+  globalThis.addEventListener('pointerup', onPointerUp);
+  renderer.domElement.addEventListener('pointerleave', onPointerLeave);
+  renderer.domElement.addEventListener('pointercancel', onPointerCancel);
+
+  function simulateClickAtWorldPoint(point3, opts = {}) {
+    const ctx = getContext();
+    const pt = vec3FromAny(point3);
+    const normal = cortexUniforms.uCranioNormal.value.clone().normalize();
+    const tumorVoxels = ctx.tumorLayer.getVoxels();
+    const resectedSet = ctx.tumorLayer.getResectedSet();
+
+    let surface = opts.surface || null;
+    let voxelId = null;
+    if (!surface) {
+      let nearestDist = Infinity;
+      let nearestVoxel = null;
+      for (const v of tumorVoxels) {
+        const d = Math.hypot(v.x - pt.x, v.y - pt.y, v.z - pt.z);
+        if (d < nearestDist) {
+          nearestDist = d;
+          nearestVoxel = v;
+        }
+      }
+      if (nearestVoxel && nearestDist <= 6.5) {
+        voxelId = nearestVoxel.id;
+        surface =
+          resectedSet.has(nearestVoxel.id) || ctx.activeTool === 'monopolar'
+            ? 'subcortical'
+            : 'tumor';
+      } else {
+        surface = ctx.activeTool === 'monopolar' ? 'subcortical' : 'cortical';
+      }
+    }
+
+    const projected = pt.clone().project(camera);
+    const w = container.clientWidth || renderer.domElement.clientWidth || 1;
+    const h = container.clientHeight || renderer.domElement.clientHeight || 1;
+    const screen = {
+      x: Math.round((projected.x * 0.5 + 0.5) * w),
+      y: Math.round((-projected.y * 0.5 + 0.5) * h),
+    };
+
+    const hitInfo = buildHitInfo({ pointVec: pt, normalVec: normal, surface, voxelId, screen });
+    hitInfo.inWindow = true;
+
+    if (!ctx.debriefReveal) probes.setPose(hitInfo.point, hitInfo.normal, camera.position);
+    ctx.overlays.setFeedbackPoint(pt);
+    onSurfaceHover?.(hitInfo);
+
+    const durationSec = Number(opts.durationSec ?? 2.0);
+    if (ctx.activeTool === 'bipolar' || ctx.activeTool === 'monopolar') {
+      if (onStimHoldStart || onStimHoldEnd) {
+        onStimHoldStart?.(hitInfo);
+        onStimHoldEnd?.({ ...hitInfo, durationSec });
+      } else {
+        onSurfaceClick?.({ ...hitInfo, durationSec });
+      }
+    } else if (ctx.activeTool === 'aspirator') {
+      if (onResectStep) onResectStep(hitInfo);
+      else onSurfaceClick?.(hitInfo);
+    } else {
+      onSurfaceClick?.(hitInfo);
+    }
+
+    ctx.renderNow();
+    return hitInfo;
+  }
+
+  function dispose() {
+    stopResectLoop();
+    renderer.domElement.removeEventListener('pointermove', onPointerMove);
+    renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+    globalThis.removeEventListener('pointerup', onPointerUp);
+    renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
+    renderer.domElement.removeEventListener('pointercancel', onPointerCancel);
+  }
+
+  return {
+    hitTestClientXY,
+    simulateClickAtWorldPoint,
+    isStimHoldActive: () => stimHoldActive,
+    dispose,
+  };
+}

@@ -1,0 +1,91 @@
+// Pure, deterministic Explicit Finite State Machine for the Hodos Awake Mapping Simulator.
+// Follows docs/adr/0001-explicit-state-machines.md:
+//   - Closed frozen state lists
+//   - Single pure transition function: simTransition(state, action, spatialIndex) -> { state, event }
+//   - Seeded PRNG state stored inside state for 100% deterministic JSON-exportable replays
+// Zero DOM dependencies; runs identically in Node 22+ and browser ESM.
+
+import {
+  CLINICAL_STAGES,
+  SIM_STATES,
+  TOOLS,
+  STIM_MODES,
+  SIM_MODES,
+  DEFICIT_TYPES,
+  createInitialState,
+  exportSessionLog,
+  reject,
+} from './sim_fsm_state.js';
+import {
+  handleSelectBattery,
+  handleAdvanceStage,
+  handleSetMode,
+  handleSetTool,
+  handleSetStimulator,
+  handleSetActiveTask,
+  handlePlaceTag,
+  handleRemoveTag,
+  handleResectVoxels,
+  handleToggleXray,
+  handleCloseCavity,
+} from './sim_fsm_ops.js';
+import {
+  handleStartStimulation,
+  handleCompleteStimulation,
+  handleFinishResponseWindow,
+} from './sim_fsm_stim.js';
+import {
+  handleLockThreshold,
+  handleClassifyResponse,
+  handleApplyColdIrrigation,
+  handleTickTime,
+} from './sim_fsm_events.js';
+import { buildReplayFrames } from './sim_fsm_replay.js';
+
+export {
+  CLINICAL_STAGES,
+  SIM_STATES,
+  TOOLS,
+  STIM_MODES,
+  SIM_MODES,
+  DEFICIT_TYPES,
+  createInitialState,
+  buildReplayFrames,
+  exportSessionLog,
+};
+
+/**
+ * Pure FSM transition function: (state, action, spatialIndex) -> { state, event }.
+ * Never mutates input state.
+ */
+export function simTransition(state, action, spatialIndex = null) {
+  if (!state || typeof state !== 'object') {
+    throw new TypeError('simTransition requires a valid state object');
+  }
+  if (!action || typeof action.type !== 'string') {
+    return reject(state, 'INVALID_ACTION', 'action.type is required');
+  }
+
+  switch (action.type) {
+    case 'SELECT_BATTERY': return handleSelectBattery(state, action);
+    case 'ADVANCE_STAGE': return handleAdvanceStage(state, action);
+    case 'SET_MODE': return handleSetMode(state, action);
+    case 'SET_TOOL': return handleSetTool(state, action);
+    case 'SET_STIMULATOR': return handleSetStimulator(state, action);
+    case 'SET_ACTIVE_TASK': return handleSetActiveTask(state, action);
+    case 'START_STIMULATION': return handleStartStimulation(state, action);
+    case 'COMPLETE_STIMULATION': return handleCompleteStimulation(state, action, spatialIndex);
+    case 'LOCK_THRESHOLD': return handleLockThreshold(state, action);
+    case 'CLASSIFY_RESPONSE': return handleClassifyResponse(state, action);
+    case 'FINISH_RESPONSE_WINDOW': return handleFinishResponseWindow(state);
+    case 'APPLY_COLD_IRRIGATION': return handleApplyColdIrrigation(state);
+    case 'TICK_TIME': return handleTickTime(state, action);
+    case 'PLACE_TAG': return handlePlaceTag(state, action);
+    case 'REMOVE_TAG': return handleRemoveTag(state, action);
+    case 'RESECT_VOXELS': return handleResectVoxels(state, action, spatialIndex);
+    case 'TOGGLE_XRAY': return handleToggleXray(state, action);
+    case 'CLOSE_CAVITY': return handleCloseCavity(state);
+    default:
+      return reject(state, 'UNKNOWN_ACTION', `unrecognized action "${action.type}"`);
+  }
+}

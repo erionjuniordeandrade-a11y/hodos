@@ -29,6 +29,7 @@
       <div class="pillar-links">
         <a class="pillar-link" href="./testing.html" aria-current="page">2D Testing Map</a>
         <a class="pillar-link" href="./labs/lesion-lab.html">3D Lesion Lab</a>
+        <a class="pillar-link" href="./labs/awake-sim.html">Awake Mapping Sim</a>
       </div>
       <button type="button" id="openTestingSheet" class="sheet-trigger">Print / Save Testing Sheet</button>
     </div>
@@ -36,6 +37,16 @@
       <h2 id="lookupTitle">Anatomical testing lookup</h2>
       <p>Filter 16 white matter tracts and 10 left cortical territories to compare mapping tasks, continuous monitoring, error signatures, and false-reassurance traps.</p>
     </div>
+    <aside id="awakeSimBanner" class="modality-card" aria-label="Awake Mapping Simulator">
+      <div class="modality-head">
+        <h3>Practice live in the 3D Awake Mapping Simulator</h3>
+        <span class="mode-badge" data-badge="Map">Interactive 3D</span>
+      </div>
+      <p>Apply this guide inside a 3D craniotomy over HCP S1200 cortex and HCP1065 tracts: select a budgeted DuLIP battery, deliver Bipolar 60 Hz or Monopolar HF stimulation, manage ECoG afterdischarges with cold Ringer's irrigation, and audit false negatives in debrief.</p>
+      <div class="detail-links">
+        <a id="openAwakeSimBanner" class="detail-link" href="./labs/awake-sim.html">Launch Awake Sim</a>
+      </div>
+    </aside>
     <div class="testing-filters" role="region" aria-label="Structure filters">
       <div class="filter-group"><span class="filter-label" id="kindLabel">Structure</span><div class="segmented" role="group" aria-labelledby="kindLabel"><button type="button" data-filter-kind="all" aria-pressed="true">All</button><button type="button" data-filter-kind="tract" aria-pressed="false">Tracts (16)</button><button type="button" data-filter-kind="cortex" aria-pressed="false">Cortex (10)</button></div></div>
       <div class="filter-group"><span class="filter-label" id="hemiLabel">Hemisphere</span><div class="segmented" role="group" aria-labelledby="hemiLabel"><button type="button" data-filter-hemi="all" aria-pressed="true">All</button><button type="button" data-filter-hemi="L" aria-pressed="false">Left</button><button type="button" data-filter-hemi="R" aria-pressed="false">Right</button></div></div>
@@ -110,6 +121,6 @@
 </dialog>
 <footer class="source-footer"><div class="foot-brand"><p class="foot-name">Hodos</p><p>Brain networks and white matter tracts for intra-axial surgery.</p><p class="creator-credit">Created by <a href="https://www.dreriondeandrade.com.br/" target="_blank" rel="noopener noreferrer"><strong>Dr. Erion de Andrade</strong></a></p><p class="foot-role"><span>Neurosurgeon, CRM-RS 41.263, RQE 44841.</span> Skull base and neuro-oncology fellowships at Cleveland Clinic and Emory University. Residency preceptor, Hospital São José, Santa Casa de Porto Alegre.</p></div>
   <div class="foot-data"><p class="foot-label">Reference data</p><p>HCP S1200 group surface</p><p>HCP-MMP1 cortical parcels</p><p>HCP1065 sampled tractography</p><p>Melbourne subcortex atlas</p></div>
-  <div class="foot-terms"><p class="foot-label">Use</p><p>Reference atlas, not navigation.</p><p>Educational draft, research only.</p><p>No patient registration.</p><p><a href="./atlas-sources.html">Atlas sources and use terms</a></p><p><a href="./atlas-sources.html#privacy">Privacy</a></p><p><a href="./mips.html">MIPS</a></p><p><a href="./labs/lesion-lab.html">Lesion lab</a></p><p><a href="./connections.html">Connections</a></p><p><a href="./testing.html">Testing guide</a></p><p><a href="./lessons">Lessons</a></p><p><a href="mailto:erion.andrade@santacasa.org.br?subject=Hodos%20feedback">Email a correction</a></p><p><a href="https://github.com/erionjuniordeandrade-a11y/hodos/issues/new" target="_blank" rel="noopener">Report an error or suggest a correction</a></p></div></footer>
+  <div class="foot-terms"><p class="foot-label">Use</p><p>Reference atlas, not navigation.</p><p>Educational draft, research only.</p><p>No patient registration.</p><p><a href="./atlas-sources.html">Atlas sources and use terms</a></p><p><a href="./atlas-sources.html#privacy">Privacy</a></p><p><a href="./mips.html">MIPS</a></p><p><a href="./labs/lesion-lab.html">Lesion lab</a></p><p><a href="./labs/awake-sim.html">Awake simulator</a></p><p><a href="./connections.html">Connections</a></p><p><a href="./testing.html">Testing guide</a></p><p><a href="./lessons">Lessons</a></p><p><a href="mailto:erion.andrade@santacasa.org.br?subject=Hodos%20feedback">Email a correction</a></p><p><a href="https://github.com/erionjuniordeandrade-a11y/hodos/issues/new" target="_blank" rel="noopener">Report an error or suggest a correction</a></p></div></footer>
 <noscript><p class="testing-noscript">JavaScript is required for the interactive testing lookup and drills.</p></noscript>
 <script type="module" src="./testing.js"></script></body></html>

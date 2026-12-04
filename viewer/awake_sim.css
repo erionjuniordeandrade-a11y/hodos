@@ -1,0 +1,168 @@
+/* Hodos Awake Craniotomy Simulator — Core Shell, Mode Bar, HUD, Left Console & 3D Viewport.
+ * Visual language: scanner graphite (#1E2227), film white (#E4E6E3), DEC functional colours only. */
+
+.sim-page{background:var(--color-paper);color:var(--color-ink);min-height:100svh;display:flex;flex-direction:column}
+.sim-page [hidden]{display:none!important}
+.sim-page *{box-sizing:border-box}
+.sim-main{flex:1;width:100%;max-width:none;margin:0;padding:0;display:flex;flex-direction:column}
+.sim-noscript{margin:var(--space-xl) var(--page-gutter);font-size:var(--text-base)}
+
+.hud-mono{font-family:var(--font-outlier);font-variant-numeric:tabular-nums}
+.hud-label{font-size:0.72rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--color-muted);font-weight:600}
+.hud-sub{font-size:0.74rem;color:var(--color-faint);line-height:1.3}
+
+/* ---- Mode Bar & Stage Progress Strip ---- */
+.sim-mode-bar{background:var(--color-paper-2);border-bottom:1px solid var(--color-rule);padding:6px var(--page-gutter);display:flex;flex-direction:column;gap:5px}
+.sim-mode-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-sm)}
+.sim-pillar-group{display:flex;flex-wrap:wrap;gap:0}
+.sim-pillar-link{display:inline-flex;align-items:center;min-height:36px;padding:0 var(--space-sm);border:1px solid var(--color-rule-2);margin-left:-1px;background:var(--color-control);color:var(--color-muted);font-size:var(--text-xs);font-weight:600;text-decoration:none;white-space:nowrap}
+.sim-pillar-link:first-child{margin-left:0;border-top-left-radius:var(--radius);border-bottom-left-radius:var(--radius)}
+.sim-pillar-link:last-child{border-top-right-radius:var(--radius);border-bottom-right-radius:var(--radius)}
+.sim-pillar-link:hover{background:var(--color-control-hover);color:var(--color-ink)}
+.sim-pillar-link[aria-current="page"]{background:var(--color-ink);color:var(--color-paper);border-color:var(--color-ink);z-index:1}
+
+.sim-case-controls{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-xs)}
+.sim-inline-label{font-size:var(--text-xs);color:var(--color-muted);font-weight:600;white-space:nowrap}
+.sim-select{min-height:36px;padding:0 var(--space-sm);border:1px solid var(--color-rule-2);border-radius:var(--radius);background:var(--color-control);color:var(--color-ink);font-size:var(--text-xs);font-weight:500}
+.sim-select-compact{min-height:32px;padding:0 var(--space-xs);font-size:0.75rem}
+.sim-input-compact{min-height:32px;padding:0 var(--space-xs);border:1px solid var(--color-rule-2);border-radius:var(--radius);background:var(--color-stage);color:var(--color-ink);font-size:0.75rem;width:11rem}
+.sim-input-compact::placeholder{color:var(--color-faint)}
+
+.sim-segmented{display:inline-flex;gap:0}
+.sim-segmented button{min-height:36px;padding:0 var(--space-sm);border:1px solid var(--color-rule-2);border-radius:0;margin-left:-1px;background:var(--color-control);color:var(--color-muted);font-size:var(--text-xs);font-weight:600;white-space:nowrap}
+.sim-segmented button:first-child{margin-left:0;border-top-left-radius:var(--radius);border-bottom-left-radius:var(--radius)}
+.sim-segmented button:last-child{border-top-right-radius:var(--radius);border-bottom-right-radius:var(--radius)}
+.sim-segmented button[aria-pressed="true"]{background:var(--color-ink);color:var(--color-paper);border-color:var(--color-ink);z-index:1}
+.sim-segmented-compact button{min-height:32px;padding:0 var(--space-xs);font-size:0.74rem}
+
+.sim-xray-btn{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 var(--space-sm);border:1px solid var(--color-rule-2);border-radius:var(--radius);background:var(--color-control);color:var(--color-ink);font-size:var(--text-xs);font-weight:600;white-space:nowrap}
+.sim-xray-btn:hover:not(:disabled){background:var(--color-control-hover)}
+.sim-xray-btn:disabled{opacity:.55;cursor:not-allowed;color:var(--color-faint)}
+.sim-xray-btn[aria-pressed="true"]{border-color:var(--color-dec-projection);background:color-mix(in srgb,var(--color-dec-projection) 20%,var(--color-paper-2));color:var(--color-ink)}
+.sim-xray-dot{width:8px;height:8px;border-radius:50%;background:var(--color-rule-2);flex:none}
+.sim-xray-btn[aria-pressed="true"] .sim-xray-dot{background:var(--color-dec-projection)}
+
+.sim-stage-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-sm);border-top:1px solid var(--color-rule);padding-top:var(--space-xs)}
+.sim-stage-strip{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:var(--space-xs)}
+.sim-stage-step{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--color-rule);border-radius:var(--radius);background:var(--color-stage);color:var(--color-faint);font-size:0.74rem;font-weight:600}
+.sim-stage-step .step-num{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--color-paper-3);color:var(--color-muted);font:700 0.7rem/1 var(--font-outlier)}
+.sim-stage-step[aria-current="step"]{border-color:var(--color-ink);background:var(--color-paper-3);color:var(--color-ink)}
+.sim-stage-step[aria-current="step"] .step-num{background:var(--color-ink);color:var(--color-paper)}
+.sim-stage-step[data-complete="true"]{border-color:var(--color-dec-association);color:var(--color-muted)}
+.sim-stage-step[data-complete="true"] .step-num{background:var(--color-dec-association);color:var(--color-stage)}
+.sim-draft-badge{margin:0;font-size:0.72rem;color:var(--color-faint)}
+
+/* ---- Physiological & Time HUD ---- */
+.sim-hud{display:grid;grid-template-columns:1fr 1.25fr 1.25fr 0.95fr 0.85fr 0.85fr auto;gap:var(--space-xs);padding:5px var(--page-gutter);background:var(--color-stage);border-bottom:1px solid var(--color-rule);align-items:center}
+.hud-metric{display:flex;flex-direction:column;gap:2px;min-width:0;padding:2px 10px;border-left:1px solid var(--color-rule)}
+.hud-metric:first-child{border-left:0;padding-left:0}
+.hud-label-row,.hud-value-row{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-xs)}
+.hud-timer-val{font-size:1.35rem;font-weight:700;color:var(--color-ink);letter-spacing:-0.02em}
+.hud-timer-val[data-low="true"]{color:var(--color-dec-commissural)}
+.hud-delta{font:700 0.78rem/1 var(--font-outlier);color:var(--color-dec-commissural);padding:2px 6px;border:1px solid var(--color-dec-commissural);border-radius:var(--radius);background:color-mix(in srgb,var(--color-dec-commissural) 16%,var(--color-stage))}
+.hud-meter{height:6px;background:var(--color-paper-3);border-radius:var(--radius);overflow:hidden;position:relative}
+.hud-meter-fill{display:block;height:100%;width:0%;background:var(--color-dec-association);transition:width var(--dur-short) var(--ease-out),background-color var(--dur-short) linear}
+.hud-meter-fill[data-level="warn"]{background:var(--color-corridor-a)}
+.hud-meter-fill[data-level="danger"]{background:var(--color-dec-commissural)}
+.hud-meter-irritability .hud-meter-fill{background:var(--color-dec-projection)}
+.hud-meter-irritability .hud-meter-fill[data-level="warn"]{background:var(--color-corridor-a)}
+.hud-meter-irritability .hud-meter-fill[data-level="danger"]{background:var(--color-dec-commissural)}
+
+.hud-state-box{align-items:flex-end}
+.hud-state-pill{display:inline-flex;align-items:center;padding:4px 10px;border-radius:var(--radius);border:1px solid var(--color-rule-2);background:var(--color-paper-2);font:700 0.72rem/1 var(--font-outlier);letter-spacing:0.05em;color:var(--color-ink)}
+.hud-state-pill[data-sim-state="STIMULATING"]{border-color:var(--color-dec-projection);background:color-mix(in srgb,var(--color-dec-projection) 22%,var(--color-stage))}
+.hud-state-pill[data-sim-state="RESPONSE_WINDOW"]{border-color:var(--color-dec-association);background:color-mix(in srgb,var(--color-dec-association) 20%,var(--color-stage))}
+.hud-state-pill[data-sim-state="AFTERDISCHARGE"]{border-color:var(--color-corridor-a);background:color-mix(in srgb,var(--color-corridor-a) 26%,var(--color-stage))}
+.hud-state-pill[data-sim-state="SEIZURE"]{border-color:var(--color-dec-commissural);background:color-mix(in srgb,var(--color-dec-commissural) 32%,var(--color-stage));color:var(--color-accent-strong)}
+.hud-state-pill[data-sim-state="RECOVERY"]{border-color:var(--color-parcel-focus);background:color-mix(in srgb,var(--color-parcel-focus) 18%,var(--color-stage))}
+
+/* ---- 3-Column Surgical Workspace ---- */
+.sim-workspace{flex:1;display:grid;grid-template-columns:minmax(310px,360px) minmax(0,1fr) minmax(300px,350px);min-height:540px;height:calc(100svh - 220px);background:var(--color-stage)}
+.sim-rail{background:var(--color-paper);overflow-y:auto;overscroll-behavior:contain;padding:8px;display:flex;flex-direction:column;gap:8px;min-height:0}
+.sim-rail-left{border-right:1px solid var(--color-rule)}
+.sim-rail-right{border-left:1px solid var(--color-rule)}
+
+.sim-card{background:var(--color-paper-2);border:1px solid var(--color-rule);border-radius:var(--radius);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.sim-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-xs);border-bottom:1px solid var(--color-rule);padding-bottom:var(--space-xs)}
+.sim-card-title{margin:0;font:600 var(--text-base)/1.25 var(--font-display)}
+.sim-kicker{margin:0 0 2px;font-size:0.72rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--color-muted);font-weight:600}
+.sim-case-title{margin:0;font:700 1.15rem/1.2 var(--font-display);letter-spacing:-0.02em}
+.sim-subhead{margin:0;font-size:0.74rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--color-muted);font-weight:700}
+.sim-help{margin:0;font-size:0.78rem;line-height:1.45;color:var(--color-muted)}
+.sim-help[data-error="true"]{color:var(--color-dec-commissural);font-weight:600}
+
+/* ---- Shared Buttons ---- */
+.sim-btn-primary{min-height:42px;padding:0 var(--space-md);border:1px solid var(--color-ink);border-radius:var(--radius);background:var(--color-ink);color:var(--color-paper);font-size:var(--text-sm);font-weight:700;cursor:pointer}
+.sim-btn-primary:hover:not(:disabled){background:var(--color-accent-strong)}
+.sim-btn-primary:disabled{opacity:.4;cursor:not-allowed}
+.sim-btn-secondary{min-height:38px;padding:0 var(--space-sm);border:1px solid var(--color-rule-2);border-radius:var(--radius);background:var(--color-control);color:var(--color-ink);font-size:var(--text-xs);font-weight:600;cursor:pointer}
+.sim-btn-secondary:hover:not(:disabled){background:var(--color-control-hover)}
+.sim-btn-ghost{min-height:34px;padding:0 var(--space-sm);border:1px solid var(--color-rule);border-radius:var(--radius);background:transparent;color:var(--color-muted);font-size:var(--text-xs);font-weight:600;cursor:pointer}
+.sim-btn-ghost:hover:not(:disabled){color:var(--color-ink);border-color:var(--color-rule-2)}
+.sim-btn-danger-outline{min-height:38px;padding:0 var(--space-sm);border:1px solid var(--color-dec-commissural);border-radius:var(--radius);background:color-mix(in srgb,var(--color-dec-commissural) 12%,var(--color-paper-2));color:var(--color-ink);font-size:var(--text-xs);font-weight:600;cursor:pointer}
+.sim-btn-danger-outline:hover:not(:disabled){background:color-mix(in srgb,var(--color-dec-commissural) 24%,var(--color-paper-2))}
+.sim-btn-compact{min-height:32px;padding:0 10px;border:1px solid var(--color-rule-2);border-radius:var(--radius);background:var(--color-control);color:var(--color-ink);font-size:0.74rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.sim-btn-compact:hover{background:var(--color-control-hover)}
+.sim-btn-tiny{min-height:26px;padding:0 8px;border:1px solid var(--color-rule-2);border-radius:var(--radius);background:var(--color-control);color:var(--color-ink);font-size:0.7rem;font-weight:600;cursor:pointer}
+
+/* ---- Stimulator, ECoG & Continuous MEP Console ---- */
+.sim-calibration-strip{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--color-rule);border-left:3px solid var(--color-corridor-a);border-radius:var(--radius);background:var(--color-stage)}
+.sim-calibration-strip[data-calibrated="true"]{border-left-color:var(--color-dec-association)}
+.sim-calibration-strip[data-penalty="true"]{border-left-color:var(--color-dec-commissural)}
+.sim-calibration-info{display:flex;flex-direction:column;gap:2px;min-width:0}
+.sim-calibration-val{font-size:0.74rem;font-weight:700;color:var(--color-ink)}
+
+.sim-control-block{display:flex;flex-direction:column;gap:3px;min-width:0}
+.sim-control-head{display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-xs)}
+.sim-control-head label,.sim-control-label,.sim-control-block>label{font-size:0.74rem;color:var(--color-muted);font-weight:600}
+.sim-control-row{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-xs)}
+.sim-control-row-split{grid-template-columns:minmax(0,1fr) auto;align-items:end}
+.sim-stim-panel input[type="range"]{width:100%;margin:1px 0;accent-color:var(--color-ink)}
+.sim-range-ticks{display:flex;justify-content:space-between;font:0.66rem/1 var(--font-outlier);color:var(--color-faint)}
+.sim-stim-hint{margin:0;font-size:0.71rem;line-height:1.35;color:var(--color-muted);padding:5px 8px;background:var(--color-stage);border-left:2px solid var(--color-dec-projection)}
+
+.sim-ecog-badge{font:700 0.7rem/1 var(--font-outlier);padding:3px 7px;border-radius:var(--radius);border:1px solid var(--color-rule-2);background:var(--color-stage);color:var(--color-muted)}
+.sim-ecog-badge[data-sim-state="AFTERDISCHARGE"]{border-color:var(--color-corridor-a);color:var(--color-corridor-a)}
+.sim-ecog-badge[data-sim-state="SEIZURE"]{border-color:var(--color-dec-commissural);color:var(--color-dec-commissural)}
+.sim-ecog-badge[data-sim-state="STIMULATING"]{border-color:var(--color-dec-projection);color:var(--color-dec-projection)}
+
+.sim-ecog-box{display:flex;flex-direction:column;gap:5px;padding:7px;background:var(--color-plate);border:1px solid var(--color-rule);border-radius:var(--radius)}
+.sim-ecog-box[data-sim-state="AFTERDISCHARGE"]{border-color:var(--color-corridor-a)}
+.sim-ecog-box[data-sim-state="SEIZURE"]{border-color:var(--color-dec-commissural)}
+.sim-ecog-head{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.sim-ecog-scale{font-size:0.66rem;color:var(--color-faint)}
+.sim-ecog-canvas{display:block;width:100%;height:114px;background:var(--color-plate);border:1px solid var(--color-rule);border-radius:var(--radius)}
+
+.sim-ad-banner{padding:6px 8px;border-radius:var(--radius);border:1px solid var(--color-corridor-a);background:color-mix(in srgb,var(--color-corridor-a) 18%,var(--color-plate));display:flex;flex-direction:column;gap:2px;font-size:0.72rem;line-height:1.3}
+.sim-ad-banner strong{color:var(--color-accent-strong);font-size:0.74rem}
+.sim-ad-banner[data-severity="seizure"]{border-color:var(--color-dec-commissural);background:color-mix(in srgb,var(--color-dec-commissural) 24%,var(--color-plate))}
+
+.sim-irrigation-btn{min-height:36px;padding:0 var(--space-sm);border:1px solid var(--color-parcel-focus);border-radius:var(--radius);background:color-mix(in srgb,var(--color-parcel-focus) 14%,var(--color-stage));color:var(--color-ink);font-size:var(--text-xs);font-weight:700;cursor:pointer;letter-spacing:0.02em}
+.sim-irrigation-btn:hover{background:color-mix(in srgb,var(--color-parcel-focus) 26%,var(--color-stage))}
+.sim-irrigation-btn[data-urgent="true"]{background:var(--color-parcel-focus);color:var(--color-plate);border-color:var(--color-accent-strong)}
+
+.sim-mep-box{display:flex;flex-direction:column;gap:4px;padding:6px 7px;background:var(--color-plate);border:1px solid var(--color-rule);border-radius:var(--radius)}
+.sim-mep-box[data-mep-status="warning"]{border-color:var(--color-corridor-a)}
+.sim-mep-box[data-mep-status="critical"]{border-color:var(--color-dec-commissural)}
+.sim-mep-status{font-size:0.7rem;font-weight:700;color:var(--color-dec-association)}
+.sim-mep-status[data-mep-status="warning"]{color:var(--color-corridor-a)}
+.sim-mep-status[data-mep-status="critical"]{color:var(--color-dec-commissural)}
+.sim-mep-canvas{display:block;width:100%;height:60px;background:var(--color-plate);border:1px solid var(--color-rule);border-radius:var(--radius)}
+
+.sim-stage-actions-rail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;border-top:1px solid var(--color-rule);padding-top:6px}
+.sim-stage-actions-rail button{min-height:34px;font-size:0.72rem;padding:0 8px}
+
+/* ---- Center 3D Surgical Viewport & Floating Tool Palette ---- */
+.sim-viewport-wrap{position:relative;min-width:0;min-height:460px;height:100%;background:var(--color-plate);overflow:hidden;isolation:isolate}
+.sim-viewport-canvas{position:absolute;inset:0;width:100%;height:100%}
+.sim-viewport-canvas canvas{display:block;width:100%;height:100%;touch-action:none}
+
+.sim-viewport-hud-top{position:absolute;top:12px;left:12px;z-index:3;display:flex;flex-direction:column;gap:2px;padding:6px 10px;border:1px solid color-mix(in srgb,var(--color-rule-2) 60%,transparent);border-radius:var(--radius);background:color-mix(in srgb,var(--color-plate) 76%,transparent);backdrop-filter:blur(10px);pointer-events:none;max-width:calc(100% - 24px)}
+.sim-vp-title{font-size:0.78rem;font-weight:700;color:var(--color-ink)}
+.sim-vp-coords{font-size:0.7rem;color:var(--color-muted)}
+
+.sim-viewport-alert{position:absolute;top:66px;left:50%;transform:translateX(-50%);z-index:8;padding:7px 14px;border-radius:var(--radius);border:1px solid var(--color-corridor-a);background:color-mix(in srgb,var(--color-plate) 90%,transparent);color:var(--color-accent-strong);font-size:0.78rem;font-weight:700;max-width:min(440px,90%);text-align:center}
+.sim-viewport-alert[data-severity="seizure"]{border-color:var(--color-dec-commissural);background:color-mix(in srgb,var(--color-dec-commissural) 35%,var(--color-plate))}
+.sim-viewport-alert[data-severity="info"]{border-color:var(--color-parcel-focus)}
+
+.sim-viewport-status{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:8;padding:10px 16px;border:1px solid var(--color-rule-2);border-radius:var(--radius);background:color-mix(in srgb,var(--color-plate) 92%,transparent);display:flex;flex-direction:column;align-items:center;gap:8px;font-size:var(--text-sm);color:var(--color-ink);text-align:center}
