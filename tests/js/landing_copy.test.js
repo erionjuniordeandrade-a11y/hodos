@@ -59,3 +59,15 @@ test('Awake Mapping Sim drawer footer shares the landing source and feedback lin
   assert.match(footer,/Educational draft, not a clinical tool\./);
   assert.doesNotMatch(footer,/\sstyle\s*=/i);
 });
+
+test('landing hero stays free of 3D controls and interactive workbench sits below the fold',()=>{
+  const hero=html.match(/<section class="hero"[\s\S]*?<\/section>/)[0];
+  assert.doesNotMatch(hero,/id="heroAtlas(?:Wrap|Canvas|Ui)"|id="heroPeelRange"|id="heroMode(?:Explore|Map)"/);
+  const workbench=html.match(/<section id="interactiveAtlas"[\s\S]*?<\/section>/)[0];
+  assert.ok(html.indexOf('id="interactiveAtlas"')>html.indexOf('</section>',html.indexOf('class="hero"')));
+  assert.match(workbench,/id="heroAtlasCanvas"/);
+  assert.match(workbench,/id="heroAtlasUi"/);
+  assert.match(workbench,/id="heroAtlasLaunch"/);
+  assert.match(workbench,/id="heroPeelRange"/);
+  assert.doesNotMatch(workbench,/\sstyle\s*=/i);
+});

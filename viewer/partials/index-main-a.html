@@ -22,6 +22,42 @@
     <div><dt>Free</dt><dd>in the browser, no registration. Educational reference, not navigation.</dd></div>
   </dl>
 
+  <section id="interactiveAtlas" class="atlas-workbench" aria-labelledby="interactiveAtlasTitle">
+    <header class="atlas-workbench-head">
+      <h2 id="interactiveAtlasTitle">Peel the cortex. Map a pathway.</h2>
+      <p class="atlas-workbench-lede">Orbit the HCP S1200 group brain in 3D, peel cortex away to expose fifteen HCP1065 bundles, or switch to Map It for simulated cortical stimulation.</p>
+    </header>
+    <div class="atlas-stage">
+      <div class="atlas-stage-viewport" data-surface="dark">
+        <div id="heroAtlasPoster" class="atlas-stage-poster">
+          <img src="./media/landing/hero-cortex-strip-start-1080-20261107.jpg" alt="Reference cortex at 0% peel, ready to orbit, peel, or map in 3D." width="1080" height="1228" loading="lazy" decoding="async">
+          <button type="button" id="heroAtlasLaunch" class="atlas-stage-launch">Load interactive 3D brain</button>
+        </div>
+        <div class="hero-atlas" id="heroAtlasWrap" data-hero-atlas hidden>
+          <div id="heroAtlasCanvas" class="hero-atlas-canvas" role="img" aria-label="Interactive 3D reference brain. Drag to orbit, peel the cortex, or switch to Map It to stimulate it."></div>
+        </div>
+      </div>
+      <div class="hero-atlas-ui" id="heroAtlasUi">
+        <div class="hero-atlas-bar" role="group" aria-label="Interactive brain controls">
+          <div id="heroAtlasControls" class="hero-atlas-controls">
+            <div class="hero-seg" role="group" aria-label="Interaction mode"><button type="button" id="heroModeExplore" aria-pressed="true">Explore</button><button type="button" id="heroModeMap" aria-pressed="false">Map It (DES)</button></div>
+            <label class="hero-peel" for="heroPeelRange"><span>Peel cortex</span><input id="heroPeelRange" type="range" min="0" max="100" step="1" value="0"><output id="heroPeelValue" for="heroPeelRange">0%</output></label>
+            <div class="hero-ma" id="heroMaGroup" role="group" aria-label="Stimulation current" hidden><button type="button" id="heroMaDown" aria-label="Lower current by 0.5 milliamps">&minus;</button><output id="heroMaValue">3.5 mA</output><button type="button" id="heroMaUp" aria-label="Raise current by 0.5 milliamps">+</button></div>
+          </div>
+          <p id="heroAtlasHint" class="hero-hint">Choose Explore or Map It to load the HCP group-reference atlas. Educational draft, not a clinical tool.</p>
+        </div>
+        <aside id="heroProbeReadout" class="hero-readout" role="status" aria-live="polite" hidden>
+          <p id="heroReadoutKicker" class="hero-readout-kicker"></p>
+          <h3 id="heroReadoutTitle" class="hero-readout-title"></h3>
+          <p id="heroReadoutBody" class="hero-readout-body"></p>
+          <p id="heroReadoutMeta" class="hero-readout-meta"></p>
+          <div id="heroReadoutLinks" class="hero-readout-links"></div>
+        </aside>
+        <p id="heroAtlasCaption" class="atlas-workbench-caption">HCP S1200 group cortex with sampled HCP1065 tracts. Group anatomy for education, not individual localization or clinical guidance.</p>
+      </div>
+    </div>
+  </section>
+
   <section class="anatomy" aria-labelledby="anatomyTitle">
     <header class="anatomy-head">
       <h2 id="anatomyTitle">Four families, marked by the way their fibres run.</h2>

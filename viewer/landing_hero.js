@@ -8,8 +8,8 @@ const wrap = document.getElementById('heroAtlasWrap');
 const controls = document.getElementById('heroAtlasUi');
 if (container && wrap && controls) {
   const ui = {
-    hero: document.querySelector('[data-hero]'),
-    media: document.querySelector('.hero-media'),
+    poster: document.getElementById('heroAtlasPoster'),
+    launch: document.getElementById('heroAtlasLaunch'),
     readout: document.getElementById('heroProbeReadout'),
     readoutKicker: document.getElementById('heroReadoutKicker'),
     readoutTitle: document.getElementById('heroReadoutTitle'),
@@ -25,7 +25,7 @@ if (container && wrap && controls) {
     maUp: document.getElementById('heroMaUp'),
     maValue: document.getElementById('heroMaValue'),
     hint: document.getElementById('heroAtlasHint'),
-    caption: document.getElementById('heroCaption'),
+    caption: document.getElementById('heroAtlasCaption'),
   };
   let state = createHeroState();
   let controller = null;
@@ -97,25 +97,43 @@ if (container && wrap && controls) {
       wrap.hidden = false;
       wrap.dataset.live = 'true';
       wrap.dataset.mode = state.status;
-      ui.media?.classList.add('is-atlas-live');
+      ui.poster?.classList.add('is-atlas-live');
+      if (ui.launch) ui.launch.hidden = true;
       ui.hint.textContent = state.status === 'map'
         ? 'Group-reference DES teaching model. Click a cortical site to stimulate. Results are synthetic, not patient-specific.'
         : 'Drag to orbit. Ctrl or Cmd with scroll zooms. Click a gyrus or exposed tract to explore.';
-      ui.caption.textContent = state.probeResult
-        ? `${state.probeResult.outcome === 'positive' ? 'Simulated response' : 'Simulated readout'} from group HCP1065 tractography. Educational draft, not a clinical tool.`
-        : 'HCP S1200 group cortex with sampled HCP1065 tracts. Group anatomy for education, not individual localization or clinical guidance.';
+      if (ui.caption) {
+        ui.caption.textContent = state.probeResult
+          ? `${state.probeResult.outcome === 'positive' ? 'Simulated response' : 'Simulated readout'} from group HCP1065 tractography. Educational draft, not a clinical tool.`
+          : 'HCP S1200 group cortex with sampled HCP1065 tracts. Group anatomy for education, not individual localization or clinical guidance.';
+      }
       renderReadout(state.probeResult);
       return;
     }
     if (state.status === 'error') {
       wrap.hidden = true;
+      ui.poster?.classList.remove('is-atlas-live');
+      if (ui.launch) {
+        ui.launch.hidden = false;
+        ui.launch.disabled = false;
+        ui.launch.textContent = 'Retry interactive 3D brain';
+      }
       ui.hint.textContent = 'Interactive atlas unavailable. The reference image remains visible, and the lessons are ready below.';
       renderReadout(null);
       return;
     }
     if (state.status === 'loading') {
+      if (ui.launch) {
+        ui.launch.disabled = true;
+        ui.launch.textContent = 'Loading 3D brain...';
+      }
       ui.hint.textContent = 'Loading the HCP reference cortex and tractography.';
     } else {
+      if (ui.launch) {
+        ui.launch.hidden = false;
+        ui.launch.disabled = false;
+        ui.launch.textContent = 'Load interactive 3D brain';
+      }
       ui.hint.textContent = 'Choose Explore or Map It to load the HCP group-reference atlas. Educational draft, not a clinical tool.';
     }
   }
@@ -192,6 +210,7 @@ if (container && wrap && controls) {
     }
   }
 
+  ui.launch?.addEventListener('click', () => selectMode('explore'));
   ui.explore.addEventListener('click', () => selectMode('explore'));
   ui.map.addEventListener('click', () => selectMode('map'));
   ui.peel.addEventListener('input', () => setPeel(ui.peel.value));
