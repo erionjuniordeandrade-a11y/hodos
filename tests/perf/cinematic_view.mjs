@@ -70,7 +70,7 @@ try {
   assert(near(s.camera, camBefore, 1), `entry keeps the camera: ${camBefore} -> ${s.camera}`);
   assert.match(await a.page.locator('#cinematicLegend').innerText(), /Red: left–right[\s\S]*Green: front–back[\s\S]*Blue: up–down/);
   report.checks.push('entry: 12 entry Bundles drawn as Lit streamlines, legend shown, view=cinematic written, camera kept');
-  for (const text of ['Educational draft, research only.', 'HCP1065 sampled tractography', 'HCP S1200 group surface']) {
+  for (const text of ['Educational draft awaiting independent clinical review.', 'HCP1065 sampled tractography', 'HCP S1200 group surface']) {
     const node = a.page.locator('.source-footer p', {hasText: text}).first();
     assert(await node.isVisible(), `${text} stays visible`);
   }
