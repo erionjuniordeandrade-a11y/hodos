@@ -7,6 +7,8 @@ import {
 import { renderQrSvgMarkup } from './drills/drills_qr.js';
 import { buildTractSpatialIndex } from './sim/sim_spatial.js';
 
+// Display names for the depth bands; the keys stay critical/caution/safe for CSS and tests.
+const RISK_LABELS = { critical: 'Close', caution: 'Intermediate', safe: 'Distant' };
 const byId = (id) => document.getElementById(id);
 const ui = {
   prompt: byId('promptPanel'), reveal: byId('revealPanel'), benchmark: byId('benchmarkPanel'),
@@ -138,7 +140,7 @@ function renderReveal(puzzle) {
 
 function updateSculptor(puzzle, result = evaluateSculptedDepth(puzzle, Number(ui.sculpt.value), spatialIndex)) {
   setOutput(ui.sculptValue, `${result.extraDepthMm > 0 ? '+' : ''}${result.extraDepthMm} mm`);
-  ui.sculptRisk.textContent = `Synthetic outcome curve · ${result.riskLevel.toUpperCase()} · ${result.livedSpeechOrVisionSample}`;
+  ui.sculptRisk.textContent = `Synthetic outcome curve · ${RISK_LABELS[result.riskLevel]||result.riskLevel} · ${result.livedSpeechOrVisionSample}`;
   ui.sculptRisk.dataset.level = result.riskLevel;
   ui.sculptEor.textContent = `${result.eorPct}%`;
   ui.sculptDay7.textContent = `${result.transientProbPct}% synthetic transient-deficit estimate`;
