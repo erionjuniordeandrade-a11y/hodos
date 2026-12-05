@@ -1,0 +1,173 @@
+import {SITE_ORIGIN, extractSingleElement, rootAbsoluteMarkup} from './lesson-pages.mjs';
+import {TESTING_MODES} from '../viewer/testing_protocol_data.js';
+import {TRACT_GROUPS, tractAtlasURL, tractSlug} from './tract-data-projection.mjs';
+
+const author = {
+  '@type': 'Person',
+  '@id': SITE_ORIGIN + '/#erion',
+  name: 'Dr. Erion de Andrade',
+  url: 'https://www.dreriondeandrade.com.br/',
+};
+const escape = value => String(value).replace(/[&<>"']/g, char => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+})[char]);
+const json = value => JSON.stringify(value).replace(/[<>&]/g, char => ({
+  '<': '\\u003c', '>': '\\u003e', '&': '\\u0026',
+})[char]);
+const link = (url, label, className) => '<a href="' + escape(url) + '"' +
+  (className ? ' class="' + className + '"' : '') + '>' + escape(label) + '</a>';
+const list = (items, render, className) => '<ul' + (className ? ' class="' + className + '"' : '') + '>' +
+  items.map(item => '<li>' + render(item) + '</li>').join('') + '</ul>';
+
+const notice = '<p class="lesson-draft-notice">Educational draft, not a clinical tool. ' +
+  'Group HCP1065 reference anatomy, not patient-specific localization.</p>';
+const credit = '<p class="tract-credit">HCP1065 population-average tractography · ' +
+  link('https://doi.org/10.1038/s41467-022-32595-4', 'Yeh 2022') + ' · ' +
+  link('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0') + ' · ' +
+  link('/atlas-sources', 'Atlas sources and use terms') + '</p>';
+
+function page({title, description, path, types, header, footer, body}) {
+  const url = SITE_ORIGIN + path;
+  const pageTitle = title + ' · Hodos';
+  const metadata = {
+    '@context': 'https://schema.org',
+    '@type': types,
+    name: title,
+    description, url, author, inLanguage: 'en', isAccessibleForFree: true,
+  };
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<title>' + escape(pageTitle) + '</title><meta name="description" content="' + escape(description) + '">' +
+    '<meta name="author" content="' + escape(author.name) + '">' +
+    '<link rel="canonical" href="' + escape(url) + '"><link rel="icon" href="/brand/hodos-favicon.svg">' +
+    '<meta property="og:type" content="website"><meta property="og:site_name" content="Hodos">' +
+    '<meta property="og:title" content="' + escape(pageTitle) + '">' +
+    '<meta property="og:description" content="' + escape(description) + '">' +
+    '<meta property="og:url" content="' + escape(url) + '">' +
+    '<meta property="og:image" content="' + SITE_ORIGIN + '/brand/hodos-og.png">' +
+    ['tokens', 'hodos', 'lesson-page', 'tract-page'].map(name =>
+      '<link rel="stylesheet" href="/' + name + '.css">').join('') +
+    '<script type="application/ld+json">' + json(metadata) + '</script></head><body>' +
+    '<a class="skip-link" href="#tractMain">Skip to content</a>' + header +
+    '<main id="tractMain" class="prose tract-page">' + body + '</main>' + footer + '</body></html>\n';
+}
+
+function breadcrumbs(tract) {
+  const current = '<span aria-current="page">' + escape(tract?.title ?? 'Tracts') + '</span>';
+  const items = tract ? [link('/', 'Home'), link('/tracts', 'Tracts'), current] : [link('/', 'Home'), current];
+  return '<nav class="breadcrumbs" aria-label="Breadcrumb">' +
+    '<ol>' + items.map(item => '<li>' + item + '</li>').join('') + '</ol></nav>';
+}
+
+function section(title, body) {
+  return body ? '<section class="tract-section"><h2>' + title + '</h2>' + body + '</section>' : '';
+}
+
+function quote({target, quote, section, subject}) {
+  return '<figure class="tract-quote"><blockquote>' + escape(quote) + '</blockquote>' +
+    '<figcaption>' + escape(subject) + ' → ' + escape(target) + ' · Teaching series, ' +
+    escape(section) + '</figcaption></figure>';
+}
+
+function lesionQuote({target, quote, subject, slides, side, scope, sourceSection, sources}) {
+  const source = ['WM teaching series', sourceSection, ...slides].filter(Boolean).join(' · ');
+  const context = [subject, target, side === 'L' ? 'Left' : side === 'R' ? 'Right' : '', scope]
+    .filter(Boolean).join(' · ');
+  return '<figure class="tract-quote"><blockquote>' + escape(quote) + '</blockquote><figcaption>' +
+    escape(context) + ' · ' + escape(source) + (sources.length ? '<br>' + sources.map(({pmid, citation}) =>
+      link('https://pubmed.ncbi.nlm.nih.gov/' + pmid + '/', citation || 'PMID ' + pmid)).join('<br>') : '') +
+    '</figcaption></figure>';
+}
+
+function testingSources(sources) {
+  return sources.map(source => link(source.url, source.title)).join(' · ');
+}
+
+function task({name, timing, carrierPhrase, caveat, sources}) {
+  return '<strong>' + escape(name) + '</strong> · ' + escape(timing) + '<p>' +
+    escape(carrierPhrase) + '</p><p>' + escape(caveat) + '</p>' +
+    '<p class="tract-source">' + testingSources(sources) + '</p>';
+}
+
+const hemiName = {L: 'Left hemisphere', R: 'Right hemisphere', both: 'Left and right hemispheres'};
+const modeNames = new Map(TESTING_MODES.map(({id, label}) => [id, label]));
+const testingGuideURL = protocol => '/testing' +
+  (protocol ? '?target=' + encodeURIComponent(protocol.id) : '') + '#lookupSection';
+function protocol(protocol) {
+  const modes = [protocol.mode, ...protocol.secondaryModes].map(id => modeNames.get(id));
+  const field = (label, value) => '<h4>' + label + '</h4><p>' + escape(value) + '</p>';
+  const tasks = (label, items, empty) => '<h4>' + label + '</h4>' +
+    (items.length ? list(items, task, 'tract-tasks') : '<p>' + empty + '</p>');
+  return '<article class="tract-protocol"><h3>' + escape(protocol.name) + '</h3><p class="tract-source">' +
+    escape([hemiName[protocol.hemi], protocol.families.join(', '), ...modes].join(' · ')) + '</p>' +
+    tasks('Mapping tasks', protocol.mappingTasks, 'No mapping tasks listed in this protocol.') +
+    tasks('Monitoring tasks', protocol.monitoringTasks, 'No monitoring tasks listed in this protocol.') +
+    field('Execution', protocol.execution) + field('Error or warning signature', protocol.errorSignature) +
+    field('Blind spot', protocol.blindSpot) + '<p class="tract-source">' + testingSources(protocol.sources) + '</p>' +
+    '<p>' + link(testingGuideURL(protocol), 'Open this protocol in the Awake Testing Guide') + '</p></article>';
+}
+
+function actions(tract) {
+  const guide = testingGuideURL(tract.protocols.length === 1 ? tract.protocols[0] : null);
+  return '<nav class="tract-links" aria-label="Tract tools">' +
+    link(tractAtlasURL(tract.bundleIds), 'Open in 3D Atlas', 'lesson-primary-link') +
+    link('/labs/lesion-lab', 'Lesion Lab') + link(guide, 'Awake Testing Guide') +
+    link('/labs/awake-sim', 'Awake Mapping Sim') + '</nav>';
+}
+
+function tractBody(tract) {
+  const hasEvidence = [tract.connections, tract.functions, tract.deficits, tract.monitoring, tract.models,
+    tract.lesions, tract.protocols].some(items => items.length);
+  return breadcrumbs(tract) +
+    '<p class="tract-meta"><span class="tract-code">' + escape(tract.id) + '</span> ' + escape(tract.group) + '</p>' +
+    '<h1>' + escape(tract.title) + '</h1>' +
+    '<p class="tract-meta">HCP1065 bundle IDs · ' +
+    tract.bundleIds.map(id => '<code>' + escape(id) + '</code>').join(' · ') + '</p>' +
+    actions(tract) + notice +
+    (hasEvidence ? '' : '<p>No quoted teaching-series evidence in current draft.</p>') +
+    section('Intraoperative Mapping &amp; Monitoring Protocol', tract.protocols.map(protocol).join('')) +
+    section('Reported Deficits &amp; Clinical Consequences', tract.deficits.map(quote).join('') +
+      tract.lesions.map(lesionQuote).join('')) +
+    section('Anatomical Connections &amp; Networks', tract.connections.map(quote).join('')) +
+    section('Functions', tract.functions.map(quote).join('')) +
+    section('Intraoperative Tests &amp; Monitoring in the Teaching Series', tract.monitoring.map(quote).join('')) +
+    section('Competing &amp; Contested Models', tract.models.map(quote).join('')) +
+    section('Related Guided Lessons', tract.lessons.length ? list(tract.lessons, lesson =>
+      link('/lessons/' + lesson.id, lesson.title) + ' · ' +
+      link('/atlas?lesson=' + lesson.id, 'Open in atlas'), 'tract-lessons') : '') + credit;
+}
+
+function tractCard(tract) {
+  const tags = [...new Set(tract.deficits.map(note => note.target))].slice(0, 3);
+  return '<h3>' + link('/tracts/' + tract.slug, tract.title) + '</h3>' +
+    '<span class="tract-code">' + escape(tract.id) + '</span>' +
+    (tags.length ? list(tags, escape, 'tract-tags') : '');
+}
+
+function indexBody(tracts) {
+  return breadcrumbs() + '<h1>Tracts</h1>' + notice +
+    '<nav class="tract-links" aria-label="Tract categories">' +
+    TRACT_GROUPS.map(group => link('#' + tractSlug(group), group)).join('') + '</nav>' +
+    TRACT_GROUPS.map(group => '<section class="tract-section" id="' + tractSlug(group) + '">' +
+      '<h2>' + escape(group) + '</h2>' +
+      list(tracts.filter(tract => tract.group === group), tractCard, 'tract-grid') + '</section>').join('') + credit;
+}
+
+export function generateTractPages({tracts, headerSourceHTML, footerSourceHTML}) {
+  const header = rootAbsoluteMarkup(extractSingleElement(headerSourceHTML, 'header', 'atlas-sources header'));
+  const footer = rootAbsoluteMarkup(extractSingleElement(footerSourceHTML, 'footer', 'case-conference footer', 'source-footer'));
+  const pages = new Map([['tracts.html', page({
+    title: 'Tracts', description: 'Browse HCP1065 white matter tracts and Hodos teaching references.',
+    path: '/tracts', types: 'CollectionPage', header, footer, body: indexBody(tracts),
+  })]]);
+  for (const tract of tracts) {
+    const name = 'tracts/' + tract.slug;
+    if (pages.has(name + '.html')) throw Error('Duplicate tract page: ' + name);
+    pages.set(name + '.html', page({
+      title: tract.title,
+      description: tract.title + ' (' + tract.id + ') in the Hodos HCP1065 reference atlas.',
+      path: '/' + name, types: ['MedicalWebPage', 'LearningResource'], header, footer, body: tractBody(tract),
+    }));
+  }
+  return pages;
+}

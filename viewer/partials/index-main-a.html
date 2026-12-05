@@ -1,3 +1,20 @@
+  <section id="quickSurgicalLookup" class="quick-lookup" aria-labelledby="quickLookupLabel">
+    <div class="quick-lookup-head">
+      <label id="quickLookupLabel" for="quickLookupInput">Quick surgical lookup</label>
+      <a href="./tracts.html">All tract sheets</a>
+    </div>
+    <input id="quickLookupInput" type="search" placeholder="Search a tract, deficit, parcel, or lesson"
+      aria-controls="quickSearchResults" autocomplete="off">
+    <div class="quick-examples" role="group" aria-label="Example searches">
+      <button type="button" data-quick-query="abulia">abulia</button>
+      <button type="button" data-quick-query="semantic paraphasia">semantic paraphasia</button>
+      <button type="button" data-quick-query="Meyer's loop">Meyer's loop</button>
+      <button type="button" data-quick-query="IFOF">IFOF</button>
+    </div>
+    <p id="quickSearchStatus" class="quick-search-status" role="status" hidden></p>
+    <div id="quickSearchResults" class="quick-results" aria-label="Quick surgical results" hidden></div>
+  </section>
+
 <dl class="facts" aria-label="Hodos at a glance">
     <div><dt>20</dt><dd>lessons for neurosurgical residents</dd></div>
     <div><dt>126</dt><dd>relationships, each with a question and its sources</dd></div>

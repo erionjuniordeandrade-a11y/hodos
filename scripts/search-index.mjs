@@ -1,0 +1,156 @@
+import {PARCEL_NAMES, parcelSearchTerms} from '../viewer/atlas_parcel_names.js';
+import {LESSONS} from '../viewer/lesson_content.js';
+import {normalizeQuickSearch} from '../viewer/quick_search_match.js';
+import {tractFamiliesFor} from './tract-data-projection.mjs';
+
+const MAX_BYTES = 20_000;
+
+// Search vocabulary only. A deficit is emitted only when a tract has a matching
+// injury label or protocol error signature in the teaching registries.
+const DEFICIT_TERMS = [
+  'abulia', 'acquired prosopagnosia', 'alexia', 'allocentric neglect', 'amnesia',
+  'amnestic syndrome', 'anarthria', 'anomia', 'apathy', 'apraxia of speech',
+  'aprosodia', 'cerebellar mutism', 'conduction aphasia', 'dysarthria', 'neglect',
+  'optic ataxia', 'phonemic paraphasia', 'phonological paraphasia', 'proper-name anomia',
+  'prosopagnosia', 'pure alexia', 'quadrantanopia', 'semantic paraphasia', 'SMA syndrome',
+  'speech arrest', 'visual field deficit', 'word-finding difficulty',
+];
+const TERM_VARIANTS = {
+  'phonemic paraphasia': ['phonemic paraphasias'],
+  'semantic paraphasia': ['semantic paraphasias'],
+  'speech arrest': ['speech initiation arrest'],
+};
+const PRIMARY_TRACTS = {
+  'apraxia of speech': 'SLF3',
+  dysarthria: 'SLF3',
+  neglect: 'SLF2',
+  'optic ataxia': 'SLF1',
+  'phonological paraphasia': 'AF',
+  'pure alexia': 'ILF',
+  'semantic paraphasia': 'IFOF',
+  'SMA syndrome': 'FAT',
+  'visual field deficit': 'OR',
+};
+const DEFICIT_LESSONS = {'speech arrest': 'language-networks'};
+const TRACT_SEARCH_TERMS = {AF: ['Broca']};
+// Resident-facing labels for the specified installed codes absent from PARCEL_NAMES.
+const EXTRA_PARCEL_NAMES = {
+  TE1p: 'Posterior temporal cortex',
+  IFJa: 'Anterior inferior frontal junction',
+  43: 'Orofacial sensorimotor operculum',
+  OP4: 'Parietal operculum',
+  '8BM': 'Medial prefrontal cortex',
+  p24: 'Posterior area 24',
+};
+const PARCEL_ALIAS_CODES = new Set(['4', '3b', '44', '45', '6ma', 'SFL', 'A1', 'PSL', 'V1', 'FFC', 'H']);
+
+function uniqueTerms(values, excluded = []) {
+  const seen = new Set(excluded.map(normalizeQuickSearch));
+  return values.filter(value => {
+    const term = normalizeQuickSearch(value);
+    if (!term || seen.has(term)) return false;
+    seen.add(term);
+    return true;
+  });
+}
+
+function deficitTerms(text) {
+  const words = ' ' + normalizeQuickSearch(text) + ' ';
+  return DEFICIT_TERMS.filter(term => [term, ...(TERM_VARIANTS[term] ?? [])]
+    .some(label => words.includes(' ' + normalizeQuickSearch(label) + ' ')));
+}
+
+function tractHit(tract) {
+  const {id, title, bundleIds} = tract;
+  const aliases = uniqueTerms(tract.aliases, [id, title, ...bundleIds]);
+  const keywords = uniqueTerms([
+    ...(TRACT_SEARCH_TERMS[id] ?? []),
+    ...tract.deficits.filter(note => tractFamiliesFor(note.subject).length === 1).map(note => note.target),
+    ...tract.monitoring.filter(note => tractFamiliesFor(note.subject).length === 1).map(note => note.target),
+    ...tract.protocols.flatMap(protocol => [
+      ...deficitTerms(protocol.errorSignature),
+      ...protocol.mappingTasks.map(task => task.name),
+      ...protocol.monitoringTasks.map(task => task.name),
+    ]),
+  ], [id, title, ...aliases]);
+  return {k: 'tract', id, t: title, b: bundleIds,
+    ...(aliases.length ? {s: aliases} : {}), ...(keywords.length ? {q: keywords} : {})};
+}
+
+function deficitHits(tracts) {
+  const groups = new Map();
+  function add(label, tract, sourceIds, exact) {
+    const key = normalizeQuickSearch(label);
+    const group = groups.get(key) ?? {label, candidates: []};
+    const shared = sourceIds.length > 1;
+    const rank = exact ? 3 : shared ? 1 : 2;
+    const existing = group.candidates.find(candidate => candidate.tract === tract && candidate.shared === shared);
+    if (existing) existing.rank = Math.max(existing.rank, rank);
+    else group.candidates.push({tract, shared, rank});
+    groups.set(key, group);
+  }
+  for (const tract of tracts) {
+    for (const {subject, target} of tract.deficits) {
+      const sourceIds = tractFamiliesFor(subject);
+      const terms = deficitTerms(target);
+      for (const term of terms) add(term, tract, sourceIds, normalizeQuickSearch(term) === normalizeQuickSearch(target));
+      if (target.length <= 49 && !terms.length) add(target, tract, sourceIds, true);
+    }
+    for (const protocol of tract.protocols) {
+      for (const term of deficitTerms(protocol.errorSignature)) add(term, tract, protocol.families, false);
+    }
+  }
+  return [...groups.values()].map(({label, candidates}) => {
+    const preferred = PRIMARY_TRACTS[label];
+    candidates.sort((a, b) => Number(b.tract.id === preferred) - Number(a.tract.id === preferred) ||
+      Number(a.shared) - Number(b.shared) || b.rank - a.rank);
+    const {tract, shared} = candidates[0];
+    const teachingLesson = DEFICIT_LESSONS[label];
+    const alternatives = [...new Set(candidates
+      .filter(candidate => !candidate.shared && (candidate.rank === 3 || teachingLesson))
+      .map(candidate => candidate.tract.id))];
+    if (teachingLesson && candidates.some(candidate => candidate.tract.lessons.some(lesson => lesson.id === teachingLesson))) {
+      return {k: 'deficit', t: label, r: teachingLesson, v: alternatives};
+    }
+    // Broad family evidence should link to its teaching context when it cannot
+    // distinguish a single atlas subdivision.
+    if (shared) {
+      const lesson = tract.lessons.find(item => item.id === 'medial-system' || item.id === 'attention-networks') ??
+        tract.lessons[0];
+      return lesson
+        ? {k: 'deficit', t: label, r: lesson.id}
+        : {k: 'deficit', t: label, u: '/testing#lookupSection'};
+    }
+    const related = alternatives.filter(id => id !== tract.id);
+    return {k: 'deficit', t: label, r: tract.id, ...(related.length ? {v: related} : {})};
+  });
+}
+
+function parcelHits(surface) {
+  const {L, R} = surface.sets.glasser.regions;
+  const areas = new Map(Object.entries(L).map(([id, label]) => [label, id]));
+  return Object.entries({...PARCEL_NAMES, ...EXTRA_PARCEL_NAMES}).map(([id, title]) => {
+    const area = areas.get('L_' + id + '_ROI');
+    if (!area || R[area] !== 'R_' + id + '_ROI') throw Error('Missing matching atlas parcel IDs for ' + id);
+    const terms = PARCEL_ALIAS_CODES.has(id) && parcelSearchTerms(id);
+    const aliases = terms && terms.startsWith('Broca ') ? {s: ['Broca']} : {};
+    return {k: 'parcel', id, t: title, p: Number(area), ...aliases, ...(terms ? {q: [terms]} : {})};
+  });
+}
+
+/**
+ * Wire fields: k=result kind, id=atlas code or lesson ID, t=display title,
+ * p=installed parcel ID, b=installed tract bundle IDs, r=deficit destination ID,
+ * v=additional supported tract IDs, s=search aliases, q=lower-priority keywords,
+ * u=explicit guide URL when no target ID exists.
+ */
+export function generateSearchIndex({tracts, surface}) {
+  const hits = tracts.map(tractHit);
+  const index = [...hits, ...deficitHits(tracts), ...parcelHits(surface), ...LESSONS.map(({id, title}) => ({
+    k: 'lesson', id, t: title,
+  }))];
+  const json = JSON.stringify(index);
+  const bytes = Buffer.byteLength(json);
+  if (bytes >= MAX_BYTES) throw Error('Hodos search index exceeds its byte budget: ' + bytes);
+  return json;
+}

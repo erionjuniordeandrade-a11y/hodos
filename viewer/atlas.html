@@ -23,7 +23,7 @@
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="manifest" href="./site.webmanifest">
 <link rel="preload" as="font" type="font/woff2" href="./vendor/fonts/archivo-latin.woff2" crossorigin>
-<link rel="stylesheet" href="./tokens.css"><link rel="stylesheet" href="./hodos.css">
+<link rel="stylesheet" href="./tokens.css"><link rel="stylesheet" href="./hodos.css"><link rel="stylesheet" href="./quick_search.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/","three-mesh-bvh":"./vendor/three-mesh-bvh.js","camera-controls":"./vendor/camera-controls.js"}}</script>
 <!-- The extra attribute keeps Cloudflare Pages from moving these into HTTP Link
      headers, where imports can resolve before this document's import map exists. -->
@@ -65,6 +65,7 @@
 <link rel="modulepreload" data-document-preload href="./vendor/addons/loaders/DRACOLoader.js">
 <link rel="modulepreload" data-document-preload href="./vendor/addons/utils/BufferGeometryUtils.js">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Person","@id":"https://hodosatlas.com/#erion","name":"Dr. Erion de Andrade","honorificPrefix":"Dr.","jobTitle":"Neurosurgeon","url":"https://www.dreriondeandrade.com.br/"},{"@type":"WebApplication","name":"Hodos · The atlas and lessons","url":"https://hodosatlas.com/atlas","applicationCategory":"EducationalApplication","operatingSystem":"Any (web browser)","isAccessibleForFree":true,"author":{"@id":"https://hodosatlas.com/#erion"}},{"@type":"LearningResource","name":"Hodos · The atlas and lessons","url":"https://hodosatlas.com/atlas","description":"Brain networks and white matter tracts for intra-axial surgery. An interactive anatomy coursebook for neurosurgical residents.","learningResourceType":"Interactive reference atlas","isAccessibleForFree":true,"author":{"@id":"https://hodosatlas.com/#erion"}}]}</script>
+<script type="module" src="./quick_search.js"></script>
 </head><body data-mode="library">
 <a class="skip-link" href="#atlasControls">Skip to atlas controls</a>
 <header class="studio-header"><a class="brand" href="./index.html" title="Brain networks and white matter tracts for intra-axial surgery"><svg class="brand-mark" viewBox="0 0 64 64" width="28" height="28" aria-hidden="true" focusable="false"><path d="M10 46 C 24 44, 30 30, 40 24 S 54 16, 56 14" fill="none" stroke-width="4" stroke-linecap="round"/><path class="f" d="M8 40 C 22 40, 28 26, 38 20 S 50 12, 54 10" fill="none" stroke-width="3" stroke-linecap="round"/><path class="f" d="M12 52 C 26 50, 34 36, 44 30 S 56 22, 58 20" fill="none" stroke-width="3" stroke-linecap="round"/><circle class="n" cx="10" cy="46" r="5"/><circle class="n" cx="40" cy="24" r="5"/><circle class="d" cx="56" cy="14" r="5"/></svg><span class="brand-name">Hodos <small>NETWORKS &amp; TRACTS</small></span></a>
@@ -73,9 +74,14 @@
 <main>
   <h1 class="sr-only">Learn the white matter you operate through.</h1>
   <section id="anatomySearch" class="anatomy-search" aria-label="Find anatomy" hidden>
-    <label for="pathwayFilter">Find anatomy</label>
-    <div class="search-field"><input id="pathwayFilter" type="search" placeholder="Search tract, parcel, network, or artery (e.g. arcuate, 44, Broca, MCA, default mode)" aria-controls="anatomyResults" autocomplete="off" disabled><button type="button" id="clearAnatomySearch">Clear search</button></div>
+    <div class="quick-lookup-head atlas-lookup-head">
+      <label for="pathwayFilter">Find anatomy</label>
+      <a href="./tracts.html">All tract sheets</a>
+    </div>
+    <div class="search-field"><input id="pathwayFilter" type="search" placeholder="Try abulia, IFOF, 44, or MCA" aria-controls="quickSearchResults anatomyResults" autocomplete="off"><button type="button" id="clearAnatomySearch">Clear search</button></div>
     <p id="anatomySearchStatus" role="status">Search by name or code, for example arcuate, 44, Broca, MCA or default mode.</p>
+    <p id="quickSearchStatus" class="quick-search-status" role="status" hidden></p>
+    <div id="quickSearchResults" class="quick-results" aria-label="Quick surgical results" hidden></div>
     <div id="anatomyResults" hidden></div>
   </section>
   <div id="atlasWorkspace">

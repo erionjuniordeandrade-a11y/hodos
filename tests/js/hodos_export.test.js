@@ -75,7 +75,24 @@ test('Hodos publishes a complete atlas with working public navigation and attrib
   for(const asset of ['mips.js','mips_content.js','mips.bundle.js','mips.css','corridor_geometry.js','corridor_overlay.js'])assert(receipt.files.some(f=>f.path===asset));
   const sitemap=await readFile(path.join(out,'sitemap.xml'),'utf8');
   const sitemapLocs=[...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1]);
-  assert.equal(sitemapLocs.length,31);
+  const tractFiles=receipt.files.filter(file=>/^tracts\/.+\.html$/.test(file.path));
+  assert.equal(sitemapLocs.length,32+tractFiles.length);
+  assert(sitemapLocs.includes('https://hodosatlas.com/tracts'));
+  assert.deepEqual(sitemapLocs.filter(url=>url.startsWith('https://hodosatlas.com/tracts/')).sort(),
+    tractFiles.map(file=>'https://hodosatlas.com/'+file.path.slice(0,-5)).sort());
+  const tractPage=await readFile(path.join(out,'tracts/ifof.html'),'utf8');
+  assert.match(tractPage,/href="\/tract-page\.css\?v=[a-f0-9]{12}"/);
+  assert.match(tractPage,/href="\/atlas\?tracts=IFOF_L,IFOF_R&amp;view=cinematic"/);
+  assert.doesNotMatch(tractPage,/\sstyle=|<script type="(?:importmap|module)"/);
+  for(const html of [home,atlas]){
+    assert.match(html,/href="\.\/tracts"/);
+    assert.match(html,/href="\.\/quick_search\.css\?v=[a-f0-9]{12}"/);
+    assert.match(html,/src="\.\/quick_search\.bundle\.js\?v=[a-f0-9]{12}"/);
+  }
+  assert.doesNotMatch(atlas,/<input id="pathwayFilter"[^>]*\bdisabled\b/);
+  assert.match(atlas,/id="quickSearchResults"[\s\S]*id="anatomyResults"/);
+  assert((await readFile(path.join(out,'search-index.json'))).length<20_000);
+  assert.doesNotMatch(await readFile(path.join(out,'quick_search.bundle.js'),'utf8'),/from\s*["']|\bTHREE\b/);
   assert(sitemapLocs.includes('https://hodosatlas.com/testing'));
   assert(sitemapLocs.includes('https://hodosatlas.com/labs/awake-sim'));
   assert(sitemapLocs.includes('https://hodosatlas.com/labs/drills'));

@@ -5,6 +5,9 @@ import {gunzipSync} from 'node:zlib';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {generateLessonPages,lessonIdsFromLanding,lessonIdsInCurriculum,rootAbsoluteMarkup,extractSingleElement} from './lesson-pages.mjs';
+import {projectTracts} from './tract-data-projection.mjs';
+import {generateTractPages} from './tract-pages.mjs';
+import {generateSearchIndex} from './search-index.mjs';
 import {resolveDependency,bundleEntries} from './bundle-esm.mjs';
 
 import {modules,supportingFiles} from './hodos-public-assets.mjs';
@@ -45,6 +48,7 @@ function publicHTML(html){
   // so the canonical URL, the wordmark and the sources link all agree.
   // The landing page is the site root; the atlas lives at /atlas (query strings on lesson links survive).
   html=html.replaceAll('href="./lessons.html"','href="./lessons"');
+  html=html.replaceAll('href="./tracts.html"','href="./tracts"');
   html=html.replace(/href="\.\/atlas\.html(\?[^"]*)?"/g,(m,q)=>`href="./atlas${q||''}"`).replaceAll('href="./index.html"','href="./"').replace(/href="\.\/atlas-sources\.html(#[^"]*)?"/g,(m,h)=>`href="./atlas-sources${h||''}"`).replaceAll('href="./case-conference.html"','href="./case-conference"');
   html=html.replace('THIRD_PARTY_NOTICES.md in the source checkout','<a href="./THIRD_PARTY_NOTICES.md">Third-party notices and software licenses</a>');
   html=html.replaceAll('href="./mips.html"','href="./mips"');
@@ -120,6 +124,7 @@ export async function buildHodos({root=repoRoot,out=path.join(root,'dist/hodos')
     {entry:'awake_sim.js',out:'awake_sim.bundle.js'},
     {entry:'landing_hero.js',out:'landing_hero.bundle.js'},
     {entry:'drills.js',out:'drills.bundle.js'},
+    {entry:'quick_search.js',out:'quick_search.bundle.js'},
   ];
   const {outputs:bundledFiles,includedByEntry:bundleIncluded}=await bundleEntries(bundleSpecs,files);
   const bundleOutputs=new Map(bundleSpecs.map(({entry,out})=>[entry,out]));
@@ -163,6 +168,10 @@ export async function buildHodos({root=repoRoot,out=path.join(root,'dist/hodos')
   }
   const lessonPages=generateLessonPages({landingHTML:processedPages.get('index.html'),headerSourceHTML:processedPages.get('atlas-sources.html'),footerSourceHTML:processedPages.get('case-conference.html')});
   for(const [name,html] of lessonPages)add(name,html);
+  const tracts=projectTracts(JSON.parse(files.get('atlas/tracts.json')));
+  const tractPages=generateTractPages({tracts,headerSourceHTML:processedPages.get('atlas-sources.html'),footerSourceHTML:processedPages.get('case-conference.html')});
+  for(const [name,html] of tractPages)add(name,html);
+  add('search-index.json',generateSearchIndex({tracts,surface:JSON.parse(files.get('atlas/surface.json'))}));
   add('THIRD_PARTY_NOTICES.md',(await safeRead(root,'THIRD_PARTY_NOTICES.md')).toString().replaceAll('(viewer/atlas/','(atlas/'));
   add('LICENSE',await safeRead(root,'LICENSE'));
   // The 404 page carries the shared header and colophon (same extraction as the lesson pages) so a
@@ -182,7 +191,8 @@ export async function buildHodos({root=repoRoot,out=path.join(root,'dist/hodos')
   const landingLessonIds=lessonIdsFromLanding(processedPages.get('index.html'));
   if(landingLessonIds.length!==20||landingLessonIds.length!==lessonIds.length||landingLessonIds.some(id=>!lessonIds.includes(id)))throw Error(`Landing lesson ids do not match the lesson data: ${landingLessonIds.join(',')}`);
   const sitemapUrls=[`${SITE_ORIGIN}/`,`${SITE_ORIGIN}/atlas`,`${SITE_ORIGIN}/atlas-sources`,`${SITE_ORIGIN}/case-conference`,`${SITE_ORIGIN}/mips`,`${SITE_ORIGIN}/connections`,`${SITE_ORIGIN}/testing`,`${SITE_ORIGIN}/labs/lesion-lab`,`${SITE_ORIGIN}/labs/awake-sim`,`${SITE_ORIGIN}/labs/drills`,`${SITE_ORIGIN}/lessons`,
-    ...lessonIds.map(id=>`${SITE_ORIGIN}/lessons/${id}`)];
+    ...lessonIds.map(id=>`${SITE_ORIGIN}/lessons/${id}`),
+    ...Array.from(tractPages.keys(),name=>SITE_ORIGIN+'/'+name.slice(0,-5))];
   const sitemapLastmod='2026-12-04';
   add('sitemap.xml',`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`+
     sitemapUrls.map(u=>`  <url><loc>${u}</loc><lastmod>${sitemapLastmod}</lastmod></url>`).join('\n')+`\n</urlset>\n`);

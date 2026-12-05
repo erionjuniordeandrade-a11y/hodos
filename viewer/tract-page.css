@@ -1,0 +1,83 @@
+.tract-page { max-width: var(--measure); }
+.tract-page h1 { margin-bottom: var(--space-md); font-size: clamp(1.9rem, 2vw + 1rem, 3rem); }
+.tract-page a { color: var(--color-accent); }
+.tract-meta, .tract-source, .tract-credit, .tract-quote figcaption {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+.tract-code {
+  display: inline-block;
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius);
+  padding: var(--space-3xs) var(--space-xs);
+  font: 600 var(--text-xs)/1.4 var(--font-outlier);
+  color: var(--color-ink);
+}
+.tract-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-md);
+  margin: var(--space-lg) 0;
+}
+.tract-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+  font-size: var(--text-sm);
+}
+.tract-section, .tract-credit {
+  margin-top: var(--space-xl);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-rule);
+}
+.tract-section > h2, .tract-protocol h3 { margin-top: 0; }
+.tract-protocol + .tract-protocol {
+  border-top: 1px solid var(--color-rule);
+  margin-top: var(--space-lg);
+  padding-top: var(--space-md);
+}
+.tract-protocol h3, .tract-protocol h4 {
+  margin-bottom: var(--space-2xs);
+  font: 600 var(--text-base)/1.4 var(--font-body);
+}
+.tract-tasks li { margin-bottom: var(--space-sm); }
+.tract-tasks p { margin: var(--space-3xs) 0; }
+.tract-quote {
+  margin: var(--space-md) 0;
+  padding-left: var(--space-md);
+  border-left: 1px solid var(--color-rule-2);
+}
+.tract-quote blockquote { margin: 0 0 var(--space-2xs); }
+.tract-quote figcaption { overflow-wrap: anywhere; }
+.tract-lessons li { margin-bottom: var(--space-xs); }
+.tract-page .tract-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-sm);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tract-grid > li {
+  margin: 0;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius);
+}
+.tract-grid h3 { margin: 0 0 var(--space-xs); font: 500 var(--text-md)/1.3 var(--font-display); }
+.tract-page .tract-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3xs);
+  list-style: none;
+  margin: var(--space-xs) 0 0;
+  padding: 0;
+}
+.tract-tags li {
+  margin: 0;
+  padding: var(--space-3xs) var(--space-xs);
+  border-radius: var(--radius);
+  background: var(--color-paper-2);
+  font-size: var(--text-xs);
+  color: var(--color-ink);
+}

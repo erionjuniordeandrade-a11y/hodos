@@ -1,0 +1,94 @@
+.quick-lookup {
+  max-width: 75rem;
+  margin: var(--space-xl) auto;
+  padding: var(--space-md) var(--space-lg);
+  border-block: 1px solid var(--color-rule);
+  background: var(--color-paper-2);
+}
+.quick-lookup-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-xs) var(--space-md);
+  margin-bottom: var(--space-sm);
+}
+.quick-lookup-head label {
+  font: 500 var(--text-lg)/1.2 var(--font-display);
+  color: var(--color-ink);
+}
+.atlas-lookup-head { margin-bottom: var(--space-xs); }
+.atlas-lookup-head label { font: 600 var(--text-sm)/1.4 var(--font-body); }
+.quick-lookup-head a { font-size: var(--text-sm); }
+.quick-lookup input[type="search"] {
+  width: 100%;
+  margin: 0;
+  padding: 0 var(--space-sm);
+  min-height: var(--control-height);
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius);
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+.quick-examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-top: var(--space-sm);
+}
+.quick-examples button, .quick-result-group button {
+  min-height: var(--control-height);
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-ink);
+  font: 500 var(--text-sm)/1.35 var(--font-body);
+}
+.quick-search-status {
+  margin: var(--space-xs) 0 0;
+  color: var(--color-muted);
+  font: 400 var(--text-sm)/1.4 var(--font-body);
+}
+.quick-results {
+  max-height: 20rem;
+  overflow: auto;
+  margin-top: var(--space-xs);
+  overscroll-behavior: contain;
+}
+.quick-result-group { padding: var(--space-xs) 0; }
+.quick-result-group h3 {
+  margin: 0;
+  color: var(--color-muted);
+  font: 600 var(--text-xs)/1.4 var(--font-body);
+}
+.quick-result-group ul { list-style: none; padding: 0; margin: 0; }
+.quick-result-group li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2xs) var(--space-sm);
+  margin: 0;
+  padding: var(--space-xs) 0;
+  border-bottom: 1px solid var(--color-rule);
+  font: 400 var(--text-sm)/1.45 var(--font-body);
+}
+.quick-result-label { flex: 1 1 14rem; min-width: 0; }
+.quick-result-label a, .quick-result-action, .quick-lookup-head a { color: var(--color-accent); }
+.quick-result-label small { display: block; color: var(--color-muted); }
+
+@media (max-width: 760px) {
+  /* Keep Find above the sticky atlas stage and scroll the popover as one panel. */
+  #anatomySearch {
+    z-index: var(--z-sticky-nav);
+    max-height: max(12rem, calc(100dvh - 8rem));
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  #anatomySearch .quick-results, #anatomySearch #anatomyResults {
+    max-height: none;
+    overflow: visible;
+  }
+}
