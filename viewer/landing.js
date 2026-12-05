@@ -70,3 +70,33 @@
   new IntersectionObserver(function(entries){entries.forEach(function(e){if(e.isIntersecting&&!requested){requested=true;video.src=video.getAttribute('data-src');video.load();}});},{rootMargin:'300px 0px'}).observe(video);
   new IntersectionObserver(function(entries){onScreen=entries.some(function(e){return e.isIntersecting});settle();},{threshold:0.3}).observe(video);
 })();
+
+// Returning-resident resume: read local-only lesson progress and turn the primary CTA into a
+// 1-click resume link without adding accounts, telemetry, or extra copy for first-time visitors.
+(function(){
+  var cta=document.getElementById('open');
+  if(!cta)return;
+  var saved=null;
+  try{
+    var raw=localStorage.getItem('tractlab.anatomy.learning.v1');
+    if(raw&&raw.length<50000)saved=JSON.parse(raw);
+  }catch(e){return;}
+  var id=saved&&typeof saved.lastLesson==='string'?saved.lastLesson:'';
+  if(!/^[a-z0-9][a-z0-9-]{0,79}$/.test(id)||!saved.lessons||!saved.lessons[id])return;
+  var titles=Object.create(null);
+  try{
+    var ld=document.querySelector('script[type="application/ld+json"]');
+    var data=ld&&JSON.parse(ld.textContent||'{}');
+    var course=data&&Array.isArray(data['@graph'])&&data['@graph'].find(function(n){return n['@type']==='Course'});
+    if(course&&Array.isArray(course.hasPart)){
+      course.hasPart.forEach(function(p){
+        var m=typeof p.url==='string'&&p.url.match(/\/lessons\/([a-z0-9-]+)$/);
+        if(m&&typeof p.name==='string')titles[m[1]]=p.name;
+      });
+    }
+  }catch(e){}
+  if(!titles[id])return;
+  var base=(cta.getAttribute('href')||'./atlas.html').split('?')[0];
+  cta.setAttribute('href',base+'?lesson='+encodeURIComponent(id));
+  cta.textContent='Continue: '+titles[id];
+})();
