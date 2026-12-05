@@ -8,15 +8,14 @@ import {buildTractSpatialIndex} from './sim/sim_spatial.js';
 import {loadCortexGeometries} from './sim/sim_viewport_cortex.js';
 import {createSurgicalProbes} from './sim/sim_probes.js';
 import {HERO_TRACT_IDS, probeHeroBrain} from './hero_map_probe.js';
-import {createGlassCortexMaterial, makePulse, buildHeroTractMeshes} from './hero_atlas_layers.js';
+import {createHeroCortex, lightHeroStudio, loadInferiorContext, makePulse, buildHeroTractMeshes, styleHeroTracts} from './hero_atlas_layers.js';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
 CameraControls.install({THREE});
 
-const CENTRE = [0, -18, 8];
-const GLASS_PEEL = 0.3;
+const CENTRE = [0, -16, 17];
 const ORBIT_RAD_PER_SEC = 0.1;
 const ORBIT_RESUME_MS = 5000;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -50,13 +49,7 @@ export async function mountHeroAtlas(container, options = {}) {
   controls.mouseButtons.right = CameraControls.ACTION.TRUCK;
   controls.touches.two = CameraControls.ACTION.TOUCH_DOLLY_TRUCK;
 
-  scene.add(new THREE.HemisphereLight(0xe9edf5, 0x1b2230, 0.9));
-  const key = new THREE.DirectionalLight(0xfff3e6, 2.2);
-  key.position.set(-200, 120, 260);
-  const rim = new THREE.DirectionalLight(0xbcd8ff, 1.1);
-  rim.position.set(200, -180, 120);
-  scene.add(key, rim);
-
+  const shadow = lightHeroStudio(scene, renderer);
   const brain = new THREE.Group();
   const tractGroup = new THREE.Group();
   scene.add(brain, tractGroup);
@@ -65,8 +58,8 @@ export async function mountHeroAtlas(container, options = {}) {
   const pulse = makePulse();
   scene.add(pulse.group);
 
-  const cortexUniforms = {uPeel: {value: 0}};
-  const shells = [];
+  let cortexLayer;
+  let inferiorContext;
   const tractMeshes = new Map();
   let spatialIndex = null;
   let tractsJson = null;
@@ -95,7 +88,7 @@ export async function mountHeroAtlas(container, options = {}) {
   const centre = new THREE.Vector3(...CENTRE);
   const fitDistance = () => {
     const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    return Math.max(235 / (2 * t), 215 / (2 * t * Math.max(camera.aspect, 0.3)));
+    return Math.max(260 / (2 * t), 230 / (2 * t * Math.max(camera.aspect, 0.3)));
   };
   function frame(animate) {
     const d = fitDistance();
@@ -144,19 +137,9 @@ export async function mountHeroAtlas(container, options = {}) {
   renderer.domElement.addEventListener('wheel', onWheel, {passive: false});
 
   // ---- peel and tract styling ------------------------------------------------------------------
-  const ease = (t) => t * t * (3 - 2 * t);
   function applyPeel() {
-    const glass = peel > 0.001;
-    cortexUniforms.uPeel.value = ease(clamp(peel, 0, 1));
-    for (const mesh of shells) {
-      if (mesh.material.transparent !== glass) {
-        mesh.material.transparent = glass;
-        mesh.material.depthWrite = !glass;
-        mesh.material.needsUpdate = true;
-      }
-      mesh.renderOrder = glass ? 1 : 0;
-    }
-    applyTractStyle();
+    cortexLayer?.setPeel(peel);
+    renderer.shadowMap.needsUpdate = true;
     needsRender = true;
   }
   const onReducedMotionChange = () => {
@@ -169,16 +152,6 @@ export async function mountHeroAtlas(container, options = {}) {
     needsRender = true;
   };
   reduced.addEventListener?.('change', onReducedMotionChange);
-  function applyTractStyle() {
-    const reveal = ease(clamp(peel / 0.6, 0, 1));
-    for (const [id, entry] of tractMeshes) {
-      const on = highlighted === id;
-      const base = 0.18 + 0.72 * reveal;
-      entry.material.opacity = highlighted ? (on ? 1 : base * 0.18) : base;
-      entry.mesh.renderOrder = on ? 4 : 2;
-      entry.mesh.visible = reveal > 0.01;
-    }
-  }
   function setPeel(value) {
     peelTarget = clamp(Number(value) || 0, 0, 1);
     if (reduced.matches) { peel = peelTarget; applyPeel(); }
@@ -188,7 +161,7 @@ export async function mountHeroAtlas(container, options = {}) {
   function highlightTract(id) {
     highlighted = id && tractMeshes.has(id) ? id : null;
     if (highlighted && peelTarget < 0.55) setPeel(0.6);
-    applyTractStyle();
+    styleHeroTracts(tractMeshes, highlighted);
     needsRender = true;
     emit({type: 'highlight', tractId: highlighted});
   }
@@ -200,18 +173,26 @@ export async function mountHeroAtlas(container, options = {}) {
   function pickAt(clientX, clientY) {
     const rect = renderer.domElement.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
-    ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    if (!cortexLayer) return null;
+    const {width, height} = renderer.domElement;
+    const x = clamp(Math.floor((clientX - rect.left) * width / rect.width), 0, width - 1);
+    const y = clamp(height - 1 - Math.floor((clientY - rect.top) * height / rect.height), 0, height - 1);
+    ndc.set((x + 0.5) * 2 / width - 1, (y + 0.5) * 2 / height - 1);
     raycaster.setFromCamera(ndc, camera);
-    if (peel >= GLASS_PEEL) {
-      const meshes = [...tractMeshes.values()].filter((e) => e.mesh.visible).map((e) => e.mesh);
-      const hit = raycaster.intersectObjects(meshes, false)[0];
-      if (hit) {
-        return {kind: 'tract', point: hit.point.clone(), normal: raycaster.ray.direction.clone().negate(), tractId: hit.object.userData.tractId};
-      }
+    raycaster.firstHitOnly = peel === 1;
+    const tract = peel > 0 ? raycaster.intersectObjects(tractGroup.children, false)
+      .find(hit => cortexLayer.tractPlane.distanceToPoint(hit.point) >= 0) : null;
+    raycaster.firstHitOnly = peel === 0 || peel === 1;
+    const hits = raycaster.intersectObjects(cortexLayer.shells, false);
+    const solid = cortexLayer.visibleHit(hits, tract, peel, renderer, camera, x, y);
+    if (tract && (!solid || tract.distance < solid.distance)) {
+      if (inferiorContext?.occludes(tract, raycaster)) return null;
+      return {kind: 'tract', point: tract.point, normal: raycaster.ray.direction.clone().negate(), tractId: tract.object.userData.tractId};
     }
-    const hit = raycaster.intersectObjects(shells, false)[0];
-    if (!hit) return null;
-    return {kind: 'cortex', point: hit.point.clone(), normal: hit.face ? hit.face.normal.clone() : new THREE.Vector3(0, 0, 1), tractId: null};
+    // Keep the ghost available to the probe through an empty opening.
+    const surface = solid || hits[0];
+    if (inferiorContext?.occludes(surface, raycaster)) return null;
+    return surface ? {kind: 'cortex', point: surface.point, normal: surface.face.normal, tractId: null} : null;
   }
 
   function runProbe(point3, preferTractId = null) {
@@ -307,7 +288,7 @@ export async function mountHeroAtlas(container, options = {}) {
     return {
       ready, mode, probeMode, amplitudeMa, peel: Math.round(peel * 1000) / 1000, peelTarget,
       highlightedTract: highlighted, tractCount: tractMeshes.size, tractIds: [...tractMeshes.keys()],
-      vertexCounts: shells.map((m) => m.geometry.attributes.position.count), spatialIndexReady: Boolean(spatialIndex),
+      vertexCounts: cortexLayer?.shells.map(m => m.geometry.attributes.position.count) ?? [], spatialIndexReady: Boolean(spatialIndex),
       orbiting: mode === 'explore' && !reduced.matches && performance.now() - orbitPausedAt > ORBIT_RESUME_MS,
       cameraPos: camera.position.toArray().map((n) => Math.round(n * 10) / 10), frames,
       lastProbe: lastProbe && {outcome: lastProbe.outcome, tractId: lastProbe.tractId, deficit: lastProbe.deficit ?? null, mode: lastProbe.mode},
@@ -366,7 +347,9 @@ export async function mountHeroAtlas(container, options = {}) {
     el.removeEventListener('pointerleave', onPointerLeave);
     for (const entry of tractMeshes.values()) { entry.mesh.geometry.disposeBoundsTree?.(); entry.mesh.geometry.dispose(); entry.material.dispose(); }
     tractMeshes.clear();
-    for (const mesh of shells) { mesh.geometry.disposeBoundsTree?.(); mesh.geometry.dispose(); mesh.material.dispose(); }
+    cortexLayer?.dispose();
+    inferiorContext?.dispose();
+    shadow.dispose();
     probes.dispose();
     pulse.group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
     controls.dispose();
@@ -389,12 +372,16 @@ export async function mountHeroAtlas(container, options = {}) {
     const cortex = await loadCortexGeometries({resolvedAssetRoot: root, resolvedDracoPath: draco});
     cortex.draco.dispose();
     if (disposed) return controller;
-    for (const [name, geo] of [['L', cortex.leftGeo], ['R', cortex.rightGeo]]) {
-      const mesh = new THREE.Mesh(geo, createGlassCortexMaterial(cortexUniforms));
-      mesh.name = `hero-cortex-${name}`;
-      brain.add(mesh);
-      shells.push(mesh);
-    }
+    cortexLayer = createHeroCortex(brain, [cortex.leftGeo, cortex.rightGeo]);
+    applyPeel();
+    // Optional context must never delay Explore or Map, including on a missing asset.
+    loadInferiorContext(root).then(context => {
+      if (disposed) { context.dispose(); return; }
+      inferiorContext = context;
+      scene.add(context.scene);
+      renderer.shadowMap.needsUpdate = true;
+      needsRender = true;
+    }).catch(error => console.warn('Hero inferior context unavailable', error.message));
     frame(false);
     ready = true;
     start();
@@ -405,7 +392,7 @@ export async function mountHeroAtlas(container, options = {}) {
     tractsJson = json;
     tractsBinBuffer = bin;
     spatialIndex = buildTractSpatialIndex(json, bin, HERO_TRACT_IDS);
-    for (const [id, entry] of buildHeroTractMeshes(json, bin, tractGroup)) tractMeshes.set(id, entry);
+    for (const [id, entry] of buildHeroTractMeshes(json, bin, tractGroup, cortexLayer.tractPlane)) tractMeshes.set(id, entry);
     applyPeel();
     onReady?.({controller, tractsJson, tractsBinBuffer, spatialIndex});
     return controller;
