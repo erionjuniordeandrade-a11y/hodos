@@ -1,9 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFile} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
 import {LESSONS} from '../../viewer/lesson_content.js';
+import {expandHtmlIncludes} from '../../scripts/build-hodos.mjs';
 
-const html=readFileSync(new URL('../../viewer/index.html',import.meta.url),'utf8');
+const viewer=fileURLToPath(new URL('../../viewer/',import.meta.url));
+const source=await readFile(new URL('../../viewer/index.html',import.meta.url),'utf8');
+const html=await expandHtmlIncludes(viewer,source,'index.html');
 const ctaId='motor-cst';
 
 test('landing duration copy matches lesson metadata and never says "ten minutes"',()=>{

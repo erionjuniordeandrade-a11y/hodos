@@ -7,7 +7,7 @@ export function addPublicHeaders(files, keyed, add) {
   // block is inert data, not a JavaScript/module/importmap MIME type, so CSP's script-src never
   // applies to it and it needs no hash; every other bare <script> still does.
   const isLdJson=attributes=>/\btype\s*=\s*(['"])application\/ld\+json\1/i.test(attributes);
-  for(const name of ['index.html','atlas-sources.html','case-conference.html','connections.html','testing.html'])
+  for(const name of ['atlas-sources.html','case-conference.html','connections.html','testing.html'])
     for(const tag of files.get(name).toString().matchAll(/<script(?![^>]*\bsrc=)([^>]*)>/gi))
       if(!isLdJson(tag[1]))throw Error(`Inline script in ${name} needs a CSP hash`);
   const inlineScripts=[...files.get('atlas.html').toString().matchAll(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/gi)].filter(m=>!isLdJson(m[1])).map(m=>m[2]);
@@ -18,6 +18,10 @@ export function addPublicHeaders(files, keyed, add) {
   if(labInline.length!==1||labInline[0]!==inlineScripts[0])throw Error('The lesion lab must use the same single import map as the atlas');
   const simInline=[...files.get('labs/awake-sim.html').toString().matchAll(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/gi)].filter(m=>!isLdJson(m[1])).map(m=>m[2]);
   if(simInline.length!==1||simInline[0]!==inlineScripts[0])throw Error('The awake simulator must use the same single import map as the atlas');
+  for(const [name,label] of [['index.html','The landing page'],['labs/drills.html','The surgical puzzles']]){
+    const inline=[...files.get(name).toString().matchAll(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/gi)].filter(m=>!isLdJson(m[1])).map(m=>m[2]);
+    if(inline.length!==1||inline[0]!==inlineScripts[0])throw Error(`${label} must use the same single import map as the atlas`);
+  }
   const scriptHashes=inlineScripts.map(s=>`'sha256-${createHash('sha256').update(s).digest('base64')}'`);
   // Cloudflare Web Analytics (auto-injected beacon) is the only third-party script allowed; it is
   // the site's usage signal and carries no user identity beyond Cloudflare's own privacy terms.

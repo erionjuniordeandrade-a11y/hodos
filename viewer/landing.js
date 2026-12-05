@@ -19,10 +19,12 @@
   var fallbackSrc=video.getAttribute(narrow?'data-src-narrow':'data-src');
   var src=(av1Supported&&av1Src)||fallbackSrc;
   if(!src)return;
-  var userPaused=false, onScreen=true, ready=false, ended=false;
+  var userPaused=false, onScreen=true, ready=false, ended=false, atlasOwnsHero=false;
+  // The live 3D brain replaces the still and the film: stop the video and retire its control.
+  document.addEventListener('hodos:hero-atlas-live',function(){atlasOwnsHero=true;userPaused=true;ended=true;video.pause();toggle.hidden=true;});
   var label=function(){var playing=!video.paused;toggle.textContent=ended?'Replay':playing?'Pause the walkthrough':'Play the walkthrough';toggle.setAttribute('aria-pressed',String(playing));};
   var settle=function(){if(!ready||ended)return;if(!userPaused&&onScreen&&!reduced.matches){var p=video.play();if(p&&p.catch)p.catch(function(){});}else video.pause();label();};
-  video.addEventListener('canplay',function(){if(ready)return;ready=true;video.parentNode.classList.add('is-live');toggle.hidden=false;settle();},{once:true});
+  video.addEventListener('canplay',function(){if(ready||atlasOwnsHero)return;ready=true;video.parentNode.classList.add('is-live');toggle.hidden=false;settle();},{once:true});
   video.addEventListener('play',label);video.addEventListener('pause',label);
   video.addEventListener('ended',function(){ended=true;label();});
   toggle.addEventListener('click',function(){if(ended){ended=false;userPaused=false;video.currentTime=0;}else userPaused=!video.paused;settle();});

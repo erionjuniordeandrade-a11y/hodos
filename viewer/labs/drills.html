@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><base href="/"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>90-second surgical puzzles · Hodos</title>
+<meta name="author" content="Dr. Erion de Andrade">
+<meta name="description" content="Six fictional mid-operation decisions on reference HCP1065 white matter. Educational draft, not a clinical tool.">
+<link rel="canonical" href="https://hodosatlas.com/labs/drills">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Hodos"><meta property="og:title" content="90-second surgical puzzles · Hodos"><meta property="og:description" content="Six fictional mid-operation decisions on group HCP1065 anatomy and a synthetic shifted-tract model."><meta property="og:url" content="https://hodosatlas.com/labs/drills"><meta property="og:image" content="https://hodosatlas.com/brand/og/testing.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Hodos surgical puzzle: a resection cavity over a 3D reference brain with white matter bundles.">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="90-second surgical puzzles · Hodos"><meta name="twitter:description" content="Six fictional mid-operation decisions on group HCP1065 anatomy."><meta name="twitter:image" content="https://hodosatlas.com/brand/og/testing.jpg">
+<meta name="theme-color" content="#1E2227"><link rel="icon" href="./favicon.ico" sizes="32x32"><link rel="icon" href="./brand/hodos-favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="./apple-touch-icon.png"><link rel="manifest" href="./site.webmanifest">
+<link rel="preload" as="font" type="font/woff2" href="./vendor/fonts/archivo-latin.woff2" crossorigin>
+<link rel="stylesheet" href="./tokens.css"><link rel="stylesheet" href="./hodos.css"><link rel="stylesheet" href="./drills.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/","three-mesh-bvh":"./vendor/three-mesh-bvh.js","camera-controls":"./vendor/camera-controls.js"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Person","@id":"https://hodosatlas.com/#erion","name":"Dr. Erion de Andrade","honorificPrefix":"Dr.","jobTitle":"Neurosurgeon","url":"https://www.dreriondeandrade.com.br/"},{"@type":"LearningResource","name":"90-second surgical puzzles · Hodos","url":"https://hodosatlas.com/labs/drills","description":"Six fictional mid-operation decisions on group HCP1065 anatomy with synthetic outcome estimates. Educational draft, not a clinical tool.","learningResourceType":"Interactive clinical drill","isAccessibleForFree":true,"author":{"@id":"https://hodosatlas.com/#erion"}}]}</script>
+</head><body class="drills-page" data-phase="prompt" data-mode="practice">
+<a class="skip-link" href="./labs/drills#drillsMain">Skip to the puzzle</a>
+<header class="studio-header"><a class="brand" href="./index.html"><img src="./brand/hodos-mark.svg" width="28" height="28" alt=""><span class="brand-name">Hodos <small>NETWORKS &amp; TRACTS</small></span></a><nav aria-label="Site"><a href="./atlas.html">Atlas &amp; lessons</a><a href="./labs/lesion-lab.html">Lesion &amp; testing</a><a href="./labs/drills.html" aria-current="page" aria-label="90-Sec Surgical Puzzles">90-Sec Surgical Puzzles</a><a href="./case-conference.html"><span class="nav-long">Case Conference</span><span class="nav-short">Cases</span></a></nav></header>
+<main id="drillsMain" class="drills-main" tabindex="-1">
+<section class="drills-bar" aria-label="Puzzle controls">
+<nav class="drills-pillars" aria-label="Lesion and testing views"><a href="./testing.html">2D Map</a><a href="./labs/lesion-lab.html">Lesion Lab</a><a href="./labs/awake-sim.html">Awake Sim</a><a href="./labs/drills.html" aria-current="page">90-Sec Puzzles</a></nav>
+<div class="drills-switch" id="puzzleSwitch" role="group" aria-label="Puzzle number"><button type="button" data-puzzle="1" aria-pressed="true">#1</button><button type="button" data-puzzle="2" aria-pressed="false">#2</button><button type="button" data-puzzle="3" aria-pressed="false">#3</button><button type="button" data-puzzle="4" aria-pressed="false">#4</button><button type="button" data-puzzle="5" aria-pressed="false">#5</button><button type="button" data-puzzle="6" aria-pressed="false">#6</button></div>
+<div class="drills-bar-actions"><label class="drills-field drills-level" for="trainingLevelSelect">Training level · optional, anonymous<select id="trainingLevelSelect"><option value="unprovided" selected>Prefer not to say</option><option value="medical_student">Medical student</option><option value="junior-resident">Junior resident</option><option value="senior-resident">Senior resident</option><option value="fellow">Fellow</option><option value="attending">Attending</option></select></label><button type="button" id="benchmarkModeBtn" class="drills-btn" aria-pressed="false">6-Puzzle Benchmark</button><button type="button" id="openQrBtn" class="drills-btn" aria-haspopup="dialog" aria-controls="qrDialog">Tumor Board QR</button><span class="drills-draft">Educational draft · HCP1065</span></div>
+</section>
+<div class="drills-workspace" id="drillsWorkspace">
+<section class="drills-stage" data-surface="dark" aria-label="3D surgical field">
+<div id="drillsCanvas" class="drills-canvas"></div>
+<p id="drillsStageTitle" class="drills-stage-title"></p>
+<p id="drillsEcogChip" class="drills-ecog-chip" data-state="IDLE" hidden></p>
+<button type="button" id="drillsResetView" class="drills-btn drills-reset">Reset view</button>
+<p class="drills-stage-hint">Drag to orbit · Ctrl or Cmd with scroll zooms</p>
+<div id="drillsViewStatus" class="drills-status" role="status" aria-live="polite"><span id="drillsViewStatusText">Loading HCP S1200 cortex and HCP1065 tractography…</span><button type="button" id="drillsRetryBtn" class="drills-btn" hidden>Retry 3D scene</button></div>
+<ul id="drillsLegend" class="drills-legend" aria-label="Tract legend" hidden><li data-k="prior">Group atlas prior</li><li data-k="patient">This patient</li><li data-k="threat">Threatened</li></ul>
+</section>
+<aside class="drills-drawer" id="drillsDrawer" aria-label="Clinical decision">
+<section id="promptPanel" class="drills-panel" aria-labelledby="promptTitle">
+<p id="promptKicker" class="drills-kicker"></p>
+<h1 id="promptTitle" class="drills-title" tabindex="-1"></h1>
+<p id="promptStem" class="drills-stem"></p>
+<dl class="drills-facts"><div><dt>Task</dt><dd id="promptTask"></dd></div><div><dt>ECoG</dt><dd id="promptEcog"></dd></div><div><dt>EoR so far</dt><dd id="promptEor"></dd></div></dl>
+<blockquote id="promptUtterance" class="drills-utterance"></blockquote>
+<p class="drills-ask" id="promptAsk">What is your next move? Press 1 to 4.</p>
+<div id="choiceList" class="drills-choices" role="group" aria-label="Decision options"></div>
+</section>
+<section id="revealPanel" class="drills-panel" aria-labelledby="revealTitle" hidden>
+<p class="drills-kicker" id="revealKicker">Decision made</p>
+<h2 id="revealTitle" class="drills-title" tabindex="-1">Reveal</h2>
+<p id="revealVerdict" class="drills-stem"></p>
+<p id="revealShift" class="drills-note"></p>
+<div class="drills-score" aria-label="Score against the oracle and the atlas">
+<div class="drills-score-row" data-who="you"><span>Your choice</span><span class="drills-bar-track"><svg aria-hidden="true" viewBox="0 0 100 6" preserveAspectRatio="none"><rect id="scoreYouBar" x="0" y="0" width="0" height="6"></rect></svg></span><output id="scoreYou">0.00</output></div>
+<div class="drills-score-row" data-who="oracle"><span>Exact oracle</span><span class="drills-bar-track"><svg aria-hidden="true" viewBox="0 0 100 6" preserveAspectRatio="none"><rect id="scoreOracleBar" x="0" y="0" width="100" height="6"></rect></svg></span><output id="scoreOracle">1.00</output></div>
+<div class="drills-score-row" data-who="atlas"><span>Atlas only</span><span class="drills-bar-track"><svg aria-hidden="true" viewBox="0 0 100 6" preserveAspectRatio="none"><rect id="scoreAtlasBar" x="0" y="0" width="0" height="6"></rect></svg></span><output id="scoreAtlas">0.00</output></div>
+</div>
+<p id="scoreNote" class="drills-note"></p>
+<h3 class="drills-sub">Lived outcome</h3>
+<div class="drills-outcome"><div><h4>Day 7</h4><p id="day7Text"></p></div><div><h4>Month 6</h4><p id="month6Text"></p></div></div>
+<p id="outcomeProb" class="drills-note"></p>
+<blockquote id="livedSim" class="drills-utterance"></blockquote>
+<h3 class="drills-sub">Outcome sculptor</h3>
+<div class="drills-sculptor">
+<label for="sculptDepthRange">Extra depth <output id="sculptDepthValue" for="sculptDepthRange">0 mm</output></label>
+<input id="sculptDepthRange" type="range" min="-5" max="10" step="0.5" value="0">
+<div class="drills-sculpt-scale" aria-hidden="true"><span>Conservative</span><span>Aggressive</span></div>
+<p id="sculptRisk" class="drills-risk" data-level="safe"></p>
+<dl class="drills-facts"><div><dt>EoR</dt><dd id="sculptEor"></dd></div><div><dt>Day 7</dt><dd id="sculptDay7"></dd></div><div><dt>Month 6</dt><dd id="sculptMonth6"></dd></div></dl>
+<p id="sculptThreatened" class="drills-note"></p>
+</div>
+<p id="takeaway" class="drills-takeaway"></p>
+<div class="drills-nav"><button type="button" id="nextPuzzleBtn" class="drills-btn drills-btn-primary">Next puzzle →</button></div>
+</section>
+<section id="benchmarkPanel" class="drills-panel" aria-labelledby="benchmarkTitle" hidden>
+<p class="drills-kicker">Hodos-Bench · blind</p>
+<h2 id="benchmarkTitle" class="drills-title" tabindex="-1">Six-puzzle summary</h2>
+<p id="benchmarkMean" class="drills-stem"></p>
+<div class="drills-score" aria-label="Benchmark references">
+<div class="drills-score-row" data-who="you"><span>You</span><span class="drills-bar-track"><svg aria-hidden="true" viewBox="0 0 100 6" preserveAspectRatio="none"><rect id="benchYouBar" x="0" y="0" width="0" height="6"></rect></svg></span><output id="benchYou">0.00</output></div>
+<div class="drills-score-row" data-who="info"><span>Bayesian info-gain</span><span class="drills-bar-track"><svg aria-hidden="true" viewBox="0 0 100 6" preserveAspectRatio="none"><rect id="benchInfoBar" x="0" y="0" width="76" height="6"></rect></svg></span><output id="benchInfo">0.76</output></div>
+<div class="drills-score-row" data-who="oracle"><span>Exact oracle</span><span class="drills-bar-track"><svg aria-hidden="true" viewBox="0 0 100 6" preserveAspectRatio="none"><rect id="benchOracleBar" x="0" y="0" width="100" height="6"></rect></svg></span><output id="benchOracle">1.00</output></div>
+<div class="drills-score-row" data-who="atlas"><span>Atlas only</span><span class="drills-bar-track"><svg aria-hidden="true" viewBox="0 0 100 6" preserveAspectRatio="none"><rect id="benchAtlasBar" x="0" y="0" width="0" height="6"></rect></svg></span><output id="benchAtlas">0.00</output></div>
+</div>
+<ol id="benchmarkRows" class="drills-bench-rows"></ol>
+<div class="drills-nav"><button type="button" id="exportBenchmarkBtn" class="drills-btn drills-btn-primary">Export benchmark JSON</button><button type="button" id="restartBenchmarkBtn" class="drills-btn">Restart</button></div>
+</section>
+<footer class="drills-foot"><p>Educational draft, not a clinical tool. Fictional teaching cases with synthetic outcome estimates. Group HCP1065 reference, not this patient. Data: HCP S1200 surface, HCP-MMP1 parcels, HCP1065 sampled tractography.</p><p><a href="./atlas-sources.html">Atlas sources and use terms</a> · <a href="./atlas-sources.html#privacy">Privacy</a> · <a href="mailto:erion.andrade@santacasa.org.br?subject=Hodos%20feedback">Email a correction</a> · <a href="https://github.com/erionjuniordeandrade-a11y/hodos/issues/new" target="_blank" rel="noopener">Report an error</a></p><p class="creator-credit">Created by <a href="https://www.dreriondeandrade.com.br/" target="_blank" rel="noopener noreferrer"><strong>Dr. Erion de Andrade</strong></a></p></footer>
+</aside>
+</div>
+<p id="drillsAnnounce" class="sr-only" role="status" aria-live="polite"></p>
+</main>
+<dialog id="qrDialog" class="drills-dialog" aria-labelledby="qrTitle"><div class="drills-dialog-card">
+<header><h2 id="qrTitle">Tumor board challenge</h2><button type="button" id="closeQrBtn" class="drills-btn">Close</button></header>
+<p class="drills-note">Scan to open this exact puzzle and seed on any device. Nothing is stored; the link carries the whole challenge.</p>
+<div id="qrSvgHost" class="drills-qr" role="img" aria-label="QR code for this puzzle"></div>
+<p id="qrUrlText" class="drills-url"></p>
+<div class="drills-nav"><button type="button" id="copyQrLinkBtn" class="drills-btn drills-btn-primary">Copy link</button><span id="qrCopyStatus" class="drills-note" role="status" aria-live="polite"></span></div>
+</div></dialog>
+<noscript><p class="drills-noscript">JavaScript and WebGL are required for the interactive surgical puzzles.</p></noscript>
+<script type="module" src="./drills.js"></script></body></html>

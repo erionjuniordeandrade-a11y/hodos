@@ -1,0 +1,154 @@
+/* 90-second surgical puzzles: the Lesion Lab and Awake Sim canvas grammar.
+ * One slim bar, a full-height 3D field on the left, one calm 400 px clinical drawer on the right.
+ * Colour is meaning only: DEC families for tracts, amber for afterdischarge, crimson for harm. */
+
+.drills-page{height:100svh;overflow:hidden;display:flex;flex-direction:column;background:var(--color-paper);color:var(--color-ink)}
+.drills-page [hidden]{display:none!important}
+.drills-page *{box-sizing:border-box}
+.drills-main{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;max-width:none;margin:0;padding:0;outline:none}
+.drills-noscript{margin:var(--space-xl) var(--page-gutter)}
+
+/* ---- Slim bar ---- */
+.drills-bar{flex:none;min-height:42px;padding:4px 18px;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-xs) var(--space-md);
+  background:var(--color-paper);border-bottom:1px solid var(--color-rule)}
+.drills-pillars{display:flex;gap:var(--space-md)}
+.drills-pillars a{display:inline-flex;align-items:center;min-height:30px;font-size:11px;font-weight:600;color:var(--color-muted);text-decoration:none;border-bottom:2px solid transparent}
+.drills-pillars a:hover{color:var(--color-ink)}
+.drills-pillars a[aria-current=page]{color:var(--color-ink);border-bottom-color:var(--color-ink)}
+.drills-switch{display:inline-flex}
+.drills-switch button{min-width:34px;min-height:30px;padding:0 var(--space-xs);border:1px solid var(--color-rule-2);border-radius:0;margin-left:-1px;
+  background:var(--color-control);color:var(--color-muted);font:600 11px/1 var(--font-outlier);cursor:pointer}
+.drills-switch button:first-child{margin-left:0;border-top-left-radius:var(--radius);border-bottom-left-radius:var(--radius)}
+.drills-switch button:last-child{border-top-right-radius:var(--radius);border-bottom-right-radius:var(--radius)}
+.drills-switch button[aria-pressed=true]{background:var(--color-ink);border-color:var(--color-ink);color:var(--color-paper);position:relative;z-index:1}
+.drills-switch button[data-done=true]:not([aria-pressed=true]){color:var(--color-dec-association);border-color:var(--color-dec-association)}
+.drills-bar-actions{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-xs)}
+.drills-btn{min-height:30px;padding:0 var(--space-sm);border:1px solid var(--color-rule-2);border-radius:var(--radius);background:var(--color-control);
+  color:var(--color-ink);font:600 11px/1 var(--font-body);cursor:pointer;white-space:nowrap}
+.drills-btn:hover:not(:disabled){background:var(--color-control-hover)}
+.drills-btn:disabled{opacity:.4;cursor:not-allowed}
+.drills-btn[aria-pressed=true]{background:var(--color-ink);border-color:var(--color-ink);color:var(--color-paper)}
+.drills-btn-primary{min-height:40px;background:var(--color-ink);border-color:var(--color-ink);color:var(--color-paper);font-size:var(--text-sm)}
+.drills-btn-primary:hover:not(:disabled){background:var(--color-accent-strong)}
+.drills-draft{padding:3px 9px;border:1px solid var(--color-rule-2);border-radius:var(--radius);background:var(--color-paper-2);color:var(--color-ink);font-size:10px;font-weight:600}
+.drills-page :is(a,button,input,select,summary,[tabindex]):focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+
+/* ---- Workspace ---- */
+.drills-workspace{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(380px,27.8vw,410px);background:var(--color-stage);overflow:hidden}
+.drills-stage{position:relative;min-width:0;min-height:0;background:var(--color-plate);overflow:hidden;isolation:isolate}
+.drills-canvas{position:absolute;inset:0}
+.drills-canvas canvas{display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab}
+.drills-canvas canvas:active{cursor:grabbing}
+.drills-stage-title{position:absolute;z-index:3;top:12px;left:14px;margin:0;padding:5px 10px;max-width:min(26rem,calc(100% - 28px));
+  font-size:11px;font-weight:600;color:var(--color-ink);pointer-events:none;
+  background:color-mix(in srgb,var(--color-plate) 72%,transparent);border:1px solid color-mix(in srgb,var(--color-rule-2) 55%,transparent);border-radius:var(--radius)}
+.drills-ecog-chip{position:absolute;z-index:3;top:12px;right:14px;margin:0;padding:5px 10px;font:700 11px/1 var(--font-outlier);letter-spacing:.04em;pointer-events:none;
+  border:1px solid var(--color-corridor-a);border-radius:var(--radius);color:var(--color-ink);background:color-mix(in srgb,var(--color-corridor-a) 22%,var(--color-plate));animation:drills-pulse 1.1s ease-in-out infinite}
+.drills-reset{position:absolute;z-index:3;left:14px;bottom:14px}
+.drills-stage-hint{position:absolute;z-index:3;left:14px;bottom:48px;margin:0;font-size:10px;color:var(--color-muted);pointer-events:none}
+.drills-status{position:absolute;z-index:6;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 16px;
+  border:1px solid var(--color-rule-2);border-radius:var(--radius);background:color-mix(in srgb,var(--color-plate) 92%,transparent);font-size:var(--text-sm);text-align:center}
+.drills-legend{position:absolute;z-index:3;right:14px;bottom:14px;margin:0;padding:6px 10px;list-style:none;display:flex;gap:var(--space-md);font-size:10px;color:var(--color-muted);
+  background:color-mix(in srgb,var(--color-plate) 72%,transparent);border:1px solid color-mix(in srgb,var(--color-rule-2) 55%,transparent);border-radius:var(--radius)}
+.drills-legend li::before{content:"";display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle;background:var(--color-muted)}
+.drills-legend [data-k=prior]::before{background:var(--color-faint);opacity:.55}
+.drills-legend [data-k=patient]::before{background:var(--color-parcel-focus)}
+.drills-legend [data-k=threat]::before{background:var(--color-dec-commissural)}
+@keyframes drills-pulse{50%{opacity:.55}}
+
+/* ---- Right drawer ---- */
+.drills-drawer{min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;background:var(--color-paper);border-left:1px solid var(--color-rule);padding:14px 16px 18px;display:flex;flex-direction:column;gap:var(--space-md)}
+.drills-panel{display:flex;flex-direction:column;gap:var(--space-sm);min-width:0}
+.drills-kicker{margin:0;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--color-muted)}
+.drills-title{margin:0;font:700 1.2rem/1.2 var(--font-display);letter-spacing:-.02em}
+.drills-stem{margin:0;font-size:var(--text-sm);line-height:1.55;color:var(--color-ink)}
+.drills-note{margin:0;font-size:11px;line-height:1.45;color:var(--color-muted)}
+.drills-sub{margin:var(--space-xs) 0 0;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--color-muted)}
+.drills-facts{margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--color-rule);border:1px solid var(--color-rule);border-radius:var(--radius);overflow:hidden}
+.drills-facts>div{padding:6px 8px;background:var(--color-paper-2);min-width:0}
+.drills-facts dt{font-size:9px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--color-muted)}
+.drills-facts dd{margin:2px 0 0;font:600 11px/1.3 var(--font-outlier);color:var(--color-ink);overflow-wrap:anywhere}
+.drills-utterance{margin:0;padding:8px 12px;border-left:3px solid var(--color-rule-2);background:var(--color-paper-2);font-size:var(--text-sm);line-height:1.5;font-style:italic;color:var(--color-ink)}
+.drills-ask{margin:0;font-size:11px;font-weight:700;color:var(--color-muted)}
+
+/* Decision cards */
+.drills-choices{display:flex;flex-direction:column;gap:var(--space-xs);min-width:0}
+.drills-choice{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--space-sm);align-items:start;width:100%;min-width:0;min-height:var(--control-height);padding:10px 12px;text-align:left;white-space:normal;
+  border:1px solid var(--color-rule-2);border-radius:var(--radius);background:var(--color-control);color:var(--color-ink);cursor:pointer}
+.drills-choice:hover:not(:disabled){background:var(--color-control-hover);border-color:var(--color-ink)}
+.drills-choice:disabled{cursor:wait;opacity:.65}
+.drills-choice-key{display:inline-grid;place-items:center;min-width:38px;height:24px;padding-inline:4px;border:1px solid var(--color-rule-2);border-radius:2px;font:700 10px/1 var(--font-outlier);color:var(--color-muted)}
+.drills-choice-label,.drills-choice-detail{display:block;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.drills-choice-label{font-size:var(--text-sm);font-weight:600;line-height:1.3}
+.drills-choice-detail{margin-top:2px;font-size:11px;line-height:1.4;color:var(--color-muted)}
+.drills-choice[data-picked=true]{border-color:var(--color-ink);background:var(--color-paper-3)}
+.drills-choice[data-optimal=true]{border-color:var(--color-dec-association)}
+.drills-choice[data-optimal=true] .drills-choice-key{background:var(--color-dec-association);border-color:var(--color-dec-association);color:var(--color-stage)}
+
+/* Reveal */
+.drills-score{display:flex;flex-direction:column;gap:6px;padding:8px 10px;background:var(--color-paper-2);border:1px solid var(--color-rule);border-radius:var(--radius)}
+.drills-score-row{display:grid;grid-template-columns:7.5rem minmax(0,1fr) 3ch;gap:var(--space-xs);align-items:center;font-size:11px;color:var(--color-muted)}
+.drills-score-row output{font:700 11px/1 var(--font-outlier);color:var(--color-ink);text-align:right}
+.drills-bar-track{display:block;height:6px;background:var(--color-paper-3);border-radius:3px;overflow:hidden}
+.drills-bar-track svg{display:block;width:100%;height:6px}
+.drills-bar-track rect{fill:currentColor;transition:width var(--dur-long) var(--ease-out)}
+.drills-score-row[data-who=you] .drills-bar-track{color:var(--color-ink)}
+.drills-score-row[data-who=oracle] .drills-bar-track{color:var(--color-dec-association)}
+.drills-score-row[data-who=info] .drills-bar-track{color:var(--color-dec-projection)}
+.drills-score-row[data-who=atlas] .drills-bar-track{color:var(--color-faint)}
+.drills-outcome{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-xs)}
+.drills-outcome>div{padding:8px 10px;background:var(--color-paper-2);border:1px solid var(--color-rule);border-radius:var(--radius)}
+.drills-outcome h4{margin:0 0 3px;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--color-muted)}
+.drills-outcome p{margin:0;font-size:12px;line-height:1.45}
+
+.drills-sculptor{display:flex;flex-direction:column;gap:6px;padding:10px;background:var(--color-paper-2);border:1px solid var(--color-rule);border-radius:var(--radius)}
+.drills-sculptor label{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;font-weight:600}
+.drills-sculptor output{font:700 11px/1 var(--font-outlier)}
+.drills-sculptor input[type=range]{width:100%;min-height:var(--control-height);margin:0;accent-color:var(--color-ink)}
+.drills-sculpt-scale{display:flex;justify-content:space-between;font-size:9px;color:var(--color-faint)}
+.drills-risk{margin:0;padding:5px 8px;border-left:3px solid var(--color-dec-association);background:var(--color-stage);font-size:11px;font-weight:600;line-height:1.4}
+.drills-risk[data-level=caution]{border-left-color:var(--color-corridor-a)}
+.drills-risk[data-level=critical]{border-left-color:var(--color-dec-commissural)}
+.drills-takeaway{margin:0;padding:8px 12px;border-left:3px solid var(--color-parcel-focus);background:var(--color-paper-3);font-size:var(--text-sm);line-height:1.5}
+.drills-nav{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-xs)}
+.drills-nav .drills-btn-primary{flex:1 1 auto}
+
+/* Benchmark */
+.drills-bench-rows{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}
+.drills-bench-rows li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--space-xs);padding:5px 8px;background:var(--color-paper-2);border:1px solid var(--color-rule);border-radius:var(--radius);font-size:11px}
+.drills-bench-rows output{font:700 11px/1 var(--font-outlier)}
+.drills-field{display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:600;color:var(--color-muted)}
+.drills-field select{min-height:36px;padding:0 var(--space-xs);border:1px solid var(--color-rule-2);border-radius:var(--radius);background:var(--color-control);color:var(--color-ink);font-size:11px}
+.drills-level{min-width:150px;max-width:190px}
+
+.drills-foot{margin-top:auto;padding-top:var(--space-sm);border-top:1px solid var(--color-rule);font-size:10px;line-height:1.5;color:var(--color-muted)}
+.drills-foot p{margin:0 0 4px}
+.drills-foot a{color:var(--color-muted)}
+
+/* Tumor board dialog */
+.drills-dialog{padding:0;border:1px solid var(--color-rule-2);border-radius:var(--radius);background:var(--color-paper);color:var(--color-ink);width:min(420px,92vw);box-shadow:var(--shadow-drawer)}
+.drills-dialog::backdrop{background:var(--color-scrim)}
+.drills-dialog-card{display:flex;flex-direction:column;gap:var(--space-sm);padding:14px 16px}
+.drills-dialog-card header{display:flex;align-items:center;justify-content:space-between;gap:var(--space-sm)}
+.drills-dialog-card h2{margin:0;font:700 1.05rem/1.2 var(--font-display)}
+.drills-qr{align-self:center;width:min(280px,100%);padding:12px;background:#fff;border-radius:var(--radius)}
+.drills-qr svg{display:block;width:100%;height:auto}
+.drills-url{margin:0;font:11px/1.45 var(--font-outlier);color:var(--color-muted);overflow-wrap:anywhere}
+
+@media(max-width:1023px){
+  .drills-bar{padding-inline:12px}
+  .drills-workspace{grid-template-columns:minmax(0,1fr) clamp(340px,40vw,390px)}
+  .drills-draft{display:none}
+}
+@media(max-width:860px){
+  .drills-page{height:auto;min-height:100svh;overflow:visible}
+  .drills-main{flex:none;overflow:visible}
+  .drills-workspace{display:flex;flex-direction:column;overflow:visible}
+  .drills-stage{flex:none;height:min(60svh,520px);min-height:340px}
+  .drills-drawer{overflow:visible;border-left:0;border-top:1px solid var(--color-rule)}
+  .drills-bar-actions{margin-left:0}
+  .drills-score-row{grid-template-columns:6.2rem minmax(0,1fr) 3ch}
+}
+@media(prefers-reduced-motion:reduce){.drills-ecog-chip{animation:none}.drills-bar-track rect{transition:none}}
+@media(forced-colors:active){.drills-choice,.drills-btn{border-color:ButtonText}}
+@media print{.drills-page{height:auto;overflow:visible}.drills-stage,.drills-bar{display:none}.drills-workspace{display:block}.drills-drawer{overflow:visible}}

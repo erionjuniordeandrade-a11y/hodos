@@ -25,6 +25,20 @@ async function safeRead(base,relative){
   return readFile(current);
 }
 
+export async function expandHtmlIncludes(viewer, html, pageName){
+  const includePattern=/<!-- hodos-include:(partials\/[a-z0-9-]+\.html) -->/g;
+  const matches=[...html.matchAll(includePattern)];
+  for(const match of html.matchAll(/<!-- hodos-include:([^ ]+) -->/g))
+    if(!/^<!-- hodos-include:partials\/[a-z0-9-]+\.html -->$/.test(match[0]))
+      throw Error(`Invalid HTML include in ${pageName}: ${match[1]}`);
+  for(const match of matches){
+    const partial=(await safeRead(viewer,match[1])).toString();
+    if(/<!-- hodos-include:/.test(partial))throw Error(`Nested HTML includes are not supported in ${match[1]}`);
+    html=html.replace(match[0],partial);
+  }
+  return html;
+}
+
 function publicHTML(html){
   html=html.replace(/(?: · )?<a href="\.\/\?profile=clinical">Case reconstruction<\/a>/g,'');
   // Pages serves the coursebook at the site root and strips .html; public links use those paths
@@ -38,6 +52,7 @@ function publicHTML(html){
   html=html.replaceAll('href="./labs/lesion-lab.html"','href="./labs/lesion-lab"');
   html=html.replaceAll('href="#limitsTitle"','href="./labs/lesion-lab#limitsTitle"');
   html=html.replace(/href="\.\/labs\/awake-sim\.html(\?[^"]*)?"/g,(m,q)=>`href="./labs/awake-sim${q||''}"`);
+  html=html.replace(/href="\.\/labs\/drills\.html(\?[^"]*)?"/g,(m,q)=>`href="./labs/drills${q||''}"`);
   html=html.replace(/href="\.\/testing\.html(\?[^"]*)?"/g,(m,q)=>`href="./testing${q||''}"`);
   if(!html.includes('name="description"'))html=html.replace('</head>','<meta name="description" content="Hodos: an interactive cortex and white matter atlas for neurosurgical residents. Explore anatomy, relationships and brain networks. Created by Dr. Erion de Andrade."></head>');
   if(/profile=clinical|Case reconstruction/.test(html))throw Error('Local case navigation remains in the public page');
@@ -103,6 +118,8 @@ export async function buildHodos({root=repoRoot,out=path.join(root,'dist/hodos')
     {entry:'connections.js',out:'connections.bundle.js'},
     {entry:'testing.js',out:'testing.bundle.js'},
     {entry:'awake_sim.js',out:'awake_sim.bundle.js'},
+    {entry:'landing_hero.js',out:'landing_hero.bundle.js'},
+    {entry:'drills.js',out:'drills.bundle.js'},
   ];
   const {outputs:bundledFiles,includedByEntry:bundleIncluded}=await bundleEntries(bundleSpecs,files);
   const bundleOutputs=new Map(bundleSpecs.map(({entry,out})=>[entry,out]));
@@ -114,8 +131,10 @@ export async function buildHodos({root=repoRoot,out=path.join(root,'dist/hodos')
   }
   const reEscape=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
   const processedPages=new Map();
-  for(const name of ['index.html','atlas.html','atlas-sources.html','case-conference.html','mips.html','connections.html','testing.html','labs/lesion-lab.html','labs/awake-sim.html']){
-    let html=publicHTML((await safeRead(viewer,name)).toString());
+  for(const name of ['index.html','atlas.html','atlas-sources.html','case-conference.html','mips.html','connections.html','testing.html','labs/lesion-lab.html','labs/awake-sim.html','labs/drills.html']){
+    let html=(await safeRead(viewer,name)).toString();
+    html=await expandHtmlIncludes(viewer,html,name);
+    html=publicHTML(html);
     for(const [entry,out] of bundleOutputs){
       const before=html;
       html=html.replace(`<script type="module" src="./${entry}"></script>`,`<script type="module" src="./${out}"></script>`);
@@ -162,7 +181,7 @@ export async function buildHodos({root=repoRoot,out=path.join(root,'dist/hodos')
   if(lessonIds.length!==20)throw Error(`Expected exactly 20 lesson ids, found ${lessonIds.length}`);
   const landingLessonIds=lessonIdsFromLanding(processedPages.get('index.html'));
   if(landingLessonIds.length!==20||landingLessonIds.length!==lessonIds.length||landingLessonIds.some(id=>!lessonIds.includes(id)))throw Error(`Landing lesson ids do not match the lesson data: ${landingLessonIds.join(',')}`);
-  const sitemapUrls=[`${SITE_ORIGIN}/`,`${SITE_ORIGIN}/atlas`,`${SITE_ORIGIN}/atlas-sources`,`${SITE_ORIGIN}/case-conference`,`${SITE_ORIGIN}/mips`,`${SITE_ORIGIN}/connections`,`${SITE_ORIGIN}/testing`,`${SITE_ORIGIN}/labs/lesion-lab`,`${SITE_ORIGIN}/labs/awake-sim`,`${SITE_ORIGIN}/lessons`,
+  const sitemapUrls=[`${SITE_ORIGIN}/`,`${SITE_ORIGIN}/atlas`,`${SITE_ORIGIN}/atlas-sources`,`${SITE_ORIGIN}/case-conference`,`${SITE_ORIGIN}/mips`,`${SITE_ORIGIN}/connections`,`${SITE_ORIGIN}/testing`,`${SITE_ORIGIN}/labs/lesion-lab`,`${SITE_ORIGIN}/labs/awake-sim`,`${SITE_ORIGIN}/labs/drills`,`${SITE_ORIGIN}/lessons`,
     ...lessonIds.map(id=>`${SITE_ORIGIN}/lessons/${id}`)];
   const sitemapLastmod='2026-12-04';
   add('sitemap.xml',`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`+

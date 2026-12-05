@@ -69,3 +69,16 @@ Status values:
 | Guided practice walkthrough | `welcome → active → completed / exited`. During practice the ordered steps are `battery → calibrate → classify_tag → ecog_ad → subcortical → debrief`. Successful simulation events advance the walkthrough. Exit clears the coach and cortical target. | `sim/sim_tutorial.js`, `sim/sim_ui_tutorial.js` | `#tutorialCoachCard`, `__awakeSimTest.getTutorialState()` | Explicit |
 | Cavity closure confirmation | Close Cavity arms the footer. Cancel returns to mapping. Confirm Close dispatches cavity closure. The confirmation persists across timer ticks. | `sim/sim_ui_console.js`, `sim/sim_fsm.js` | `#closeCavityBtn`, `#confirmCloseCavityBtn`, `#cancelCloseCavityBtn` | UI |
 | Clinical drawer | Open or collapsed. Entering debrief opens the audit and focuses the title. Inspect 3D X-Ray collapses the drawer. | `sim/sim_ui_console.js`, `sim/sim_ui_debrief.js` | `#simDrawerToggle[aria-expanded]`, `#simWorkspace[data-drawer-collapsed]` | UI |
+
+## Hero Explore/Map (`/`)
+
+| Machine | States | Module | Agent handle | Status |
+|---|---|---|---|---|
+| Interactive reference brain | `poster → loading → explore / map`, with `error` on load failure. Explore identifies a bundle. Map It uses the probe location and current to show a simulated DES response. | `hero_atlas_state.js`, `heroTransition`, rendered by `landing_hero.js` | `#heroAtlasWrap[data-hero-state]`, `window.__heroAtlasTest` on loopback | Explicit |
+
+## 90-Sec Surgical Puzzles (`/labs/drills`)
+
+| Machine | States | Module | Agent handle | Status |
+|---|---|---|---|---|
+| Practice and conference | `prompt → revealed` commits one choice. In the reveal, the learner can vary cavity depth from −5 to +10 mm. The slider changes the simulated outcomes and geometry while preserving the committed score. A challenge URL opens the prompt with its puzzle number and seed. | `drills/drills_engine.js`, `createDrillsState`, `drillsTransition`, `decodeChallengeSearch` | `body[data-mode][data-phase]`, `window.__drillsTest` on loopback | Explicit |
+| Hodos-Bench | In `benchmark` mode each answer advances directly to the next prompt. The sixth answer opens `summary`, which compares the mean normalized score with the three teaching references. JSON export contains the seed, optional training level and per-puzzle scores. | `drills/drills_engine.js`, `drillsTransition`, `summarizeBenchmark` | `body[data-mode="benchmark"][data-phase]`, `#benchmarkPanel` | Explicit |

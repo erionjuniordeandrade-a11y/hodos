@@ -17,6 +17,8 @@ test('Hodos publishes a complete atlas with working public navigation and attrib
   const home=await readFile(path.join(out,'index.html'),'utf8');
   const sources=await readFile(path.join(out,'atlas-sources.html'),'utf8');
   assert.match(home,/data-hero[ >]/);
+  assert.match(home,/id="heroAtlasCanvas"/);
+  assert.doesNotMatch(home,/hodos-include:/,'HTML partials are expanded in the published pages');
   assert.doesNotMatch(home,/heroFilm|\sstyle=|<style[ >]/);
   // 2026-11-07: the hero plays the Blender cortex strip once and ends on the Blender still.
   assert.match(home,/<video id="heroLoop"[^>]*muted[^>]*playsinline[^>]*data-src="\.\/media\/landing\/hero-cortex-strip-1080-20261107\.mp4"/);
@@ -73,9 +75,10 @@ test('Hodos publishes a complete atlas with working public navigation and attrib
   for(const asset of ['mips.js','mips_content.js','mips.bundle.js','mips.css','corridor_geometry.js','corridor_overlay.js'])assert(receipt.files.some(f=>f.path===asset));
   const sitemap=await readFile(path.join(out,'sitemap.xml'),'utf8');
   const sitemapLocs=[...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1]);
-  assert.equal(sitemapLocs.length,30);
+  assert.equal(sitemapLocs.length,31);
   assert(sitemapLocs.includes('https://hodosatlas.com/testing'));
   assert(sitemapLocs.includes('https://hodosatlas.com/labs/awake-sim'));
+  assert(sitemapLocs.includes('https://hodosatlas.com/labs/drills'));
   assert(sitemapLocs.includes('https://hodosatlas.com/lessons'));
   assert.deepEqual(sitemapLocs.filter(url=>url.startsWith('https://hodosatlas.com/lessons/')),lessonIdsInCurriculum().map(id=>`https://hodosatlas.com/lessons/${id}`));
   assert(!sitemap.includes('/atlas?lesson='));
@@ -85,6 +88,7 @@ test('Hodos publishes a complete atlas with working public navigation and attrib
   assert.match(home,/href="\.\/testing"/);
   const testing=await readFile(path.join(out,'testing.html'),'utf8');
   assert.match(testing,/rel="canonical" href="https:\/\/hodosatlas\.com\/testing"/);
+  assert.match(testing,/href="\.\/labs\/drills"/);
   assert.match(testing,/src="\.\/testing\.bundle\.js\?v=[a-f0-9]{12}"/);
   assert.doesNotMatch(testing,/ style=/);
   for(const asset of ['testing.js','testing_model.js','testing_protocol_data.js','testing_targets_data.js','testing.bundle.js','testing.css','brand/og/testing.jpg'])assert(receipt.files.some(f=>f.path===asset));

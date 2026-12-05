@@ -32,10 +32,11 @@ try{
   const sitemap=await get('/sitemap.xml');
   assert.equal(sitemap.status(),200);
   const sitemapLocs=[...await sitemap.text().then(text=>text.matchAll(/<loc>([^<]+)<\/loc>/g))].map(match=>{const url=new URL(match[1]);return url.pathname+url.search;});
-  assert.equal(sitemapLocs.length,30);
+  assert.equal(sitemapLocs.length,31);
   assert(sitemapLocs.includes('/connections'));
   assert(sitemapLocs.includes('/testing'));
   assert(sitemapLocs.includes('/labs/awake-sim'));
+  assert(sitemapLocs.includes('/labs/drills'));
   assert(sitemapLocs.includes('/lessons'));
   assert.deepEqual(sitemapLocs.filter(pathname=>pathname.startsWith('/lessons/')),lessonIdsInCurriculum().map(id=>`/lessons/${id}`));
   assert(!sitemapLocs.some(pathname=>pathname.startsWith('/atlas?lesson=')));
@@ -174,6 +175,10 @@ try{
   await page.goto(new URL('/testing',base).href);
   assert.equal(await page.title(),'Monitoring vs mapping · Hodos');
   assert.equal(await page.locator('h1').innerText(),'How to test it. Monitoring vs mapping.');
+  assert.equal(await page.locator('a[aria-label="90-Sec Surgical Puzzles"]').getAttribute('href'),'./labs/drills');
+  const drillsPage=await get('/labs/drills');
+  assert.equal(drillsPage.status(),200);
+  assert.match(await drillsPage.text(),/<title>90-second surgical puzzles · Hodos<\/title>/);
   assert.deepEqual(report.errors,[]);
   assert.deepEqual(report.failedRequests,[]);
   // build-hodos.mjs already permits Pages' auto-injected Cloudflare analytics.

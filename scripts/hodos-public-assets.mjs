@@ -21,6 +21,9 @@ export const modules=[
   'atlas_app.js','atlas_scene.js','tract_ranges.js','atlas_data.js','atlas_catalog.js','atlas_parcel_names.js','atlas_glossary.js',
   'atlas_networks.js','atlas_arterial.js','cortex_wash.js','atlas_workspace.js','atlas_camera_frame.js','atlas_cinematic.js','atlas_labels.js','atlas_deeplink.js','atlas_slice.js','atlas_slice_panel.js','anatomy_lesson_player.js','anatomy_learning.js','lesson_briefings.js','teachback.js',
   'dissection_references.js','landing.js','lesson_previews.js',
+  'landing_hero.js','hero_atlas.js','hero_atlas_layers.js','hero_atlas_state.js','hero_map_probe.js',
+  'drills.js','drills/drills_data.js','drills/drills_data_b.js','drills/drills_model.js','drills/drills_eval.js','drills/drills_engine.js','drills/drills_qr.js','drills/drills_viewport.js','drills/drills_viewport_tracts.js','drills/drills_viewport_props.js',
+  'sim/pomdp_generator.js','sim/pomdp_oracle.js','sim/pomdp_metrics.js',
   'lesson_scene.js','lesson_content.js','lesson_state.js','lesson_references.js','bundle_picker.js',
   'lessons/resident-anatomy.js','lessons/network-lectures.js','lessons/corpus-callosum.js','lessons/internal-capsule.js','lessons/ventral-stream.js','lessons/brainstem-corridors.js','lessons/limen-crossroads.js','lessons/insular-floor.js','lessons/medial-system.js','lessons/motor-beyond-m1.js','lessons/control-network.js','lessons/reading-route.js','render_pipeline.js','scene_materials.js','lit_streamlines.js','cortex_peel.js',
   'vendor/three.module.js','vendor/three.core.js',
@@ -33,7 +36,7 @@ export const modules=[
 export const supportingFiles=[
   'case-images/medial-frontal.webp','case-images/insular.webp','case-images/temporoparietal.webp','case-images/right-medial-frontal.webp',
   'case-images/medial-frontal-t1c.webp','case-images/insular-t1c.webp','case-images/temporoparietal-t1c.webp','case-images/right-medial-frontal-t1c.webp','case-images/README.md',
-  'case_conference.css','mips.css','connections.css','lesion-lab.css','testing.css','testing_sheet.css','awake_sim.css','awake_sim_panels.css','awake_sim_canvas.css','awake_sim_layout.css','awake_sim_print.css',
+  'case_conference.css','mips.css','connections.css','lesion-lab.css','testing.css','testing_sheet.css','awake_sim.css','awake_sim_panels.css','awake_sim_canvas.css','awake_sim_layout.css','awake_sim_print.css','landing_hero.css','drills.css',
   'vendor/vis-data.min.js','vendor/vis-network.min.js','vendor/vis-LICENSE.md',
   'tokens.css','hodos.css','landing.css','lesson-page.css',
   'media/landing/hero-blender-s1-1080-20261107.jpg','media/landing/hero-blender-s1-880-20261107.jpg',
