@@ -313,7 +313,7 @@
   .lab-hud-title{left:var(--page-gutter);right:var(--page-gutter);max-width:none;top:var(--space-md)}
   /* Title, chips and the stacked captions sit tight so the brain frame keeps its height (the lab
      gate's fill floor at 390 px). */
-  .lab-hud-title h1{font-size:var(--text-title);margin-bottom:var(--space-xs)}
+  .lab-hud-title h1{font-size:var(--text-lg);line-height:var(--lh-title);margin-bottom:var(--space-xs)}
   .lab-lede{display:none}
   .lab-chips{gap:var(--space-2xs);grid-template-columns:repeat(4,minmax(0,1fr))}
   .lab-chips li{flex:1 1 22%}

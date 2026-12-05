@@ -32,7 +32,11 @@ try{
   const sitemap=await get('/sitemap.xml');
   assert.equal(sitemap.status(),200);
   const sitemapLocs=[...await sitemap.text().then(text=>text.matchAll(/<loc>([^<]+)<\/loc>/g))].map(match=>{const url=new URL(match[1]);return url.pathname+url.search;});
-  assert.equal(sitemapLocs.length,31);
+  const tractFiles=expected.files.filter(file=>/^tracts\/.+\.html$/.test(file.path));
+  assert.equal(sitemapLocs.length,32+tractFiles.length);
+  assert(sitemapLocs.includes('/tracts'));
+  assert.deepEqual(sitemapLocs.filter(pathname=>pathname.startsWith('/tracts/')).sort(),
+    tractFiles.map(file=>'/'+file.path.slice(0,-5)).sort());
   assert(sitemapLocs.includes('/connections'));
   assert(sitemapLocs.includes('/testing'));
   assert(sitemapLocs.includes('/labs/awake-sim'));
