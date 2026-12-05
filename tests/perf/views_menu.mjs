@@ -124,9 +124,10 @@ try {
               return !hit || !root.contains(hit);
             })};
         });
-        assert.deepEqual(panel, {axis: 'coronal', overflow: 0, menuOpen: false, slice: false, covered: []}, `${label} slice view opens on the chosen plane, fits its box and stays on top`);
+        assert.deepEqual(panel, {axis: 'coronal', overflow: 0, menuOpen: false, slice: true, covered: []}, `${label} slice view opens on the chosen plane, syncs the URL, fits its box and stays on top`);
         await page.locator('#slicePanel [data-slice-close]').click();
         assert.equal(await page.locator('#slicePanel').isHidden(), true, `${label} slice view closes`);
+        assert.equal(await page.evaluate(() => new URLSearchParams(location.search).has('slice')), false, `${label} closing slice view removes slice from the URL`);
         report.checks.push(`${label}: slice view opens from the Views menu and closes`);
       } finally {
         await browser.close();
