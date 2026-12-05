@@ -115,7 +115,7 @@ export const PUZZLE_3 = definePuzzle({
   },
   choices: [
     { id: 'A', label: 'Stop medial resection at the ~4 mm PLIC functional boundary',
-      detail: 'Roughly 1 mA per mm: a 4 mA MEP puts the capsule about 4 mm away. Leave that margin.',
+      detail: 'Roughly 1 mA per mm: a 4 mA MEP puts the capsule about 4 mm away. This is a rough heuristic from stimulation studies, not a safe distance.',
       eorFinalPct: 70, permanentProbPct: 3, transientProbPct: 10, isOptimal: true, sculptDeltaMm: 0.5,
       day7Outcome: 'Full strength', month6Outcome: 'Full strength',
       livedPatientSim: 'Day 7: walks and grips normally. Month 6: no motor deficit, residual lesion medially.',
