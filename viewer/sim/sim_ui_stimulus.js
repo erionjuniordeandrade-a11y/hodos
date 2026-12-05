@@ -68,23 +68,46 @@ export function renderDulipStimulusVisual(container, {
     wrap.className = 'stim-line-wrap';
     const bar = document.createElement('div');
     bar.className = 'stim-line-bar';
-    const rule = document.createElement('div');
-    rule.className = 'stim-line-rule';
-    const trueMid = document.createElement('span');
-    trueMid.className = 'stim-line-true-mid';
-    const mark = document.createElement('span');
-    mark.className = 'stim-line-mark';
+    const graphic = document.createElementNS(SVG_NS, 'svg');
+    graphic.setAttribute('viewBox', '0 0 100 24');
+    graphic.setAttribute('preserveAspectRatio', 'none');
+    graphic.setAttribute('class', 'stim-line-svg');
+    graphic.setAttribute('role', 'img');
+    const lineWidth = Math.max(40, Math.min(96, Number(t.lineWidthPct) || 76));
+    const lineStart = (100 - lineWidth) / 2;
+    const lineEnd = lineStart + lineWidth;
+    const trueCenter = lineStart + lineWidth * (Number(t.trueCenterPct) || 50) / 100;
+    graphic.setAttribute('aria-label', `${t.title || t.label || 'Horizontal line'}, true midpoint and patient mark`);
     const pct = Math.max(10, Math.min(90, 50 + (lineBisectionOffsetPct || 0)));
-    mark.style.left = `${pct}%`;
+    const baseline = document.createElementNS(SVG_NS, 'line');
+    baseline.setAttribute('x1', String(lineStart));
+    baseline.setAttribute('x2', String(lineEnd));
+    baseline.setAttribute('y1', '12');
+    baseline.setAttribute('y2', '12');
+    baseline.setAttribute('class', 'stim-line-baseline');
+    const midpoint = document.createElementNS(SVG_NS, 'line');
+    midpoint.setAttribute('x1', String(trueCenter));
+    midpoint.setAttribute('x2', String(trueCenter));
+    midpoint.setAttribute('y1', '4');
+    midpoint.setAttribute('y2', '20');
+    midpoint.setAttribute('class', 'stim-line-center');
+    const mark = document.createElementNS(SVG_NS, 'line');
+    const markX = lineStart + lineWidth * pct / 100;
+    mark.setAttribute('x1', String(markX));
+    mark.setAttribute('x2', String(markX));
+    mark.setAttribute('y1', '4');
+    mark.setAttribute('y2', '20');
+    mark.setAttribute('class', 'stim-line-mark');
     mark.dataset.shifted = Math.abs(lineBisectionOffsetPct) >= 6 ? 'true' : 'false';
-    bar.append(rule, trueMid, mark);
+    graphic.append(baseline, midpoint, mark);
+    bar.appendChild(graphic);
     const caption = document.createElement('p');
     caption.className = 'stim-carrier';
     caption.textContent = Math.abs(lineBisectionOffsetPct) >= 6
       ? (state.mode === 'graded'
         ? `Patient mark placed ${lineBisectionOffsetPct > 0 ? '+' : ''}${lineBisectionOffsetPct.toFixed(1)}% off midpoint`
         : `Patient bisection shifted ${lineBisectionOffsetPct > 0 ? '+' : ''}${lineBisectionOffsetPct.toFixed(1)}% rightward (left hemispatial neglect)`)
-      : `${t.label || 'Horizontal line'} · True center 50%`;
+      : `${t.title || t.label || 'Horizontal line'} · True center ${Number(t.trueCenterPct) || 50}%`;
     wrap.append(bar, caption);
     container.appendChild(wrap);
     return;
@@ -100,13 +123,18 @@ export function renderDulipStimulusVisual(container, {
       { key: 'lower_right', label: 'LR' },
     ];
     const contraRight = state.scenario.hemisphere === 'L';
-    const targetKey = t.quadrantKey === 'lower_contra'
-      ? (contraRight ? 'lower_right' : 'lower_left')
-      : (contraRight ? 'upper_right' : 'upper_left');
+    const key = t.quadrantKey;
+    const targetKeys = ['upper_left', 'upper_right', 'lower_left', 'lower_right'].includes(key)
+      ? [key]
+      : key === 'right_field'
+        ? ['upper_right', 'lower_right']
+        : key === 'lower_contra'
+          ? [contraRight ? 'lower_right' : 'lower_left']
+          : [contraRight ? 'upper_right' : 'upper_left'];
     for (const c of cells) {
       const div = document.createElement('div');
       div.className = 'stim-quad-cell';
-      const active = c.key === targetKey;
+      const active = targetKeys.includes(c.key);
       div.dataset.active = String(active);
       div.textContent = active ? (t.peripheralItem || c.label) : c.label;
       grid.appendChild(div);
@@ -143,14 +171,14 @@ export function renderDulipStimulusVisual(container, {
     carrier.textContent = 'Repeat pseudoword aloud (no lexical cue):';
     const word = document.createElement('p');
     word.className = 'stim-object-label';
-    word.textContent = `"${t.word || 'Blatrimo'}"`;
+    word.textContent = `"${t.targetWord || t.word || 'Blatrimo'}"`;
     container.append(carrier, word);
     return;
   }
 
   const carrier = document.createElement('p');
   carrier.className = 'stim-carrier';
-  carrier.textContent = t.promptLabel || 'Count aloud steadily:';
+  carrier.textContent = t.title || t.promptLabel || 'Count aloud steadily:';
   const seq = document.createElement('p');
   seq.className = 'stim-object-label';
   seq.textContent = Array.isArray(t.sequence) ? t.sequence.join(' · ') : '1 · 2 · 3 · 4 · 5';

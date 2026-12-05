@@ -1,3 +1,4 @@
+import {openBuiltSite, routeBuiltSite, localAssetResponse} from './built_site.mjs';
 import assert from 'node:assert/strict';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
@@ -5,21 +6,30 @@ import {chromium,request} from 'playwright';
 import {LESSONS,CONTENT_VERSION} from '../../viewer/lesson_content.js';
 import {lessonIdsInCurriculum} from '../../scripts/lesson-pages.mjs';
 
-const base=process.argv.find(v=>v.startsWith('--url='))?.slice(6);
+// --local-dir exercises the built export when the runner cannot bind an HTTP port.
+const localDir = process.argv.find(a => a.startsWith('--local-dir='))?.slice(12);
+const localSite = localDir && await openBuiltSite(localDir);
+const base=process.argv.find(v=>v.startsWith('--url='))?.slice(6) || (localSite && 'http://127.0.0.1');
 assert(base,'Pass --url for the built or published Hodos site');
 const out=process.argv.find(v=>v.startsWith('--out='))?.slice(6)||'output/hodos-publication-20260911/site';
 const releasePath=process.argv.find(v=>v.startsWith('--release='))?.slice(10)||'dist/hodos/release.json';
 const expected=JSON.parse(await readFile(releasePath,'utf8'));
 await mkdir(out,{recursive:true});
-const report={url:base,version:CONTENT_VERSION,assets:[],lessons:[],layouts:[],errors:[],failedRequests:[],externalRequests:[],checks:[]};
+const report={transport:localSite ? 'local files' : 'http',url:base,version:CONTENT_VERSION,assets:[],lessons:[],layouts:[],errors:[],failedRequests:[],externalRequests:[],checks:[]};
 const CF_ANALYTICS_BEACON=/<!-- Cloudflare Pages Analytics --><script defer src='https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js' data-cf-beacon='\{"token": "[0-9a-f]+"\}'><\/script><!-- Cloudflare Pages Analytics -->/g;
-const http=await request.newContext({baseURL:base,timeout:30000});
+const http=localSite ? null : await request.newContext({baseURL:base,timeout:30000});
+async function get(url) {
+  if (http) return http.get(url);
+  const {status, body} = await localAssetResponse(localSite, url);
+  return {status: () => status, body: async () => body, text: async () => body.toString(),
+    json: async () => JSON.parse(body)};
+}
 const browser=await chromium.launch({headless:true});
 try{
-  const release=await http.get('/release.json');
+  const release=await get('/release.json');
   assert.equal(release.status(),200);
   assert.deepEqual(await release.json(),expected,'Published release must match the reviewed local build');
-  const sitemap=await http.get('/sitemap.xml');
+  const sitemap=await get('/sitemap.xml');
   assert.equal(sitemap.status(),200);
   const sitemapLocs=[...await sitemap.text().then(text=>text.matchAll(/<loc>([^<]+)<\/loc>/g))].map(match=>{const url=new URL(match[1]);return url.pathname+url.search;});
   assert.equal(sitemapLocs.length,30);
@@ -35,7 +45,7 @@ try{
   const cacheKey=`gate=${Date.now().toString(36)}`;
   for(let start=0;start<assets.length;start+=6){
     await Promise.all(assets.slice(start,start+6).map(async asset=>{
-      const response=await http.get(`/${asset.path}?${cacheKey}`);
+      const response=await get(`/${asset.path}?${cacheKey}`);
       assert.equal(response.status(),200,asset.path);
       // Cloudflare Web Analytics injects its beacon into served HTML; strip exactly that block before comparing.
       const served=await response.body();
@@ -47,11 +57,12 @@ try{
   }
   report.assets.sort();
   for(const pathname of ['/data.json','/app.js','/api/preflight','/cases/','/handoff/','/.git/config']){
-    const response=await http.get(pathname);
+    const response=await get(pathname);
     assert.equal(response.status(),404,`Unpublished path must return 404: ${pathname}`);
   }
   report.checks.push('Exact release bytes and all public assets verified; nonpublic routes return 404');
   const context=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'});
+  if (localSite) await routeBuiltSite(context, new URL(base).origin, localSite);
   const page=await context.newPage();
   page.on('pageerror',e=>report.errors.push(e.message));
   page.on('requestfailed',r=>report.failedRequests.push(r.url()));
@@ -69,11 +80,11 @@ try{
   assert.deepEqual([...lessonLinks].sort(),[...LESSONS].map(lesson=>lesson.id).sort(),'Landing links one lesson each; display order is the landing\'s own');
   assert.equal(new Set(await page.locator('a[href*="?lesson="]').evaluateAll(as=>as.map(a=>new URL(a.href).searchParams.get('lesson')))).size,20);
   assert.match(await page.locator('.creator-credit').innerText(),/Created by Dr\. Erion de Andrade/);
-  const lessonsIndex=await http.get('/lessons');
+  const lessonsIndex=await get('/lessons');
   assert.equal(lessonsIndex.status(),200);
   assert.equal(new Set((await lessonsIndex.text()).match(/href="\/lessons\/[a-z0-9-]+"/g)||[]).size,20);
   for(const lesson of LESSONS){
-    const lessonPage=await http.get(`/lessons/${lesson.id}`);
+    const lessonPage=await get(`/lessons/${lesson.id}`);
     assert.equal(lessonPage.status(),200,`Static lesson route: ${lesson.id}`);
     const lessonHTML=await lessonPage.text();
     assert(lessonHTML.includes(`<h1>${lesson.title.replaceAll('&','&amp;')}</h1>`),`Static lesson heading: ${lesson.id}`);
@@ -180,5 +191,5 @@ try{
 }finally{
   await writeFile(`${out}/report.json`,JSON.stringify(report,null,2)+'\n');
   await browser.close();
-  await http.dispose();
+  await http?.dispose();
 }

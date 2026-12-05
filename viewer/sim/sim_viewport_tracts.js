@@ -98,24 +98,25 @@ export function createTractLayer({ tractGroup }) {
       if (debriefReveal) {
         const damage = readTractDamage(tractDamageMap, tractId);
         if (damage > 0.05) {
-          mat.color.setHex(0xff3344);
-          mat.emissive.setHex(0xdc2626);
-          mat.emissiveIntensity = 0.55;
-          mat.opacity = 1.0;
+          mat.color.setHex(0xe65f68);
+          mat.emissive.setHex(0x761f2a);
+          mat.emissiveIntensity = 0.36;
+          mat.opacity = 0.86;
           entry.mesh.renderOrder = 8;
         } else {
           const preservedHex = entry.isMotor ? 0xffd166 : 0x38e8ff;
           mat.color.setHex(preservedHex);
-          mat.emissive.setHex(preservedHex);
-          mat.emissiveIntensity = 0.28;
-          mat.opacity = 0.94;
+          mat.color.lerp(new THREE.Color(0xb9cbd2), 0.32);
+          mat.emissive.copy(mat.color);
+          mat.emissiveIntensity = 0.12;
+          mat.opacity = 0.72;
           entry.mesh.renderOrder = 6;
         }
       } else {
         mat.color.setHex(entry.baseColor);
         mat.emissive.setHex(entry.baseColor);
-        mat.emissiveIntensity = 0.2;
-        mat.opacity = 0.88;
+        mat.emissiveIntensity = 0.08;
+        mat.opacity = 0.68;
         entry.mesh.renderOrder = 5;
       }
       mat.needsUpdate = true;
@@ -145,7 +146,7 @@ export function createTractLayer({ tractGroup }) {
         sampled.push(rawLines[i]);
       }
 
-      const opts = { k: 1, sides: 4, radius: 0.42 };
+      const opts = { k: 1, sides: 6, radius: 0.16 };
       const { position, normal, P } = litStreamlineGeometry(sampled, opts);
       const cacheKey = `${sampled.length}:${P}:${opts.sides}`;
       if (!litIndexCache.has(cacheKey)) {
@@ -166,11 +167,12 @@ export function createTractLayer({ tractGroup }) {
       const mat = new THREE.MeshStandardMaterial({
         color: baseColor,
         emissive: baseColor,
-        emissiveIntensity: 0.18,
-        roughness: 0.36,
-        metalness: 0.04,
+        emissiveIntensity: 0.1,
+        roughness: 0.48,
+        metalness: 0.02,
         transparent: true,
-        opacity: 0.9,
+        opacity: 0.72,
+        depthWrite: false,
       });
 
       const mesh = new THREE.Mesh(geo, mat);

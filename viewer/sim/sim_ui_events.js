@@ -138,11 +138,11 @@ export function createEventHandlers({
         if (res.seizureTriggered) {
           simAudio.playSeizureAlarm();
           consoleUi.flashSeizureDelta();
-          consoleUi.showAlert('FOCAL SEIZURE! Stimulated through active afterdischarges (−10:00 awake window). Hold all instruments.', 'seizure', 0);
+          consoleUi.showAlert('FOCAL SEIZURE! Stimulated through active afterdischarges (−10:00 awake window).', 'seizure', 0);
           patientUi.appendFeedEntry(nextState, {
             kind: 'deficit',
             meta: `SEIZURE · ${res.amplitudeMa.toFixed(1)} mA`,
-            text: 'Focal motor/cortical seizure triggered! Awake window reduced by 10:00 and patient fatigue surged. Apply cold Ringer\'s and allow post-ictal recovery.',
+            text: 'Focal motor/cortical seizure triggered! Awake window reduced by 10:00 and patient fatigue surged.',
             statusLabel: 'SEIZURE',
             statusKind: 'deficit',
           });
@@ -151,15 +151,15 @@ export function createEventHandlers({
         }
         if (res.afterdischargeTriggered) {
           simAudio.playAdAlarm();
-          consoleUi.showAlert('ECoG AFTERDISCHARGE! Do NOT restimulate — click Cold Ringer\'s Irrigation immediately.', 'warn', 0);
+          consoleUi.showAlert('ECoG afterdischarge · 3 Hz spike-and-wave activity.', 'warn', 0);
           patientUi.appendFeedEntry(nextState, {
             kind: 'event',
             meta: `AD Alert · ${res.amplitudeMa.toFixed(1)} mA · ${res.durationSec.toFixed(1)}s`,
-            text: 'Rhythmic 3 Hz spike-and-wave afterdischarges propagating on ECoG. Irrigate with ice-cold Ringer\'s before resuming mapping.',
+            text: 'Rhythmic 3 Hz spike-and-wave afterdischarges propagating on ECoG.',
             statusLabel: 'AD Active',
             statusKind: 'hesitation',
           });
-          announce('ECoG afterdischarge detected. Apply cold Ringers irrigation.');
+          announce('ECoG afterdischarge detected.');
         }
         patientUi.handleStimulationResult(res, nextState);
         break;

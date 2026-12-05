@@ -1,16 +1,10 @@
-// Diffuse matte WHO Grade 2 glioma subpial infiltration & sunken matte parenchymal resection cavity bed.
+// World-space lesion targets and one recessed, progressively sized cavity dish.
 import * as THREE from '../vendor/three.module.js';
-import { HIDDEN_MATRIX, clamp, hash01, vec3FromAny } from './sim_viewport_cortex.js';
+import { HIDDEN_MATRIX, vec3FromAny } from './sim_viewport_cortex.js';
 
 function normalizeVoxel(raw, index) {
   if (Array.isArray(raw)) {
-    return {
-      id: String(index),
-      x: Number(raw[0]) || 0,
-      y: Number(raw[1]) || 0,
-      z: Number(raw[2]) || 0,
-      zone: 'core',
-    };
+    return { id: String(index), x: Number(raw[0]) || 0, y: Number(raw[1]) || 0, z: Number(raw[2]) || 0 };
   }
   const pos = raw?.pos || raw?.point;
   return {
@@ -18,325 +12,251 @@ function normalizeVoxel(raw, index) {
     x: Number(raw?.x ?? pos?.[0] ?? 0) || 0,
     y: Number(raw?.y ?? pos?.[1] ?? 0) || 0,
     z: Number(raw?.z ?? pos?.[2] ?? 0) || 0,
-    zone: raw?.zone === 'infiltration' ? 'infiltration' : 'core',
   };
 }
 
-/**
- * Organically irregular, low-contrast parenchymal lobe geometry (~5 mm voxel) that merges
- * into a cohesive diffuse subpial gyral expansion when flattened along the craniotomy normal.
- */
-function createDiffuseLobeGeometry(voxelSizeMm = 5, radiusScale = 0.74) {
-  const radius = Math.max(1.8, voxelSizeMm * radiusScale);
-  const geo = new THREE.SphereGeometry(radius, 16, 12);
-  const pos = geo.attributes.position;
-  const v = new THREE.Vector3();
-  const dir = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i);
-    dir.copy(v).normalize();
-    const irregular =
-      1.0 +
-      0.11 * Math.sin(dir.x * 2.7 + dir.y * 2.1) * Math.cos(dir.z * 2.4) +
-      0.06 * Math.cos(dir.y * 4.3 - dir.x * 3.5 + dir.z * 1.9);
-    v.multiplyScalar(irregular);
-    pos.setXYZ(i, v.x, v.y, v.z);
+function createCavityGeometry(maxRadius) {
+  const rings = 20;
+  const sides = 64;
+  const positions = [0, 0, -11.5];
+  const colors = [];
+  const indices = [];
+  const floorColor = new THREE.Color(0x5c2d2e);
+  const wallColor = new THREE.Color(0x8d6d66);
+  colors.push(floorColor.r, floorColor.g, floorColor.b);
+
+  for (let ring = 1; ring <= rings; ring++) {
+    const radius = ring / rings;
+    const depth = -6.2 - 5.3 * (1 - radius * radius);
+    const wallMix = THREE.MathUtils.smoothstep(radius, 0.12, 1.0);
+    const color = floorColor.clone().lerp(wallColor, wallMix);
+    for (let side = 0; side < sides; side++) {
+      const angle = (side / sides) * Math.PI * 2;
+      positions.push(maxRadius * radius * Math.cos(angle), maxRadius * radius * Math.sin(angle), depth);
+      colors.push(color.r, color.g, color.b);
+    }
   }
-  geo.computeVertexNormals();
-  return geo;
+
+  for (let side = 0; side < sides; side++) {
+    const next = (side + 1) % sides;
+    indices.push(0, 1 + side, 1 + next);
+  }
+  for (let ring = 1; ring < rings; ring++) {
+    const innerStart = 1 + (ring - 1) * sides;
+    const outerStart = 1 + ring * sides;
+    for (let side = 0; side < sides; side++) {
+      const next = (side + 1) % sides;
+      const inner = innerStart + side;
+      const innerNext = innerStart + next;
+      const outer = outerStart + side;
+      const outerNext = outerStart + next;
+      indices.push(inner, outer, outerNext, inner, outerNext, innerNext);
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
-const PARENCHYMA_NOISE_GLSL = /* glsl */ `
-float parHash31(vec3 p) {
-  p = fract(p * 0.1031);
-  p += dot(p, p.yzx + 33.33);
-  return fract((p.x + p.y) * p.z);
-}
-float parNoise3(vec3 p) {
-  vec3 i = floor(p);
-  vec3 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(
-      mix(parHash31(i), parHash31(i + vec3(1.0, 0.0, 0.0)), f.x),
-      mix(parHash31(i + vec3(0.0, 1.0, 0.0)), parHash31(i + vec3(1.0, 1.0, 0.0)), f.x),
-      f.y
-    ),
-    mix(
-      mix(parHash31(i + vec3(0.0, 0.0, 1.0)), parHash31(i + vec3(1.0, 0.0, 1.0)), f.x),
-      mix(parHash31(i + vec3(0.0, 1.0, 1.0)), parHash31(i + vec3(1.0, 1.0, 1.0)), f.x),
-      f.y
-    ),
-    f.z
-  );
-}
-`;
-
-/**
- * Adds seamless world-space 3D parenchymal micro-texture and subtle cavity AO depth to matte
- * glioma and resection-bed MeshStandardMaterials so they match the surrounding pial cortex.
- */
-function attachParenchymalMicroTexture(material, cortexUniforms, { isCavity = false } = {}) {
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.uTumorCenter = cortexUniforms.uTumorCenter;
-    shader.uniforms.uTumorRadius = cortexUniforms.uTumorRadius;
-    shader.uniforms.uCranioNormal = cortexUniforms.uCranioNormal;
-
-    shader.vertexShader =
-      `varying vec3 vParWorldPos;\n` +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-        vec4 parLocal = vec4(transformed, 1.0);
-        #ifdef USE_INSTANCING
-          parLocal = instanceMatrix * parLocal;
-        #endif
-        vParWorldPos = (modelMatrix * parLocal).xyz;`
-      );
-
-    shader.fragmentShader =
-      `varying vec3 vParWorldPos;
-      uniform vec3 uTumorCenter;
-      uniform float uTumorRadius;
-      uniform vec3 uCranioNormal;
-      ${PARENCHYMA_NOISE_GLSL}
-      ` +
-      shader.fragmentShader.replace(
-        '#include <color_fragment>',
-        isCavity
-          ? `#include <color_fragment>
-          float cFine = parNoise3(vParWorldPos * 0.95);
-          float cCoarse = parNoise3(vParWorldPos * 0.32);
-          // Depth ambient occlusion inside sunken parenchymal cavity
-          vec3 cRel = vParWorldPos - uTumorCenter;
-          float cDepth = dot(cRel, uCranioNormal);
-          float cAo = clamp(0.62 + 0.38 * smoothstep(-uTumorRadius * 0.95, uTumorRadius * 0.45, cDepth), 0.52, 1.0);
-          float cVein = pow(clamp(1.0 - abs(parNoise3(vParWorldPos * 0.24) * 2.0 - 1.0), 0.0, 1.0), 7.0);
-          diffuseColor.rgb = mix(diffuseColor.rgb * (0.86 + 0.22 * cCoarse + (cFine - 0.5) * 0.09), vec3(0.24, 0.07, 0.08), cVein * 0.42);
-          diffuseColor.rgb *= cAo;`
-          : `#include <color_fragment>
-          float tFine = parNoise3(vParWorldPos * 1.15);
-          float tCoarse = parNoise3(vParWorldPos * 0.34);
-          // Subtle fine capillary blush matching surrounding cortical pia
-          float tCap = pow(clamp(1.0 - abs(parNoise3(vParWorldPos * 0.22 + vec3(3.7, 1.2, 6.4)) * 2.0 - 1.0), 0.0, 1.0), 8.5);
-          diffuseColor.rgb *= (0.93 + 0.12 * tCoarse + (tFine - 0.5) * 0.06);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.54, 0.22, 0.23), tCap * 0.30);`
-      );
-  };
-  material.customProgramCacheKey = () =>
-    isCavity ? 'hodos-sim-cavity-matte-v3' : 'hodos-sim-tumor-matte-v3';
-  return material;
+function createSelectionMaterial() {
+  // These target meshes remain raycastable while the cortical shader supplies the visible lesion.
+  return new THREE.MeshBasicMaterial({ color: 0xffffff, colorWrite: false, depthWrite: false });
 }
 
 export function createTumorLayer({ tumorGroup, cortexUniforms }) {
   let activeScenario = null;
   let tumorVoxels = [];
-  let tumorBaseMatrices = [];
   let tumorInstancedMesh = null;
   let cavityInstancedMesh = null;
+  let cavitySurface = null;
+  let cavityMaxRadius = 1;
+  let cavityRadius = 0;
+  let targetCavityRadius = 0;
   let resectedSet = new Set();
 
   function dispose() {
-    if (tumorInstancedMesh) {
-      tumorGroup.remove(tumorInstancedMesh);
-      tumorInstancedMesh.geometry.dispose();
-      tumorInstancedMesh.material.dispose();
-      tumorInstancedMesh = null;
+    for (const mesh of [tumorInstancedMesh, cavityInstancedMesh, cavitySurface]) {
+      if (!mesh) continue;
+      tumorGroup.remove(mesh);
+      mesh.geometry.dispose();
+      mesh.material.dispose();
     }
-    if (cavityInstancedMesh) {
-      tumorGroup.remove(cavityInstancedMesh);
-      cavityInstancedMesh.geometry.dispose();
-      cavityInstancedMesh.material.dispose();
-      cavityInstancedMesh = null;
-    }
+    tumorInstancedMesh = null;
+    cavityInstancedMesh = null;
+    cavitySurface = null;
     tumorVoxels = [];
-    tumorBaseMatrices = [];
     resectedSet = new Set();
   }
 
-  function syncCavityUniforms() {
-    if (!activeScenario?.tumor_mesh) {
-      cortexUniforms.uCavityOpenRadius.value = 0.0;
-      cortexUniforms.uResectionFraction.value = 0.0;
+  function resetCavityUniforms() {
+    cavityRadius = 0;
+    targetCavityRadius = 0;
+    cortexUniforms.uCavityOpenRadius.value = 0;
+    cortexUniforms.uResectionFraction.value = 0;
+  }
+
+  function syncCavity() {
+    if (!activeScenario?.tumor_mesh || !tumorVoxels.length) {
+      resetCavityUniforms();
+      if (cavitySurface) cavitySurface.visible = false;
       return;
     }
-    const tumorCenter = vec3FromAny(activeScenario.tumor_mesh.center, [0, 0, 0]);
-    const tumorRadius = Number(activeScenario.tumor_mesh.radiusMm) || 12;
-    const total = Math.max(1, tumorVoxels.length);
-    const eorFrac = resectedSet.size / total;
 
+    const tumorCenter = vec3FromAny(activeScenario.tumor_mesh.center);
+    const normal = cortexUniforms.uCranioNormal.value.clone().normalize();
+    const radius = Number(activeScenario.tumor_mesh.radiusMm) || 12;
+    const selected = tumorVoxels.filter((voxel) => resectedSet.has(voxel.id));
+    const eor = selected.length / tumorVoxels.length;
     cortexUniforms.uTumorCenter.value.copy(tumorCenter);
-    cortexUniforms.uTumorRadius.value = tumorRadius;
-    cortexUniforms.uCavityCenter.value.copy(tumorCenter);
-    cortexUniforms.uResectionFraction.value = eorFrac;
-    // Start with a subtle flush subpial exposure (~56% of tumor radius) widening cleanly as voxels are resected
-    cortexUniforms.uCavityOpenRadius.value = tumorRadius * (0.56 + 0.56 * eorFrac);
+    cortexUniforms.uTumorRadius.value = radius;
+    cortexUniforms.uResectionFraction.value = eor;
+
+    if (!selected.length) {
+      resetCavityUniforms();
+      cortexUniforms.uTumorCenter.value.copy(tumorCenter);
+      cortexUniforms.uTumorRadius.value = radius;
+      if (cavitySurface) cavitySurface.visible = false;
+      return;
+    }
+
+    const center = new THREE.Vector3();
+    for (const voxel of selected) center.add(new THREE.Vector3(voxel.x, voxel.y, voxel.z));
+    center.multiplyScalar(1 / selected.length);
+
+    let radialExtent = 0;
+    for (const voxel of selected) {
+      const offset = new THREE.Vector3(voxel.x, voxel.y, voxel.z).sub(center);
+      const depth = offset.dot(normal);
+      offset.addScaledVector(normal, -depth);
+      radialExtent = Math.max(radialExtent, offset.length());
+    }
+
+    const openingRadius = Math.min(radius + 3, Math.max(3.8, radialExtent + 2.8));
+    cortexUniforms.uCavityCenter.value.copy(center);
+    targetCavityRadius = openingRadius;
+    cavitySurface.visible = true;
+    cavitySurface.position.copy(center);
+    cavitySurface.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+  }
+
+  function advance(dt) {
+    if (!cavitySurface) return;
+    const blend = 1 - Math.exp(-12 * Math.max(0, dt));
+    cavityRadius += (targetCavityRadius - cavityRadius) * blend;
+    if (Math.abs(targetCavityRadius - cavityRadius) < 0.04) cavityRadius = targetCavityRadius;
+    cortexUniforms.uCavityOpenRadius.value = cavityRadius;
+    const cavityScale = cavityRadius / cavityMaxRadius;
+    cavitySurface.scale.set(cavityScale, cavityScale, 1);
+    cavitySurface.visible = cavityRadius > 0.05;
   }
 
   function build(scenario) {
     dispose();
     activeScenario = scenario || null;
     const rawVoxels = scenario?.tumor_mesh?.voxels;
-    if (!Array.isArray(rawVoxels) || rawVoxels.length === 0) {
-      syncCavityUniforms();
+    if (!Array.isArray(rawVoxels) || !rawVoxels.length) {
+      resetCavityUniforms();
       return;
     }
 
-    const voxelSizeMm = Number(scenario.tumor_mesh.voxelSizeMm) || 5;
-    tumorVoxels = rawVoxels.map((v, i) => normalizeVoxel(v, i));
+    tumorVoxels = rawVoxels.map(normalizeVoxel);
     const count = tumorVoxels.length;
-
-    // Matte, diffuse WHO Grade 2 astrocytoma tissue (zero clearcoat / glossy specular highlights)
-    const noduleGeo = createDiffuseLobeGeometry(voxelSizeMm, 0.74);
-    const tumorMat = attachParenchymalMicroTexture(
-      new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        roughness: 0.88,
-        metalness: 0.0,
-      }),
-      cortexUniforms,
-      { isCavity: false }
-    );
-    tumorInstancedMesh = new THREE.InstancedMesh(noduleGeo, tumorMat, count);
-    tumorInstancedMesh.name = 'tumor-voxels-instanced';
+    const voxelSize = Number(scenario.tumor_mesh.voxelSizeMm) || 5;
+    const targetGeometry = new THREE.SphereGeometry(voxelSize * 0.9, 12, 8);
+    tumorInstancedMesh = new THREE.InstancedMesh(targetGeometry, createSelectionMaterial(), count);
+    tumorInstancedMesh.name = 'tumor-voxel-raycast-targets';
     tumorInstancedMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    tumorInstancedMesh.renderOrder = 2;
-
-    // Matte sunken parenchymal hemostatic cavity bed (#6e3b38 deep floor -> #8b5a52 white-matter walls)
-    const cavityGeo = createDiffuseLobeGeometry(voxelSizeMm, 0.76);
-    const cavityMat = attachParenchymalMicroTexture(
-      new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        emissive: 0x160909,
-        emissiveIntensity: 0.12,
-        roughness: 0.86,
-        metalness: 0.0,
-      }),
-      cortexUniforms,
-      { isCavity: true }
+    cavityInstancedMesh = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(voxelSize * 0.9, 12, 8),
+      createSelectionMaterial(),
+      count
     );
-    cavityInstancedMesh = new THREE.InstancedMesh(cavityGeo, cavityMat, count);
-    cavityInstancedMesh.name = 'resection-cavity-bed';
+    cavityInstancedMesh.name = 'resection-voxel-raycast-targets';
     cavityInstancedMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    cavityInstancedMesh.renderOrder = 1;
 
     const dummy = new THREE.Object3D();
-    const col = new THREE.Color();
-    const cavCol = new THREE.Color();
-    const coreTint = new THREE.Color(0xc9b8b2);
-    const infilTint = new THREE.Color(0xd5c2b9);
-    const deepFloorCol = new THREE.Color(0x6e3b38);
-    const wallWhiteMatterCol = new THREE.Color(0x8b5a52);
-
-    const tumorCenterVec = vec3FromAny(scenario.tumor_mesh.center, [0, 0, 0]);
-    const tumorRad = Math.max(1, Number(scenario.tumor_mesh.radiusMm) || 12);
-    const cranioNorm = cortexUniforms.uCranioNormal.value.clone().normalize();
-    const alignQuat = new THREE.Quaternion().setFromUnitVectors(
-      new THREE.Vector3(0, 0, 1),
-      cranioNorm
-    );
-    const spinQuat = new THREE.Quaternion();
-    const zAxis = new THREE.Vector3(0, 0, 1);
-    const recessVec = cranioNorm.clone().multiplyScalar(-1.2);
-
-    for (let i = 0; i < count; i++) {
-      const v = tumorVoxels[i];
-      // Organically irregular, flattened overlapping parenchymal lobes recessed flush into the gyrus
-      const jx = (hash01(i * 19 + 1) - 0.5) * 0.85;
-      const jy = (hash01(i * 19 + 2) - 0.5) * 0.85;
-      const jz = (hash01(i * 19 + 3) - 0.5) * 0.85;
-      const sTanX = 1.16 + hash01(i * 19 + 4) * 0.2;
-      const sTanY = 1.16 + hash01(i * 19 + 5) * 0.2;
-      const sNorm = 0.42 + hash01(i * 19 + 6) * 0.16;
-
-      dummy.position.set(v.x + jx + recessVec.x, v.y + jy + recessVec.y, v.z + jz + recessVec.z);
-      spinQuat.setFromAxisAngle(zAxis, hash01(i * 19 + 7) * Math.PI * 2);
-      dummy.quaternion.copy(alignQuat).multiply(spinQuat);
-      dummy.scale.set(sTanX, sTanY, sNorm);
+    const normal = cortexUniforms.uCranioNormal.value.clone().normalize();
+    const align = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+    for (let index = 0; index < count; index++) {
+      const voxel = tumorVoxels[index];
+      dummy.position.set(voxel.x, voxel.y, voxel.z);
+      dummy.quaternion.copy(align);
       dummy.updateMatrix();
-      const matCopy = dummy.matrix.clone();
-      tumorBaseMatrices.push(matCopy);
-      tumorInstancedMesh.setMatrixAt(i, matCopy);
-
-      // Subtle desaturated pale-edematous glioma tissue tint blending organically with surrounding pia
-      const tintJitter = (hash01(i * 19 + 10) - 0.5) * 0.035;
-      col.copy(v.zone === 'infiltration' ? infilTint : coreTint);
-      col.offsetHSL(0, 0, tintJitter);
-      tumorInstancedMesh.setColorAt(i, col);
-
-      const depthAlong =
-        (v.x - tumorCenterVec.x) * cranioNorm.x +
-        (v.y - tumorCenterVec.y) * cranioNorm.y +
-        (v.z - tumorCenterVec.z) * cranioNorm.z;
-      const wallMix = clamp(0.5 + depthAlong / (tumorRad * 1.6), 0, 1);
-      cavCol.copy(deepFloorCol).lerp(wallWhiteMatterCol, wallMix);
-      cavityInstancedMesh.setColorAt(i, cavCol);
-      cavityInstancedMesh.setMatrixAt(i, HIDDEN_MATRIX);
+      tumorInstancedMesh.setMatrixAt(index, dummy.matrix);
+      cavityInstancedMesh.setMatrixAt(index, HIDDEN_MATRIX);
     }
 
-    tumorInstancedMesh.instanceMatrix.needsUpdate = true;
-    if (tumorInstancedMesh.instanceColor) tumorInstancedMesh.instanceColor.needsUpdate = true;
-    cavityInstancedMesh.instanceMatrix.needsUpdate = true;
-    if (cavityInstancedMesh.instanceColor) cavityInstancedMesh.instanceColor.needsUpdate = true;
-    tumorInstancedMesh.computeBoundingSphere();
-    cavityInstancedMesh.computeBoundingSphere();
-
-    tumorGroup.add(tumorInstancedMesh, cavityInstancedMesh);
-    syncCavityUniforms();
+    cavityMaxRadius = (Number(scenario.tumor_mesh.radiusMm) || 12) + 3;
+    cavitySurface = new THREE.Mesh(
+      createCavityGeometry(cavityMaxRadius),
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        roughness: 0.96,
+        metalness: 0,
+        side: THREE.DoubleSide,
+      })
+    );
+    cavitySurface.name = 'recessed-parenchymal-cavity';
+    cavitySurface.visible = false;
+    cavitySurface.raycast = () => {};
+    cavitySurface.renderOrder = 1;
+    tumorGroup.add(tumorInstancedMesh, cavityInstancedMesh, cavitySurface);
+    syncCavity();
   }
 
   function updateResected(resectedIds) {
-    const nextSet = new Set();
+    resectedSet = new Set();
     if (resectedIds) {
       if (resectedIds instanceof Set || Array.isArray(resectedIds)) {
-        for (const id of resectedIds) nextSet.add(String(id));
+        for (const id of resectedIds) resectedSet.add(String(id));
       } else if (typeof resectedIds[Symbol.iterator] === 'function') {
-        for (const id of resectedIds) nextSet.add(String(id));
+        for (const id of resectedIds) resectedSet.add(String(id));
       } else if (typeof resectedIds === 'object') {
-        for (const [k, val] of Object.entries(resectedIds)) {
-          if (val) nextSet.add(String(k));
+        for (const [id, removed] of Object.entries(resectedIds)) {
+          if (removed) resectedSet.add(String(id));
         }
       }
     }
-    resectedSet = nextSet;
-
     if (!tumorInstancedMesh || !cavityInstancedMesh) return;
 
     const normal = cortexUniforms.uCranioNormal.value.clone().normalize();
-    const inward = normal.clone().multiplyScalar(-3.8);
-    const alignQuat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
-    const spinQuat = new THREE.Quaternion();
-    const zAxis = new THREE.Vector3(0, 0, 1);
+    const align = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
     const dummy = new THREE.Object3D();
-
-    for (let i = 0; i < tumorVoxels.length; i++) {
-      const v = tumorVoxels[i];
-      if (resectedSet.has(v.id)) {
-        tumorInstancedMesh.setMatrixAt(i, HIDDEN_MATRIX);
-        dummy.position.set(v.x + inward.x, v.y + inward.y, v.z + inward.z);
-        spinQuat.setFromAxisAngle(zAxis, hash01(i * 23 + 5) * Math.PI * 2);
-        dummy.quaternion.copy(alignQuat).multiply(spinQuat);
-        dummy.scale.set(1.18, 1.18, 0.56);
+    for (let index = 0; index < tumorVoxels.length; index++) {
+      const voxel = tumorVoxels[index];
+      if (resectedSet.has(voxel.id)) {
+        tumorInstancedMesh.setMatrixAt(index, HIDDEN_MATRIX);
+        dummy.position.set(voxel.x, voxel.y, voxel.z).addScaledVector(normal, -3.8);
+        dummy.quaternion.copy(align);
         dummy.updateMatrix();
-        cavityInstancedMesh.setMatrixAt(i, dummy.matrix);
+        cavityInstancedMesh.setMatrixAt(index, dummy.matrix);
       } else {
-        tumorInstancedMesh.setMatrixAt(i, tumorBaseMatrices[i]);
-        cavityInstancedMesh.setMatrixAt(i, HIDDEN_MATRIX);
+        dummy.position.set(voxel.x, voxel.y, voxel.z);
+        dummy.quaternion.copy(align);
+        dummy.updateMatrix();
+        tumorInstancedMesh.setMatrixAt(index, dummy.matrix);
+        cavityInstancedMesh.setMatrixAt(index, HIDDEN_MATRIX);
       }
     }
     tumorInstancedMesh.instanceMatrix.needsUpdate = true;
     cavityInstancedMesh.instanceMatrix.needsUpdate = true;
-    syncCavityUniforms();
+    syncCavity();
   }
 
   return {
     build,
     updateResected,
-    syncCavityUniforms,
+    advance,
+    syncCavityUniforms: syncCavity,
     getVoxels: () => tumorVoxels,
     getResectedSet: () => resectedSet,
     getMeshes: () => ({ tumorInstancedMesh, cavityInstancedMesh }),
-    getVisibleCount: () => tumorVoxels.reduce((acc, v) => acc + (resectedSet.has(v.id) ? 0 : 1), 0),
+    getVisibleCount: () => tumorVoxels.reduce((count, voxel) => count + Number(!resectedSet.has(voxel.id)), 0),
     dispose,
   };
 }

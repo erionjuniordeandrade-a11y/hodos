@@ -1,38 +1,17 @@
-// Right-rail Patient & Neuropsychologist UI module: DuLIP task selector,
-// 4-second pacing metronome, Blind Deficit Classifier, simulated patient response feed,
-// and placed sterile tags list.
-
 import { createSeededRng } from './sim_neurophys.js';
 import {
   DULIP_TASKS,
-  DEFICIT_CLASSIFICATION_OPTIONS,
   getDulipTaskById,
   createTrialPrompt,
   generatePatientResponse,
 } from './sim_dulip.js';
+import { createDeficitClassifier, DEFICIT_OPTION_BY_ID, DEFICIT_TAG_SUGGESTIONS } from './sim_ui_classifier.js';
 import { renderDulipStimulusVisual } from './sim_ui_stimulus.js';
 
+export { DEFICIT_OPTION_BY_ID } from './sim_ui_classifier.js';
+export { DEFICIT_TAG_SUGGESTIONS } from './sim_ui_classifier.js';
+
 const $ = (id) => document.getElementById(id);
-
-export const DEFICIT_OPTION_BY_ID = Object.freeze(
-  Object.fromEntries(DEFICIT_CLASSIFICATION_OPTIONS.map((o) => [o.id, o])),
-);
-
-export const DEFICIT_TAG_SUGGESTIONS = Object.freeze({
-  speech_arrest: 'Speech Arrest',
-  anomia: 'Anomia / Lexical Access',
-  semantic_paraphasia: 'Semantic Paraphasia',
-  phonological_paraphasia: 'Phonological Paraphasia',
-  articulatory_slur: 'Articulatory Slur',
-  motor_arrest: 'Initiation Arrest',
-  motor_clonic: 'Motor / MEP',
-  mep_twitch: 'Motor / MEP',
-  sensory_paresthesia: 'Sensory Paresthesia',
-  neglect_shift: 'Neglect Shift',
-  visual_miss: 'Visual Field Cut',
-  hesitation: 'Anomia / Lexical Access',
-  normal: 'Negative Site',
-});
 
 export function createPatientController({
   dispatch,
@@ -48,10 +27,10 @@ export function createPatientController({
       '<section class="sim-card sim-patient-card">' +
       '<header class="sim-card-head"><h2 class="sim-card-title">Patient &amp; Neuropsychologist</h2><button type="button" id="audioToggle" class="sim-audio-btn" aria-pressed="false" title="Toggle Web Audio metronome and simulated patient speech">Audio: Off</button></header>' +
       '<div class="sim-control-block"><div class="sim-control-head"><label for="activeTaskSelect">Active Mapping Task</label><span id="taskScopeNote" class="hud-sub">Selected battery</span></div><select id="activeTaskSelect" class="sim-select" aria-label="Active intraoperative mapping task"></select></div>' +
-      '<div id="stimulusCard" class="sim-stimulus-card" aria-live="polite"><div class="sim-stimulus-head"><span id="stimulusTaskName" class="sim-stimulus-task">Pre-Op Battery Pending</span><button type="button" id="nextTrialBtn" class="sim-btn-tiny">Next Item</button></div><div id="stimulusVisual" class="sim-stimulus-visual"><p class="sim-help">Confirm your pre-operative mapping battery to begin live patient presentation.</p></div><div class="sim-pacing-wrap"><div class="sim-pacing-head"><span class="hud-sub">4-Second DES Pacing Metronome</span><output id="pacingLabel" class="hud-mono">0.0 / 4.0 s</output></div><div class="sim-pacing-track" aria-hidden="true"><span id="pacingBarFill" class="sim-pacing-fill"></span></div></div></div>' +
+      '<div id="stimulusCard" class="sim-stimulus-card" aria-live="polite"><div class="sim-stimulus-head"><span id="stimulusTaskName" class="sim-stimulus-task">Pre-Op Battery Pending</span><button type="button" id="nextTrialBtn" class="sim-btn-tiny">Next Item <kbd>Space</kbd></button></div><div id="stimulusVisual" class="sim-stimulus-visual"><p class="sim-help">Confirm your pre-operative mapping battery to begin live patient presentation.</p></div><div class="sim-pacing-wrap"><div class="sim-pacing-head"><span class="hud-sub">4-Second DES Pacing Metronome</span><output id="pacingLabel" class="hud-mono">0.0 / 4.0 s</output></div><progress id="pacingBarFill" class="sim-pacing-fill" max="100" value="0" aria-label="Four-second stimulation pacing"></progress></div></div>' +
+      '<div class="sim-feed-section"><div class="sim-feed-head"><h3 class="sim-subhead">Patient response</h3><span id="lastResponseBadge" class="sim-resp-badge" data-status="normal">Ready</span></div><ol id="responseFeed" class="sim-response-feed" aria-live="polite" aria-label="Simulated patient responses"></ol></div>' +
       '<div id="deficitClassifier" class="sim-classifier-box" hidden><div class="sim-feed-head"><h3 class="sim-subhead">Call the Deficit</h3><span id="classifierPromptNote" class="hud-sub">Classify patient response</span></div><div id="deficitClassifierChips" class="sim-classifier-chips" role="group" aria-label="Classify observed intraoperative deficit"></div><p id="classifierFeedback" class="sim-help" role="status" aria-live="polite" hidden></p></div>' +
-      '<div class="sim-feed-section"><div class="sim-feed-head"><h3 class="sim-subhead">Patient Response Transcript</h3><span id="lastResponseBadge" class="sim-resp-badge" data-status="normal">Ready</span></div><ol id="responseFeed" class="sim-response-feed" aria-live="polite" aria-label="Simulated patient responses"></ol></div>' +
-      '<div class="sim-tags-section"><div class="sim-feed-head"><h3 class="sim-subhead">Placed Sterile Tags</h3><span id="tagsHint" class="hud-sub">2/3 positive confirms site</span></div><ul id="tagsList" class="sim-tags-list" aria-label="Sterile surgical tags placed on cortex"><li class="sim-tags-empty">No sterile tags placed yet.</li></ul></div>' +
+      '<details class="sim-tags-section"><summary>Sterile tags <span id="tagsHint"></span></summary><ul id="tagsList" class="sim-tags-list" aria-label="Sterile surgical tags placed on cortex"><li class="sim-tags-empty">No sterile tags placed yet.</li></ul></details>' +
       '</section>';
   }
   const audioToggleBtn = $('audioToggle');
@@ -62,9 +41,6 @@ export function createPatientController({
   const stimulusVisual = $('stimulusVisual');
   const pacingLabel = $('pacingLabel');
   const pacingBarFill = $('pacingBarFill');
-  const deficitClassifier = $('deficitClassifier');
-  const classifierPromptNote = $('classifierPromptNote');
-  const deficitClassifierChips = $('deficitClassifierChips');
   const classifierFeedback = $('classifierFeedback');
   const lastResponseBadge = $('lastResponseBadge');
   const responseFeed = $('responseFeed');
@@ -75,30 +51,28 @@ export function createPatientController({
   let currentTrial = null;
   let lastLineBisectionOffsetPct = 0;
   let lastDiagnosticHint = '';
-  let lastClassifiedOptionId = null;
   let feedEntries = [];
+  let lastPatientResponse = null;
   let pacingSec = 0;
   let motorBeatPhase = 0;
   let latestState = null;
 
-  function ensureClassifierChips() {
-    if (deficitClassifierChips.childElementCount > 0) return;
-    for (const opt of DEFICIT_CLASSIFICATION_OPTIONS) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'sim-classify-chip';
-      btn.dataset.classifyDeficit = opt.id;
-      btn.title = opt.cue;
-      btn.textContent = opt.shortLabel;
-      btn.setAttribute('aria-pressed', 'false');
-      btn.addEventListener('click', () => {
-        dispatch({ type: 'CLASSIFY_RESPONSE', classifiedDeficit: opt.id });
-      });
-      deficitClassifierChips.appendChild(btn);
-    }
-  }
+  const classifier = createDeficitClassifier({
+    dispatch,
+    onSuggestTagLabel: (id) => {
+      const label = DEFICIT_TAG_SUGGESTIONS[id];
+      onSuggestTagLabel?.(label);
+      return label;
+    },
+    onDropTag: (point3, id, label) => dispatch({
+      type: 'PLACE_TAG',
+      point3,
+      label,
+      classifiedDeficit: id,
+    }),
+  });
 
-  function appendFeedEntry(state, { kind = 'normal', meta, text, statusLabel, statusKind }) {
+  function appendFeedEntry(state, { kind = 'normal', meta, text, statusLabel, statusKind, patient = false }) {
     const entry = {
       id: feedEntries.length + 1,
       clock: formatClock(state.awakeTimeRemainingSec),
@@ -107,6 +81,8 @@ export function createPatientController({
       text,
     };
     feedEntries = [entry, ...feedEntries].slice(0, 40);
+    if (!patient) return;
+    lastPatientResponse = entry;
     renderFeed();
     if (statusLabel && lastResponseBadge) {
       lastResponseBadge.textContent = statusLabel;
@@ -116,30 +92,23 @@ export function createPatientController({
 
   function renderFeed() {
     responseFeed.replaceChildren();
-    if (feedEntries.length === 0) {
-      const li = document.createElement('li');
-      li.className = 'sim-tags-empty';
-      li.textContent = 'Patient awake and ready for baseline testing.';
-      responseFeed.appendChild(li);
-      return;
-    }
-    for (const item of feedEntries) {
-      const li = document.createElement('li');
-      li.className = 'sim-feed-item';
-      li.dataset.kind = item.kind;
-      const meta = document.createElement('div');
-      meta.className = 'sim-feed-meta';
-      const left = document.createElement('span');
-      left.textContent = item.meta;
-      const right = document.createElement('span');
-      right.textContent = item.clock;
-      meta.append(left, right);
-      const p = document.createElement('p');
-      p.className = 'sim-feed-text';
-      p.textContent = item.text;
-      li.append(meta, p);
-      responseFeed.appendChild(li);
-    }
+    const item = lastPatientResponse;
+    if (!item) return;
+    const li = document.createElement('li');
+    li.className = 'sim-feed-item';
+    li.dataset.kind = item.kind;
+    const meta = document.createElement('div');
+    meta.className = 'sim-feed-meta';
+    const left = document.createElement('span');
+    left.textContent = item.meta;
+    const right = document.createElement('span');
+    right.textContent = item.clock;
+    meta.append(left, right);
+    const p = document.createElement('p');
+    p.className = 'sim-feed-text';
+    p.textContent = item.text;
+    li.append(meta, p);
+    responseFeed.appendChild(li);
   }
 
   function makeTrial(state, taskId, idx) {
@@ -161,10 +130,6 @@ export function createPatientController({
     if (state.stage === 'PREOP_BATTERY') {
       stimulusTaskName.textContent = 'Pre-Op Battery Pending';
       stimulusVisual.replaceChildren();
-      const p = document.createElement('p');
-      p.className = 'sim-help';
-      p.textContent = 'Select your pre-op mapping tasks on the left and click "Start Cortical Mapping" to present live stimuli.';
-      stimulusVisual.appendChild(p);
       return;
     }
     const taskId = state.activeTaskId || state.selectedTaskIds[0] || DULIP_TASKS[0].id;
@@ -182,7 +147,6 @@ export function createPatientController({
   }
 
   function handleStimulationResult(res, nextState) {
-    lastClassifiedOptionId = null;
     if (classifierFeedback) classifierFeedback.hidden = true;
 
     const taskId = res.activeTaskId || nextState.activeTaskId || 'do80_naming';
@@ -216,6 +180,7 @@ export function createPatientController({
 
     if (nextState.mode === 'graded') {
       appendFeedEntry(nextState, {
+        patient: true,
         kind: 'event',
         meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA · ${resp.latencyMs} ms${res.mode === 'taniguchi_hf' ? gradedMep : ''}`,
         text: resp.blindDisplayText || resp.text,
@@ -230,6 +195,7 @@ export function createPatientController({
         onSuggestTagLabel?.(DEFICIT_TAG_SUGGESTIONS[res.deficitType]);
         const isMep = res.deficitType === 'mep_twitch';
         appendFeedEntry(nextState, {
+          patient: true,
           kind: isMep ? 'mep' : 'deficit',
           meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA · ${resp.latencyMs} ms${practiceMep}${trialBadge}`,
           text: `${resp.blindDisplayText || resp.text}${resp.diagnosticHint ? ` — ${resp.diagnosticHint}` : ''}`,
@@ -238,6 +204,7 @@ export function createPatientController({
         });
       } else {
         appendFeedEntry(nextState, {
+          patient: true,
           kind: 'normal',
           meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA · ${resp.latencyMs} ms${practiceMep}`,
           text: `${resp.blindDisplayText || resp.text}${resp.diagnosticHint ? ` — ${resp.diagnosticHint}` : ''}`,
@@ -254,19 +221,17 @@ export function createPatientController({
 
   function handleClassificationEvent(nextState, classification) {
     const opt = DEFICIT_OPTION_BY_ID[classification.classifiedDeficit];
-    lastClassifiedOptionId = classification.classifiedDeficit;
     onSuggestTagLabel?.(DEFICIT_TAG_SUGGESTIONS[classification.classifiedDeficit]);
 
     if (classifierFeedback) {
-      classifierFeedback.hidden = false;
       if (nextState.mode === 'graded') {
-        classifierFeedback.textContent = `Logged as "${opt?.label ?? classification.classifiedDeficit}". Accuracy graded in Debrief.`;
-        classifierFeedback.dataset.error = 'false';
+        classifierFeedback.hidden = true;
         if (lastResponseBadge) {
           lastResponseBadge.textContent = `Called: ${opt?.shortLabel ?? classification.classifiedDeficit}`;
           lastResponseBadge.dataset.status = classification.classifiedDeficit === 'normal' ? 'normal' : 'deficit';
         }
       } else {
+        classifierFeedback.hidden = false;
         const expOpt = DEFICIT_OPTION_BY_ID[classification.trueDeficit];
         const verdict = classification.correct
           ? `Correct (${opt?.label ?? classification.classifiedDeficit}).`
@@ -297,29 +262,8 @@ export function createPatientController({
       activeTaskSelect.value = state.activeTaskId;
     }
     taskScopeNote.textContent = state.mode === 'practice'
-      ? 'Practice: all 8 mapping tasks'
-      : `Selected battery (${state.selectedTaskIds.length})`;
-  }
-
-  function renderClassifier(state) {
-    ensureClassifierChips();
-    const activeStage = state.stage === 'CORTICAL_MAPPING' || state.stage === 'SUBCORTICAL_RESECTION';
-    deficitClassifier.hidden = !activeStage;
-    if (!activeStage) return;
-
-    const hasStim = Boolean(state.lastStimulation);
-    const awaiting = Boolean(state.lastStimulation && !state.lastStimulation.classified);
-    deficitClassifier.dataset.awaiting = String(awaiting);
-    classifierPromptNote.textContent = awaiting
-      ? 'Stimulation complete — call what you observed'
-      : hasStim
-        ? `Classified (${state.classifications.length} total)`
-        : 'Stimulate cortex to classify response';
-
-    for (const btn of deficitClassifierChips.querySelectorAll('.sim-classify-chip')) {
-      btn.disabled = !hasStim;
-      btn.setAttribute('aria-pressed', String(lastClassifiedOptionId === btn.dataset.classifyDeficit));
-    }
+      ? 'All tasks'
+      : `${state.selectedTaskIds.length} selected`;
   }
 
   function renderTagsList(state) {
@@ -360,11 +304,14 @@ export function createPatientController({
 
   function render(state) {
     latestState = state;
+    patientPanel.hidden = state.stage !== 'CORTICAL_MAPPING' && state.stage !== 'SUBCORTICAL_RESECTION';
+    if (patientPanel.hidden) return;
+    $('tagsHint').textContent = `(${state.tags.length})`;
     syncActiveTaskOptions(state);
     audioToggleBtn.setAttribute('aria-pressed', String(!simAudio.isMuted()));
     audioToggleBtn.textContent = simAudio.isMuted() ? 'Audio: Off' : 'Audio: On';
     renderStimulusCard(state);
-    renderClassifier(state);
+    classifier.render(state);
     renderTagsList(state);
   }
 
@@ -375,7 +322,8 @@ export function createPatientController({
       pacingSec -= 4.0;
       if (!simAudio.isMuted()) simAudio.playPacingTick(true);
     }
-    pacingBarFill.style.width = `${Math.min(100, (pacingSec / 4.0) * 100)}%`;
+    pacingBarFill.value = Math.min(100, (pacingSec / 4.0) * 100);
+    pacingBarFill.setAttribute('aria-valuenow', String(Math.round(pacingBarFill.value)));
     pacingBarFill.dataset.over = pacingSec > 3.5 ? 'true' : 'false';
     pacingLabel.textContent = `${pacingSec.toFixed(1)} / 4.0 s`;
     if (currentTrial?.stimulusType === 'motor') {
@@ -391,8 +339,10 @@ export function createPatientController({
     currentTrial = null;
     lastLineBisectionOffsetPct = 0;
     lastDiagnosticHint = '';
-    lastClassifiedOptionId = null;
     feedEntries = [];
+    lastPatientResponse = null;
+    lastResponseBadge.textContent = 'Ready';
+    lastResponseBadge.dataset.status = 'normal';
     pacingSec = 0;
     responseRng = createSeededRng(newSeed + 97);
     if (classifierFeedback) classifierFeedback.hidden = true;
@@ -405,6 +355,22 @@ export function createPatientController({
   nextTrialBtn.addEventListener('click', () => {
     currentTrialIndex += 1;
     loadCurrentTrial(latestState);
+  });
+  window.addEventListener('keydown', (event) => {
+    if (event.key === ' ' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      const tag = document.activeElement?.tagName;
+      const inSurgicalStage = latestState?.stage === 'CORTICAL_MAPPING'
+        || latestState?.stage === 'SUBCORTICAL_RESECTION';
+      const normalControlFocused = ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'A', 'SUMMARY'].includes(tag);
+      if (!event.repeat && !normalControlFocused && !document.activeElement?.isContentEditable
+        && !document.querySelector('dialog[open]') && inSurgicalStage) {
+        event.preventDefault();
+        currentTrialIndex += 1;
+        loadCurrentTrial(latestState);
+      }
+      return;
+    }
+    classifier.handleShortcut(event);
   });
   audioToggleBtn.addEventListener('click', () => {
     const nextMuted = !simAudio.isMuted();
@@ -425,12 +391,11 @@ export function createPatientController({
     resetTrial: (state) => {
       currentTrialIndex = 0;
       lastLineBisectionOffsetPct = 0;
-      lastClassifiedOptionId = null;
       lastDiagnosticHint = '';
       if (classifierFeedback) classifierFeedback.hidden = true;
       loadCurrentTrial(state);
     },
     getFeed: () => feedEntries,
-    getLastClassifiedId: () => lastClassifiedOptionId,
+    getLastClassifiedId: () => latestState?.lastStimulation?.classifiedDeficit ?? null,
   };
 }

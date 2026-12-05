@@ -14,6 +14,12 @@ export async function verifySubcorticalAndDebrief(page, { scenario, slf3Site, cs
   await page.locator('#advanceStageBtn').click();
   await page.waitForFunction(() => window.__awakeSimTest.stage === 'SUBCORTICAL_RESECTION');
 
+  await page.locator('#simMain').focus();
+  for (const [key, tool] of [['1', 'bipolar'], ['2', 'monopolar'], ['3', 'aspirator'], ['4', 'tag']]) {
+    await page.keyboard.press(key);
+    assert.equal(await page.evaluate(() => window.__awakeSimTest.getState().tool), tool);
+  }
+
   // 4a. Monopolar HF CST current-distance rule (1 mA ≈ 1 mm, cathodal subcortical, 1.0–15.0 mA range)
   await page.locator('.sim-tool-btn[data-tool="monopolar"]').click();
   await page.locator('#stimModeTaniguchi').click();
@@ -151,8 +157,13 @@ export async function verifySubcorticalAndDebrief(page, { scenario, slf3Site, cs
   // 5. Stage 4 (Debrief): 2-click Close Cavity confirmation -> X-ray reveal, 4+1 Scorecard, 3D Timeline Scrubber, Print Audit, JSON export
   await page.locator('#closeCavityBtn').click();
   assert.equal(await page.evaluate(() => window.__awakeSimTest.stage), 'SUBCORTICAL_RESECTION', '1st click on #closeCavityBtn must arm confirmation');
-  assert.match(await page.locator('#closeCavityBtn').innerText(), /Confirm Close/i);
+  await page.locator('#cancelCloseCavityBtn').click();
+  assert.equal(await page.evaluate(() => window.__awakeSimTest.stage), 'SUBCORTICAL_RESECTION');
+  assert.equal(await page.locator('#confirmCloseCavityBtn').isVisible(), false);
   await page.locator('#closeCavityBtn').click();
+  await page.waitForTimeout(4200);
+  assert.equal(await page.locator('#cancelCloseCavityBtn').isVisible(), true);
+  await page.locator('#confirmCloseCavityBtn').click();
   await page.waitForFunction(() => window.__awakeSimTest.stage === 'DEBRIEF');
   await page.locator('#debriefOverlay').waitFor({ state: 'visible' });
   await nextFrames(page, 8);
@@ -210,17 +221,28 @@ export async function verifySubcorticalAndDebrief(page, { scenario, slf3Site, cs
   await page.locator('#printAuditBtn').click();
   assert.equal(await page.evaluate(() => window.__printInvoked), true, 'Clicking #printAuditBtn must invoke window.print()');
 
+  assert.equal(await page.locator('#patientPanel').isVisible(), false);
+  assert.equal(await page.locator('#stimEcogPanel').isVisible(), false);
   const debriefText = await page.locator('#debriefOverlay').innerText();
   assert.doesNotMatch(debriefText, /\bNaN\b|\bundefined\b/, 'Debrief must not contain NaN/undefined');
 
+  await page.locator('#simClinicalDrawer').evaluate(drawer => { drawer.scrollTop = 0; });
   await page.locator('#debriefBody').evaluate((el) => {
     el.scrollTop = 0;
   });
   await captureWindowScreenshot(
     page,
-    'awake-sim-04-debrief.png',
+    'clean-04-debrief-xray-1440.png',
     'Debrief X-ray tracts, 3D timeline scrubber, and diagnostic scorecard',
   );
+
+  await page.locator('#toggleDebriefCompact').click();
+  assert.equal(await page.locator('#simDrawerToggle').getAttribute('aria-expanded'), 'false');
+  assert.equal(await page.locator('#simClinicalDrawer').evaluate(drawer => drawer.inert), true);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'simDrawerToggle');
+  await page.locator('#simDrawerToggle').click();
+  assert.equal(await page.locator('#simClinicalDrawer').evaluate(drawer => drawer.inert), false);
+  assert.equal(await page.locator('#simDrawerToggle').getAttribute('aria-expanded'), 'true');
 
   const [download] = await Promise.all([
     page.waitForEvent('download'),

@@ -120,11 +120,6 @@
 .sim-tag-remove{min-width:26px;min-height:26px;padding:0;border:1px solid var(--color-rule);border-radius:var(--radius);background:transparent;color:var(--color-muted);font-size:0.85rem;cursor:pointer}
 .sim-tag-remove:hover{color:var(--color-ink);border-color:var(--color-rule-2)}
 
-/* ---- Stage 4: Post-Case Debrief Overlay ---- */
-.sim-debrief-overlay{position:absolute;inset:12px 12px 12px auto;width:min(540px,calc(100% - 24px));z-index:10;display:flex;flex-direction:column;pointer-events:auto}
-.sim-debrief-overlay[data-compact="true"]{width:auto;inset:12px 12px auto auto}
-.sim-debrief-overlay[data-compact="true"] .sim-debrief-body{display:none}
-.sim-debrief-panel{height:100%;max-height:100%;background:color-mix(in srgb,var(--color-paper) 94%,transparent);border:1px solid var(--color-rule-2);border-radius:var(--radius);backdrop-filter:blur(16px);box-shadow:var(--shadow-drawer);display:flex;flex-direction:column;overflow:hidden}
 .sim-debrief-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-sm);padding:var(--space-sm) var(--space-md);border-bottom:1px solid var(--color-rule);background:var(--color-paper-2)}
 .sim-debrief-head h2{margin:0;font:700 1.05rem/1.2 var(--font-display)}
 .sim-debrief-body{flex:1;overflow-y:auto;padding:var(--space-md);display:flex;flex-direction:column;gap:var(--space-sm)}
@@ -136,9 +131,10 @@
 .sim-replay-step{font-size:0.72rem;color:var(--color-muted);white-space:nowrap}
 .sim-replay-caption{margin:0;font-size:0.74rem;line-height:1.35;color:var(--color-ink)}
 
-.sim-debrief-hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--space-md);align-items:center;padding:var(--space-sm);background:var(--color-stage);border:1px solid var(--color-rule);border-radius:var(--radius)}
-.sim-composite-score{display:flex;flex-direction:column;align-items:center;padding-right:var(--space-md);border-right:1px solid var(--color-rule)}
-.sim-composite-val{font-size:2rem;font-weight:700;line-height:1;color:var(--color-ink)}
+.sim-debrief-hero{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-sm);padding:var(--space-sm);background:var(--color-stage);border:1px solid var(--color-rule);border-radius:var(--radius)}
+.sim-composite-score{display:flex;flex-direction:row;align-items:baseline;gap:5px;padding-bottom:8px;border-bottom:1px solid var(--color-rule)}
+.sim-composite-score .hud-label{margin-right:auto}
+.sim-composite-val{font-size:1.6rem;font-weight:700;line-height:1;color:var(--color-ink)}
 .sim-debrief-summary{margin:0;font-size:0.82rem;line-height:1.45;color:var(--color-ink)}
 
 .sim-score-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-xs)}
@@ -170,18 +166,3 @@
 
 .sim-debrief-actions{display:flex;flex-wrap:wrap;gap:var(--space-xs);border-top:1px solid var(--color-rule);padding-top:var(--space-sm)}
 .sim-debrief-actions .sim-btn-primary{flex:1}
-
-/* ---- Floating Surgical Tool Palette ---- */
-.sim-tool-palette{position:absolute;left:12px;right:12px;bottom:12px;z-index:6;display:flex;flex-direction:column;gap:8px;padding:8px 10px;border:1px solid color-mix(in srgb,var(--color-rule-2) 65%,transparent);border-radius:var(--radius);background:color-mix(in srgb,var(--color-plate) 82%,transparent);backdrop-filter:blur(12px)}
-.sim-tools-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.sim-tool-btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:7px 9px;border:1px solid var(--color-rule-2);border-radius:var(--radius);background:var(--color-control);color:var(--color-ink);text-align:left;cursor:pointer;min-height:48px}
-.sim-tool-btn:hover:not(:disabled){background:var(--color-control-hover)}
-.sim-tool-btn[aria-pressed="true"]{border-color:var(--color-ink);background:var(--color-ink);color:var(--color-paper)}
-.sim-tool-btn:disabled{opacity:.4;cursor:not-allowed}
-.tool-name{font-size:0.78rem;font-weight:700;line-height:1.15}
-.tool-meta{font-size:0.68rem;color:var(--color-muted);line-height:1.15}
-.sim-tool-btn[aria-pressed="true"] .tool-meta{color:var(--color-paper-2)}
-.sim-delivery-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid color-mix(in srgb,var(--color-rule) 75%,transparent);padding-top:6px}
-.sim-delivery-group,.sim-tag-controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.sim-hold-timer{padding:3px 7px;border:1px solid var(--color-dec-projection);border-radius:var(--radius);background:var(--color-stage);font-size:0.74rem;font-weight:700;color:var(--color-ink)}
-.sim-hold-timer[data-over="true"]{border-color:var(--color-corridor-a);color:var(--color-corridor-a)}

@@ -9,9 +9,9 @@ export function createCortexUniforms() {
     uCranioRadius: { value: 34.0 },
     uTumorCenter: { value: new THREE.Vector3(-38, 0, 8) },
     uTumorRadius: { value: 12.0 },
+    uResectionFraction: { value: 0.0 },
     uCavityCenter: { value: new THREE.Vector3(-38, 0, 8) },
     uCavityOpenRadius: { value: 0.0 },
-    uResectionFraction: { value: 0.0 },
     uPulseOffset: { value: 0.0 },
     uXrayMix: { value: 0.0 },
     uDebriefReveal: { value: 0.0 },
@@ -20,6 +20,8 @@ export function createCortexUniforms() {
     uFeedbackPoint: { value: new THREE.Vector3(-42, 0, 12) },
     uIrrigationMix: { value: 0.0 },
     uIrrigationPoint: { value: new THREE.Vector3(-42, 0, 12) },
+    uTutorialHintMix: { value: 0.0 },
+    uTutorialHintPoint: { value: new THREE.Vector3(-42, 0, 12) },
   };
 }
 
@@ -87,12 +89,21 @@ export function createCortexMaterial(sharedUniforms, { isActiveHemisphere = true
       uniform vec3 uCranioNormal;
       uniform float uCranioRadius;
       uniform float uPulseOffset;
+      uniform vec3 uTumorCenter;
+      uniform float uTumorRadius;
+      uniform float uResectionFraction;
       ` +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
         vSulcus = aSulcus;
         vec4 simWorldPre = modelMatrix * vec4(transformed, 1.0);
+        vec3 simTumorRel = simWorldPre.xyz - uTumorCenter;
+        float simTumorAlong = dot(simTumorRel, uCranioNormal);
+        float simTumorRadial = length(simTumorRel - uCranioNormal * simTumorAlong);
+        float simTumorGrowth = (1.0 - smoothstep(uTumorRadius * 0.24, uTumorRadius * 1.38, simTumorRadial))
+          * smoothstep(-14.0, -1.0, simTumorAlong) * uIsActiveHemi;
+        transformed += uCranioNormal * (simTumorGrowth * (1.0 - uResectionFraction) * 0.8);
         if (uIsActiveHemi > 0.5 && abs(uPulseOffset) > 0.0001) {
           vec3 pRel = simWorldPre.xyz - uCranioCenter;
           float pAlong = dot(pRel, uCranioNormal);
@@ -125,6 +136,8 @@ export function createCortexMaterial(sharedUniforms, { isActiveHemisphere = true
       uniform vec3 uFeedbackPoint;
       uniform float uIrrigationMix;
       uniform vec3 uIrrigationPoint;
+      uniform float uTutorialHintMix;
+      uniform vec3 uTutorialHintPoint;
       ${CORTEX_NOISE_GLSL}
       ` +
       shader.fragmentShader
@@ -145,7 +158,7 @@ export function createCortexMaterial(sharedUniforms, { isActiveHemisphere = true
             float edgeWarp = (simNoise3(vWorldPos * 0.22) - 0.5) * 1.8;
             if (cavAlong > -5.5 && cavRadial + edgeWarp < uCavityOpenRadius) discard;
           }
-          if (uDebriefReveal > 0.5 && simInWindow > 0.35) discard;`
+          `
         )
         .replace(
           '#include <color_fragment>',
@@ -156,24 +169,28 @@ export function createCortexMaterial(sharedUniforms, { isActiveHemisphere = true
           float microFine = simNoise3(vWorldPos * 1.15);
           float microMix = (microCoarse - 0.5) * 0.045 + (microFine - 0.5) * 0.028;
 
-          vec3 gyrusCol = vec3(0.68, 0.41, 0.38) + microMix;
-          vec3 sulcusCol = vec3(0.24, 0.075, 0.09);
+          vec3 gyrusCol = vec3(0.54, 0.43, 0.43) + microMix;
+          vec3 sulcusCol = vec3(0.20, 0.12, 0.14);
           vec3 pialCol = mix(gyrusCol, sulcusCol, smoothstep(0.24, 0.86, sulc));
 
-          // Subtle diffuse WHO Grade 2 LGG gyral pallor & subpial edema halo over tumor zone
+          // Low-contrast subpial LGG pallor with an organically softened 3D margin.
           vec3 relTum = vWorldPos - uTumorCenter;
           float tumAlong = dot(relTum, uCranioNormal);
           float tumRadial = length(relTum - uCranioNormal * tumAlong);
-          float tumEdema = (1.0 - smoothstep(uTumorRadius * 0.35, uTumorRadius * 1.48, tumRadial)) * smoothstep(-16.0, 2.0, tumAlong);
-          vec3 edemaCol = vec3(0.64, 0.53, 0.49) + microMix * 0.8;
-          pialCol = mix(pialCol, edemaCol, tumEdema * 0.48);
+          float tumWarp = (simNoise3(vWorldPos * 0.12 + vec3(2.6, 7.1, 4.3)) - 0.5) * 2.4;
+          float tumEdge = tumRadial + tumWarp;
+          float tumEdema = (1.0 - smoothstep(uTumorRadius * 0.22, uTumorRadius * 1.18, tumEdge))
+            * smoothstep(-16.0, 2.0, tumAlong) * uIsActiveHemi;
+          float tumOpal = simNoise3(vWorldPos * 0.21 + vec3(1.8, 6.2, 3.4));
+          vec3 edemaCol = mix(vec3(0.55, 0.48, 0.46), vec3(0.64, 0.58, 0.56), tumOpal * 0.3) + microMix * 0.35;
+          pialCol = mix(pialCol, edemaCol, tumEdema * 0.34);
 
           // Procedural pial arterial (crimson) & cortical venous (deep violet) overlay, softened over edematous glioma
           float artery = simVesselRidge(vWorldPos * 1.05 + vec3(1.4, 2.7, 0.9));
           float vein = simVesselRidge(vWorldPos * 0.72 + vec3(19.3, -7.2, 4.4));
           float sulcalWeight = (0.46 + 0.70 * smoothstep(0.28, 0.82, sulc)) * (1.0 - tumEdema * 0.35);
-          pialCol = mix(pialCol, vec3(0.58, 0.045, 0.055), clamp(artery * sulcalWeight * 0.85, 0.0, 0.85));
-          pialCol = mix(pialCol, vec3(0.12, 0.05, 0.19), clamp(vein * (0.35 + 0.72 * smoothstep(0.4, 0.9, sulc)) * 0.68, 0.0, 0.68));
+          pialCol = mix(pialCol, vec3(0.40, 0.08, 0.10), clamp(artery * sulcalWeight * 0.45, 0.0, 0.45));
+          pialCol = mix(pialCol, vec3(0.12, 0.08, 0.16), clamp(vein * (0.30 + 0.58 * smoothstep(0.4, 0.9, sulc)) * 0.48, 0.0, 0.48));
 
           // Matte hemostatic lip & sunken parenchymal ambient occlusion shadow rim around corticotomy
           if (uCavityOpenRadius > 0.5 && uDebriefReveal < 0.5) {
@@ -187,18 +204,18 @@ export function createCortexMaterial(sharedUniforms, { isActiveHemisphere = true
             pialCol *= (1.0 - shadowRim * (0.10 + 0.30 * uResectionFraction));
           }
 
-          float weave = (simNoise3(vWorldPos * 1.9) - 0.5) * 0.018;
-          vec3 drapeCol = mix(vec3(0.032, 0.068, 0.105), vec3(0.052, 0.102, 0.148), 1.0 - sulc * 0.55) + weave;
-
           float rimBand = smoothstep(uCranioRadius - 2.6, uCranioRadius - 0.5, simRadialC)
                         * (1.0 - smoothstep(uCranioRadius - 0.1, uCranioRadius + 2.2, simRadialC))
                         * simFront * uIsActiveHemi;
-          vec3 rimCol = vec3(0.56, 0.64, 0.72);
-          vec3 ghostCol = mix(vec3(0.26, 0.32, 0.39), vec3(0.13, 0.17, 0.22), sulc);
+          vec3 rimCol = vec3(0.34, 0.43, 0.50);
 
-          vec3 baseCol = mix(drapeCol, pialCol, simInWindow);
-          baseCol = mix(baseCol, rimCol, rimBand * 0.72);
-          baseCol = mix(baseCol, ghostCol, uDebriefReveal);
+          float glassRim = pow(1.0 - abs(dot(normalize(vWorldNormal), normalize(cameraPosition - vWorldPos))), 2.5);
+          vec3 glassInterior = vec3(0.009, 0.017, 0.026);
+          vec3 glassEdge = vec3(0.50, 0.73, 0.80);
+          vec3 shellCol = mix(glassInterior, glassEdge, glassRim * 0.92);
+          vec3 baseCol = mix(pialCol, rimCol, rimBand * 0.18);
+          baseCol = mix(baseCol, shellCol, uDebriefReveal);
+          baseCol = mix(baseCol, mix(baseCol, shellCol, 0.66), uXrayMix * 0.74);
           diffuseColor.rgb = baseCol;`
         )
         .replace(
@@ -213,10 +230,6 @@ export function createCortexMaterial(sharedUniforms, { isActiveHemisphere = true
         .replace(
           '#include <emissivemap_fragment>',
           `#include <emissivemap_fragment>
-          if (simInWindow > 0.15 && uDebriefReveal < 0.5 && uTumorRadius > 1.0) {
-            float navBand = exp(-pow((tumRadial - uTumorRadius * 0.98) / 0.85, 2.0)) * smoothstep(-10.0, 2.0, tumAlong);
-            totalEmissiveRadiance += vec3(0.95, 0.78, 0.42) * navBand * 0.22 * simInWindow;
-          }
           if (uFeedbackMode > 0.5 && uFeedbackMode < 1.5 && simInWindow > 0.05) {
             float d = distance(vWorldPos, uFeedbackPoint);
             float wave = fract(uTime * 1.9);
@@ -233,6 +246,17 @@ export function createCortexMaterial(sharedUniforms, { isActiveHemisphere = true
             float d = distance(vWorldPos, uFeedbackPoint);
             float ripple = 0.5 + 0.5 * sin(uTime * 28.0 - d * 0.62);
             totalEmissiveRadiance += vec3(1.0, 0.12, 0.16) * (0.28 + 0.72 * ripple) * simInWindow;
+          }
+          if (uTutorialHintMix > 0.5 && simInWindow > 0.05) {
+            float hintDistance = distance(vWorldPos, uTutorialHintPoint);
+            float hintPulse = 0.5 + 0.5 * sin(uTime * 2.6);
+            float hintRing = exp(-pow((hintDistance - 5.0 - hintPulse * 0.8) / 0.65, 2.0));
+            totalEmissiveRadiance += vec3(0.19, 0.62, 0.75) * hintRing * 0.42 * simInWindow;
+          }
+          if (uDebriefReveal > 0.5 || uXrayMix > 0.1) {
+            float rim = pow(1.0 - abs(dot(normalize(vWorldNormal), normalize(cameraPosition - vWorldPos))), 2.5);
+            float shell = uDebriefReveal > 0.5 ? 0.74 : 0.42;
+            totalEmissiveRadiance += vec3(0.42, 0.70, 0.79) * rim * shell;
           }
           if (uIrrigationMix > 0.01 && simInWindow > 0.05) {
             float dIrr = distance(vWorldPos, uIrrigationPoint);

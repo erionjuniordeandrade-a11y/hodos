@@ -16,6 +16,7 @@ import {
   updateCraniotomyRingMesh,
   applyCortexOpacityMode,
   loadCortexGeometries,
+  vec3FromAny,
 } from './sim_viewport_cortex.js';
 import { createTumorLayer } from './sim_viewport_tumor.js';
 import { loadTractAssets, createTractLayer } from './sim_viewport_tracts.js';
@@ -103,7 +104,7 @@ export async function mountSurgicalViewport(container, options = {}) {
   controls.mouseButtons.left = CameraControls.ACTION.ROTATE;
   controls.mouseButtons.right = CameraControls.ACTION.TRUCK;
   controls.mouseButtons.middle = CameraControls.ACTION.DOLLY;
-  // Match /atlas: plain wheel scrolls page naturally; Ctrl/Cmd + wheel zooms 3D camera.
+  // Ctrl/Cmd + wheel zooms the surgical field.
   controls.mouseButtons.wheel = CameraControls.ACTION.NONE;
   controls.touches.one = CameraControls.ACTION.TOUCH_ROTATE;
   controls.touches.two = CameraControls.ACTION.TOUCH_DOLLY_TRUCK;
@@ -224,6 +225,8 @@ export async function mountSurgicalViewport(container, options = {}) {
     const w = Math.max(1, container.clientWidth || container.getBoundingClientRect().width || 640);
     const h = Math.max(1, container.clientHeight || container.getBoundingClientRect().height || 480);
     camera.aspect = w / h;
+    const halfAngle = THREE.MathUtils.degToRad(17);
+    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(halfAngle) * Math.max(1, 1.28 / camera.aspect)));
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
     overlays.updateTagProjections();
@@ -251,7 +254,7 @@ export async function mountSurgicalViewport(container, options = {}) {
     if (debriefReveal) {
       controls.minDistance = 75;
       controls.maxDistance = 420;
-      const debriefPos = cfg.cameraTarget.clone().addScaledVector(cfg.normal, 185);
+      const debriefPos = cfg.cameraTarget.clone().addScaledVector(cfg.normal, 300);
       controls.setLookAt(
         debriefPos.x,
         debriefPos.y,
@@ -283,6 +286,7 @@ export async function mountSurgicalViewport(container, options = {}) {
     activeScenario = scenario || null;
     if (!activeScenario) return;
 
+    setTutorialHintPoint(null);
     debriefReveal = false;
     currentTractDamageMap = null;
     simState = 'IDLE';
@@ -304,10 +308,6 @@ export async function mountSurgicalViewport(container, options = {}) {
 
     craniotomyRing = updateCraniotomyRingMesh({
       scene,
-      hemis,
-      raycaster,
-      cfg,
-      debriefReveal,
       prevRing: craniotomyRing,
     });
     tumorLayer.build(activeScenario);
@@ -345,11 +345,18 @@ export async function mountSurgicalViewport(container, options = {}) {
 
   function setGradedMode(isGraded) {
     gradedMode = Boolean(isGraded);
+    if (gradedMode) setTutorialHintPoint(null);
     syncVisualModes();
+  }
+  function setTutorialHintPoint(point3) {
+    const enabled = Boolean(point3 && !gradedMode && !debriefReveal);
+    cortexUniforms.uTutorialHintMix.value = enabled ? 1 : 0;
+    if (enabled) cortexUniforms.uTutorialHintPoint.value.copy(vec3FromAny(point3));
   }
 
   function setDebriefReveal(enabled, tractDamageMap = null) {
     debriefReveal = Boolean(enabled);
+    if (debriefReveal) setTutorialHintPoint(null);
     currentTractDamageMap = tractDamageMap ?? null;
     if (debriefReveal) {
       probes.setVisible(false);
@@ -420,6 +427,11 @@ export async function mountSurgicalViewport(container, options = {}) {
 
   function getDebugState() {
     const target = controls.getTarget(new THREE.Vector3());
+    const tutorialHintVisible = !!cortexUniforms.uTutorialHintMix.value && !gradedMode && !debriefReveal;
+    const tutorialHintClientPoint = tutorialHintVisible
+      ? input.projectWorldPoint(cortexUniforms.uTutorialHintPoint.value)
+      : null;
+    const lastHit = input.getLastHitInfo();
     return {
       ready,
       scenarioId: activeScenario?.id ?? null,
@@ -436,6 +448,9 @@ export async function mountSurgicalViewport(container, options = {}) {
       brainShiftMm: tractLayer.getBrainShiftMm(),
       brainShiftVector: tractLayer.getBrainShiftArray(),
       replayFrameIndex,
+      tutorialHintVisible,
+      tutorialHintClientPoint,
+      lastHit: lastHit && { surface: lastHit.surface, voxelId: lastHit.voxelId, siteId: lastHit.siteId },
       cameraPos: camera.position.toArray().map((n) => Math.round(n * 10) / 10),
       cameraTarget: target.toArray().map((n) => Math.round(n * 10) / 10),
       tractIds: tractLayer.getTractIds(),
@@ -460,6 +475,7 @@ export async function mountSurgicalViewport(container, options = {}) {
       activeTool,
       amplitudeMa,
     });
+    tumorLayer.advance(dt);
     probes.update(elapsedSec);
     renderer.render(scene, camera);
     overlays.updateTagProjections();
@@ -528,6 +544,7 @@ export async function mountSurgicalViewport(container, options = {}) {
     setGradedMode,
     setXrayVisible,
     setDebriefReveal,
+    setTutorialHintPoint,
     setBrainShift,
     setReplayFrame,
     updateResectedVoxels,
@@ -536,6 +553,7 @@ export async function mountSurgicalViewport(container, options = {}) {
     getTractData: tractLayer.getTractData,
     getDebugState,
     simulateClickAtWorldPoint: input.simulateClickAtWorldPoint,
+    projectWorldPoint: input.projectWorldPoint,
     resetCamera,
     dispose,
   };

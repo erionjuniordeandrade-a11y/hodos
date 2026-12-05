@@ -1,4 +1,5 @@
-// Stage 2 (Cortical Mapping: 8-tile HUD, LF-DES 6.0 mA cap, Pseudowords, Calibration, Blind Classifier, AD Tag Block, Step-Down, Seizure) E2E checks.
+// Stage 2 (Cortical Mapping: five-value HUD, LF-DES 6.0 mA cap, Pseudowords, Calibration, Blind Classifier, AD Tag Block, Step-Down, Seizure) E2E checks.
+import { captureMapping } from './awake_sim_layout.mjs';
 import assert from 'node:assert/strict';
 import {
   measureCanvasStats,
@@ -11,18 +12,18 @@ import {
 export { verifyNavigationAndPreop } from './awake_sim_preop_stage.mjs';
 
 export async function verifyCorticalMapping(page, { report, captureWindowScreenshot }) {
-  // 3a. Balanced 8-tile HUD (single row at 1440x900) + visible Tool Palette + X-ray lock + 60 Hz LF-DES 6.0 mA cap
+  // 3a. Balanced five-value HUD (single row at 1440x900) + visible Tool Palette + X-ray lock + 60 Hz LF-DES 6.0 mA cap
   assert.equal(await page.locator('#simHud').isVisible(), true);
-  const hudBoxes = await page.locator('#simHud .hud-metric').evaluateAll((els) =>
+  const hudBoxes = await page.locator('#simHud .hud-metric:visible').evaluateAll((els) =>
     els.map((el) => {
       const r = el.getBoundingClientRect();
       return { x: Math.round(r.left), cy: Math.round(r.top + r.height / 2), w: Math.round(r.width), h: Math.round(r.height) };
     }),
   );
-  assert.equal(hudBoxes.length, 8, `Expected balanced 8-tile HUD, got ${hudBoxes.length}`);
+  assert.equal(hudBoxes.length, 5, `Expected balanced five-value HUD, got ${hudBoxes.length}`);
   assert(
     hudBoxes.every((b, idx) => Math.abs(b.cy - hudBoxes[0].cy) <= 4 && (idx === 0 || b.x > hudBoxes[idx - 1].x)),
-    `Expected 8 HUD tiles in a single horizontal row at 1440px, got ${JSON.stringify(hudBoxes)}`,
+    `Expected five telemetry readings in a single horizontal row at 1440px, got ${JSON.stringify(hudBoxes)}`,
   );
 
   assert.equal(await page.locator('#xrayToggle').isDisabled(), true);
@@ -43,8 +44,8 @@ export async function verifyCorticalMapping(page, { report, captureWindowScreens
 
   // Wave 4 checks: 11 Call-the-Deficit chips (incl. anomia & sensory_paresthesia), Reset View, no duplicate quickDebriefBtn, Stage-2 resection blocked
   assert.equal(await page.locator('#deficitClassifierChips .sim-classify-chip').count(), 11, 'Expected all 11 deficit classification chips');
-  assert.equal(await page.locator('#deficitClassifierChips [data-classify-deficit="anomia"]').isVisible(), true);
-  assert.equal(await page.locator('#deficitClassifierChips [data-classify-deficit="sensory_paresthesia"]').isVisible(), true);
+  assert.equal(await page.locator('#deficitClassifierChips [data-classify-deficit="anomia"]').isVisible(), false);
+  assert.equal(await page.locator('#deficitClassifierChips [data-classify-deficit="sensory_paresthesia"]').isVisible(), false);
   assert.equal(await page.locator('#quickDebriefBtn').count(), 0, 'Duplicate #quickDebriefBtn must be removed');
   assert.equal(await page.locator('#resetViewBtn').isVisible(), true, '#resetViewBtn must be visible');
   await page.locator('#resetViewBtn').click();
@@ -58,6 +59,10 @@ export async function verifyCorticalMapping(page, { report, captureWindowScreens
   await page.locator('#activeTaskSelect').selectOption('repetition_phonological');
   const pseudoText = await page.locator('#stimulusVisual').innerText();
   assert.match(pseudoText, /pseudoword|blatrimo|paltrena|krisolva|tarmelok|frenibla|splodema|gandoril|veltrona/i);
+
+  await page.locator('#simMain').focus();
+  await page.keyboard.press('Space');
+  assert.notEqual(await page.locator('#stimulusVisual').innerText(), pseudoText, 'Space presents the next item');
 
   // 3b. Cortical Threshold Calibration ramp (1.5 mA -> 3.5 mA) + Blind Deficit Classification
   const scenario = await page.evaluate(() => window.__awakeSimTest.getScenario());
@@ -75,6 +80,9 @@ export async function verifyCorticalMapping(page, { report, captureWindowScreens
   );
   const stAfterRamp = await page.evaluate(() => window.__awakeSimTest.getState());
   assert.equal(stAfterRamp.calibration.skippedRampPenalty, false);
+  await page.locator('#simMain').focus();
+  await page.keyboard.press('n');
+  assert.equal(await page.evaluate(() => window.__awakeSimTest.getState().lastStimulation.classifiedDeficit), 'normal');
   if (stAfterRamp.simState === 'RESPONSE_WINDOW') {
     await page.evaluate(() => window.__awakeSimTest.dispatch({ type: 'FINISH_RESPONSE_WINDOW' }));
   }
@@ -119,6 +127,11 @@ export async function verifyCorticalMapping(page, { report, captureWindowScreens
   assert.equal(calState.calibrated, true);
   assert.match(await page.locator('#calibrationStatus').innerText(), /Working Threshold:/);
 
+  const finalTrial = await page.evaluate(() => window.__awakeSimTest.getState().lastStimulation);
+  if (!finalTrial.classified) {
+    await page.locator(`[data-classify-deficit="${finalTrial.trueDeficit || 'normal'}"]`).click();
+  }
+
   // 3c. Sterile tag placement (valid when IDLE, not during AD)
   await page.locator('.sim-tool-btn[data-tool="tag"]').click();
   await page.locator('#tagLabelSelect').selectOption('Speech Arrest');
@@ -141,11 +154,7 @@ export async function verifyCorticalMapping(page, { report, captureWindowScreens
   const paletteBox = await page.locator('#simToolPalette').boundingBox();
   assert(paletteBox && paletteBox.y + paletteBox.height <= 905, 'Expected #simToolPalette visible at 1440x900');
 
-  await captureWindowScreenshot(
-    page,
-    'awake-sim-02-cortical-mapping.png',
-    'Stage 2 8-tile HUD, matte LGG, calibrated threshold, dMEP, tag',
-  );
+  await captureMapping(page, captureWindowScreenshot);
 
   // 3d. False Negative test: wrong task (counting) while stimulating IFOF_L
   await page.locator('#activeTaskSelect').selectOption('counting');
@@ -216,7 +225,7 @@ export async function verifyCorticalMapping(page, { report, captureWindowScreens
   assert.equal(await page.evaluate(() => window.__awakeSimTest.simState), 'IDLE');
 
   report.checks.push(
-    `Stage 2 Cortical Mapping: 8-tile HUD, 6.0 mA LF-DES cap, Pseudowords, Calibration (${calState.workingThresholdMa} mA), Blind Classification, AD Tag Block, Post-AD Step-Down, and Seizure (-600s) verified`,
+    `Stage 2 Cortical Mapping: five-value HUD, 6.0 mA LF-DES cap, Pseudowords, Calibration (${calState.workingThresholdMa} mA), Blind Classification, AD Tag Block, Post-AD Step-Down, and Seizure (-600s) verified`,
   );
 
   return { scenario, slf3Site, cstSite };

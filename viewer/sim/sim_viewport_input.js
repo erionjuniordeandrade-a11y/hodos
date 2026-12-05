@@ -112,6 +112,16 @@ export function createViewportInput({
     };
   }
 
+  function projectWorldPoint(point3) {
+    const projected = vec3FromAny(point3).project(camera);
+    if (projected.z < -1 || projected.z > 1 || Math.abs(projected.x) > 1 || Math.abs(projected.y) > 1) return null;
+    const rect = renderer.domElement.getBoundingClientRect();
+    return {
+      x: rect.left + (projected.x * 0.5 + 0.5) * rect.width,
+      y: rect.top + (-projected.y * 0.5 + 0.5) * rect.height,
+    };
+  }
+
   function hitTestClientXY(clientX, clientY) {
     const ctx = getContext();
     const rect = renderer.domElement.getBoundingClientRect();
@@ -127,6 +137,36 @@ export function createViewportInput({
     const { tumorInstancedMesh, cavityInstancedMesh } = ctx.tumorLayer.getMeshes();
     const tumorVoxels = ctx.tumorLayer.getVoxels();
     const resectedSet = ctx.tumorLayer.getResectedSet();
+    let aspiratorTarget = null;
+
+    if (ctx.activeTool === 'aspirator' && ctx.activeScenario?.tumor_mesh) {
+      const normal = cortexUniforms.uCranioNormal.value;
+      const targetRadius = (Number(ctx.activeScenario.tumor_mesh.voxelSizeMm) || 5) * 0.9;
+      const targetRadiusSq = targetRadius * targetRadius;
+      const ray = raycaster.ray;
+      for (const voxel of tumorVoxels) {
+        const resected = resectedSet.has(voxel.id);
+        const targetCenter = new THREE.Vector3(voxel.x, voxel.y, voxel.z);
+        if (resected) targetCenter.addScaledVector(normal, -3.8);
+        if (!isInsideCraniotomyWindow(targetCenter)) continue;
+
+        const fromRay = targetCenter.clone().sub(ray.origin);
+        const alongRay = fromRay.dot(ray.direction);
+        if (alongRay <= 0) continue;
+        const perpendicularSq = Math.max(0, fromRay.lengthSq() - alongRay * alongRay);
+        if (perpendicularSq > targetRadiusSq) continue;
+
+        const distance = alongRay - Math.sqrt(targetRadiusSq - perpendicularSq);
+        if (aspiratorTarget && distance >= aspiratorTarget.distance) continue;
+        aspiratorTarget = {
+          distance,
+          surface: resected ? 'subcortical' : 'tumor',
+          pointVec: new THREE.Vector3(voxel.x, voxel.y, voxel.z),
+          normalVec: normal.clone(),
+          voxelId: voxel.id,
+        };
+      }
+    }
 
     if (tumorInstancedMesh) {
       const tHits = raycaster.intersectObject(tumorInstancedMesh, false);
@@ -183,9 +223,9 @@ export function createViewportInput({
       }
     }
 
-    if (!candidates.length) return null;
+    if (!candidates.length && !aspiratorTarget) return null;
     candidates.sort((a, b) => a.distance - b.distance);
-    const best = candidates[0];
+    const best = aspiratorTarget || candidates[0];
     return buildHitInfo({
       pointVec: best.pointVec,
       normalVec: best.normalVec,
@@ -419,6 +459,8 @@ export function createViewportInput({
   return {
     hitTestClientXY,
     simulateClickAtWorldPoint,
+    projectWorldPoint,
+    getLastHitInfo: () => lastHoverHit,
     isStimHoldActive: () => stimHoldActive,
     dispose,
   };

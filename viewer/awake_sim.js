@@ -11,6 +11,7 @@ import { BATTERY_TASK_COSTS, createPreopController } from './sim/sim_ui_preop.js
 import { createConsoleController } from './sim/sim_ui_console.js';
 import { createPatientController } from './sim/sim_ui_patient.js';
 import { createDebriefController } from './sim/sim_ui_debrief.js';
+import { createTutorialController } from './sim/sim_ui_tutorial.js';
 import { createEventHandlers } from './sim/sim_ui_events.js';
 
 const $ = (id) => document.getElementById(id);
@@ -44,6 +45,7 @@ let pendingProgrammaticDuration = null;
 let lastTickMs = performance.now();
 let tickAccumSec = 0;
 let rafHandle = 0;
+let tutorialUi = null;
 
 const simAudio = createSimAudio({ muted: true, speechEnabled: false });
 
@@ -111,7 +113,19 @@ const { handleRejectedEvent, handleAcceptedEvent } = createEventHandlers({
   announce,
 });
 
-function renderAll() {
+tutorialUi = createTutorialController({
+  onStartPractice() {
+    const inSurgery = state.stage === 'CORTICAL_MAPPING' || state.stage === 'SUBCORTICAL_RESECTION';
+    if (inSurgery && !window.confirm('Start a fresh guided practice case and discard the current mapping session?')) return false;
+    loadCase('left-insular-opercular', { mode: 'practice', seed: 1337 });
+    return true;
+  },
+  onHintPoint(point3) {
+    viewport?.setTutorialHintPoint?.(point3);
+  },
+});
+
+function renderAll(event = null) {
   body.dataset.stage = state.stage;
   body.dataset.simState = state.simState;
   body.dataset.mode = state.mode;
@@ -121,6 +135,7 @@ function renderAll() {
   preopUi.render(state);
   patientUi.render(state);
   debriefUi.render(state);
+  tutorialUi.render(state, event);
 }
 
 function dispatch(action) {
@@ -129,7 +144,7 @@ function dispatch(action) {
   state = nextState;
   if (!event.ok) handleRejectedEvent(event);
   else handleAcceptedEvent(prevState, nextState, event);
-  renderAll();
+  renderAll(event);
   return { state, event };
 }
 
@@ -137,7 +152,11 @@ function loadCase(scenarioId, { mode = state.mode, seed = explicitSeed } = {}) {
   const sc = getScenarioById(scenarioId);
   if (!sc) return;
 
+  if (tutorialUi?.getTutorialState().status === 'active') {
+    tutorialUi.exitTutorial({ restoreFocus: false });
+  }
   debriefUi.reset();
+  consoleUi.setDrawerCollapsed(false);
   state = createInitialState(sc, {
     ...(seed !== undefined ? { seed } : {}),
     mode,
@@ -253,6 +272,7 @@ async function initViewport() {
         viewport.setAmplitudeMa(state.stimulator.amplitudeMa);
         viewport.setXrayVisible(state.xrayVisible);
         viewport.setBrainShift(state.brainShift?.vectorMm || [0, 0, 0]);
+        viewport.setTutorialHintPoint?.(tutorialUi.getHintPoint());
         simViewportStatus.hidden = true;
         renderAll();
       },
@@ -317,6 +337,10 @@ if (isTestHarnessAllowed) {
     get mode() { return state.mode; },
     get stage() { return state.stage; },
     get simState() { return state.simState; },
+    startTutorial: tutorialUi.startTutorial,
+    getTutorialState: tutorialUi.getTutorialState,
+    advanceTutorial: tutorialUi.advanceTutorial,
+    exitTutorial: tutorialUi.exitTutorial,
     getState: () => state,
     getScenario: () => state.scenario,
     getScenarios: () => SCENARIOS,
@@ -339,6 +363,7 @@ if (isTestHarnessAllowed) {
       try { return viewport.simulateClickAtWorldPoint(point3, opts); }
       finally { pendingProgrammaticDuration = null; }
     },
+    projectWorldPointToClient: (point3) => viewport?.projectWorldPoint?.(point3) ?? null,
     getViewportDebug: () => viewport?.getDebugState() ?? null,
     getSpatialIndexStats: () => ({
       ready: Boolean(spatialIndex),
@@ -354,6 +379,7 @@ window.addEventListener('beforeunload', () => {
   cancelAnimationFrame(rafHandle);
   debriefUi.stopReplayPlayback();
   consoleUi.destroy();
+  tutorialUi.destroy();
   simAudio.dispose();
   viewport?.dispose();
 });

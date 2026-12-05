@@ -1,4 +1,5 @@
 // Stage 1 (Navigation, Pre-Op T1 MRI + Lightbox, Above-the-Fold Multimodal Battery) E2E checks.
+import { measurePreop } from './awake_sim_layout.mjs';
 import assert from 'node:assert/strict';
 import { measureCanvasStats, nextFrames } from './awake_sim_helpers.mjs';
 
@@ -23,6 +24,7 @@ export async function verifyNavigationAndPreop(page, { base, report, captureWind
     page.waitForURL((u) => u.pathname.endsWith('/labs/awake-sim')),
     simLink.click(),
   ]);
+  await page.waitForFunction(() => window.__awakeSimTest?.ready && window.__awakeSimTest.t1Ready, null, { timeout: 60000 });
   // Re-open with explicit ?test=1&seed=1337 for deterministic test seed & gated harness check
   await page.goto(new URL('/labs/awake-sim?test=1&seed=1337', base).href, { waitUntil: 'networkidle' });
   await page.waitForFunction(() => window.__awakeSimTest?.ready === true, null, { timeout: 60000 });
@@ -70,18 +72,19 @@ export async function verifyNavigationAndPreop(page, { base, report, captureWind
   assert.equal(await page.locator('#simHud').isVisible(), false, '#simHud must be hidden during PREOP_BATTERY');
   assert.equal(await page.locator('#simToolPalette').isVisible(), false, '#simToolPalette must be hidden during PREOP_BATTERY');
 
+  await measurePreop(page, report);
   const [listBox, ctaBox] = await Promise.all([
     page.locator('#batteryTaskList').boundingBox(),
     page.locator('#startMappingBtn').boundingBox(),
   ]);
   assert(listBox && listBox.y + listBox.height <= 900, `Expected #batteryTaskList above the fold at 1440x900, got ${JSON.stringify(listBox)}`);
-  assert(ctaBox && ctaBox.y + ctaBox.height <= 900, `Expected #startMappingBtn above the fold at 1440x900, got ${JSON.stringify(ctaBox)}`);
+  assert(ctaBox && ctaBox.y + ctaBox.height <= 880, `Expected #startMappingBtn above the fold at 1440x900, got ${JSON.stringify(ctaBox)}`);
 
   // Verify 3D WebGL viewport renders non-blank diffuse LGG tumor + Pre-Op T1 MRI tri-planar strip
   const vpInit = await page.evaluate(() => window.__awakeSimTest.getViewportDebug());
   assert.equal(vpInit.ready, true);
   assert.equal(vpInit.scenarioId, 'left-insular-opercular');
-  assert(vpInit.visibleVoxelCount >= 30, `Expected tumor voxels rendered, got ${vpInit.visibleVoxelCount}`);
+  assert(vpInit.visibleVoxelCount >= 30, `Expected intact target voxels, got ${vpInit.visibleVoxelCount}`);
   assert.equal(vpInit.xrayVisible, false);
   assert.equal(vpInit.brainShiftMm, 0);
 
@@ -107,7 +110,7 @@ export async function verifyNavigationAndPreop(page, { base, report, captureWind
   await page.waitForFunction(() => !document.getElementById('mriLightboxDialog')?.open);
 
   report.checks.push(
-    `Stage 1 above-the-fold (HUD/tools hidden, CTA y=${Math.round(ctaBox.y + ctaBox.height)}<=900), 3D diffuse LGG (${canvasStats.colorBuckets} buckets), T1 MRI strip + 320px Lightbox verified`,
+    `Stage 1 above-the-fold (HUD/tools hidden, CTA y=${Math.round(ctaBox.y + ctaBox.height)}<=880), 3D diffuse LGG (${canvasStats.colorBuckets} buckets), T1 MRI strip + 320px Lightbox verified`,
   );
 
   // 2. Stage 1 Multimodal Battery: Double-Task auto-swap, 360 s budget enforcement, Practice Mode unlock
@@ -151,7 +154,7 @@ export async function verifyNavigationAndPreop(page, { base, report, captureWind
 
   await captureWindowScreenshot(
     page,
-    'awake-sim-01-preop-battery.png',
+    'clean-01-preop-1440.png',
     'Stage 1 above-the-fold mapping battery, MRI preview, matte LGG',
   );
 

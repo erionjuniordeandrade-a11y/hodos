@@ -1,0 +1,169 @@
+// Quiet grouped blind-call chips and one-click site marking.
+import { DEFICIT_CLASSIFICATION_OPTIONS } from './sim_dulip.js';
+
+const $ = (id) => document.getElementById(id);
+
+export const DEFICIT_OPTION_BY_ID = Object.freeze(
+  Object.fromEntries(DEFICIT_CLASSIFICATION_OPTIONS.map((option) => [option.id, option])),
+);
+
+export const DEFICIT_TAG_SUGGESTIONS = Object.freeze({
+  speech_arrest: 'Speech Arrest',
+  anomia: 'Anomia / Lexical Access',
+  semantic_paraphasia: 'Semantic Paraphasia',
+  phonological_paraphasia: 'Phonological Paraphasia',
+  articulatory_slur: 'Articulatory Slur',
+  motor_arrest: 'Initiation Arrest',
+  motor_clonic: 'Motor / MEP',
+  mep_twitch: 'Motor / MEP',
+  sensory_paresthesia: 'Sensory Paresthesia',
+  neglect_shift: 'Neglect Shift',
+  visual_miss: 'Visual Field Cut',
+  hesitation: 'Anomia / Lexical Access',
+  normal: 'Negative Site',
+});
+
+const KEY_BY_ID = Object.freeze({
+  anomia: 'A',
+  speech_arrest: 'S',
+  phonological_paraphasia: 'P',
+  semantic_paraphasia: 'O',
+  articulatory_slur: 'D',
+  motor_arrest: 'M',
+  mep_twitch: 'T',
+  neglect_shift: 'G',
+  visual_miss: 'V',
+  sensory_paresthesia: 'E',
+  normal: 'N',
+});
+
+const GROUPS = [
+  { label: 'Language', ids: ['anomia', 'speech_arrest', 'phonological_paraphasia', 'semantic_paraphasia', 'articulatory_slur'] },
+  { label: 'Motor', ids: ['motor_arrest', 'mep_twitch'] },
+  { label: 'Sensory / Visual', ids: ['sensory_paresthesia', 'neglect_shift', 'visual_miss'] },
+  { label: 'Normal', ids: ['normal'] },
+];
+
+export function createDeficitClassifier({ dispatch, onSuggestTagLabel, onDropTag }) {
+  const root = $('deficitClassifier');
+  const chips = $('deficitClassifierChips');
+  const prompt = $('classifierPromptNote');
+  let latestState = null;
+  let classifiedId = null;
+  let lastStimIndex = null;
+  let suggestedTagLabel = '';
+
+  function ensureControls() {
+    if (chips.childElementCount > 0) return;
+    for (const group of GROUPS) {
+      const section = document.createElement('section');
+      section.className = 'sim-classifier-group';
+      const heading = document.createElement('h4');
+      heading.className = 'sim-classifier-group-title';
+      heading.textContent = group.label;
+      const groupChips = document.createElement('div');
+      groupChips.className = 'sim-classifier-group-chips';
+      for (const id of group.ids) {
+        const option = DEFICIT_OPTION_BY_ID[id];
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'sim-classify-chip';
+        button.dataset.classifyDeficit = id;
+        button.title = `${option.cue} · ${KEY_BY_ID[id]}`;
+        button.setAttribute('aria-label', `${option.label}, shortcut ${KEY_BY_ID[id]}`);
+        button.setAttribute('aria-keyshortcuts', KEY_BY_ID[id]);
+        button.setAttribute('aria-pressed', 'false');
+        const key = document.createElement('kbd');
+        key.className = 'sim-classifier-key';
+        key.textContent = KEY_BY_ID[id];
+        const label = document.createElement('span');
+        label.textContent = option.shortLabel;
+        button.append(key, label);
+        button.addEventListener('click', () => {
+          dispatch({ type: 'CLASSIFY_RESPONSE', classifiedDeficit: id });
+          classifiedId = id;
+      suggestedTagLabel = onSuggestTagLabel?.(id) || option.shortLabel;
+        });
+        groupChips.appendChild(button);
+      }
+      section.append(heading, groupChips);
+      chips.appendChild(section);
+    }
+
+    const dropButton = document.createElement('button');
+    dropButton.type = 'button';
+    dropButton.id = 'dropLastSiteTagBtn';
+    dropButton.className = 'sim-drop-tag-btn';
+    dropButton.textContent = 'Drop Tag';
+    dropButton.hidden = true;
+    dropButton.addEventListener('click', () => {
+      const stimulation = latestState?.lastStimulation;
+      const option = DEFICIT_OPTION_BY_ID[stimulation?.classifiedDeficit];
+      if (!stimulation?.point3 || !option) return;
+      onDropTag?.(stimulation.point3, stimulation.classifiedDeficit, suggestedTagLabel || option.shortLabel);
+    });
+    chips.after(dropButton);
+  }
+
+  function render(state) {
+    latestState = state;
+    ensureControls();
+    const active = state.stage === 'CORTICAL_MAPPING' || state.stage === 'SUBCORTICAL_RESECTION';
+    const stimulation = state.lastStimulation;
+    if (stimulation?.stimIndex !== lastStimIndex) {
+      lastStimIndex = stimulation?.stimIndex ?? null;
+      classifiedId = null;
+      suggestedTagLabel = '';
+    }
+    const awaiting = Boolean(stimulation && !stimulation.classified);
+    const hasSite = Boolean(stimulation?.point3?.length === 3);
+    const alreadyTagged = hasSite && state.tags.some((tag) =>
+      tag.point3?.length === 3 && tag.point3.every((value, index) => Math.abs(value - stimulation.point3[index]) < 0.05),
+    );
+    if (stimulation?.classified) {
+      classifiedId = stimulation.classifiedDeficit;
+      suggestedTagLabel ||= DEFICIT_TAG_SUGGESTIONS[stimulation.classifiedDeficit] || '';
+    }
+    root.hidden = !active || !stimulation || (!awaiting && alreadyTagged);
+    root.dataset.awaiting = String(awaiting);
+    if (prompt) {
+      prompt.textContent = awaiting
+        ? 'Awaiting classification'
+        : `Call recorded · ${state.classifications.length} total`;
+    }
+
+    for (const button of chips.querySelectorAll('.sim-classify-chip')) {
+      const id = button.dataset.classifyDeficit;
+      button.disabled = !awaiting;
+      button.setAttribute('aria-pressed', String(classifiedId === id));
+    }
+    chips.hidden = !awaiting;
+
+    const dropButton = $('dropLastSiteTagBtn');
+    if (dropButton) {
+      const option = DEFICIT_OPTION_BY_ID[stimulation?.classifiedDeficit];
+      dropButton.hidden = !stimulation?.classified || !option;
+      dropButton.disabled = !stimulation?.classified || !hasSite || alreadyTagged;
+      dropButton.textContent = alreadyTagged ? 'Site Tagged' : `Drop Tag: ${suggestedTagLabel || DEFICIT_TAG_SUGGESTIONS[stimulation?.classifiedDeficit] || option?.shortLabel || ''}`;
+    }
+  }
+
+  function handleShortcut(event) {
+    const active = latestState?.stage === 'CORTICAL_MAPPING' || latestState?.stage === 'SUBCORTICAL_RESECTION';
+    const tag = document.activeElement?.tagName;
+    if (!active || !latestState?.lastStimulation || latestState.lastStimulation.classified
+      || event.metaKey || event.ctrlKey || event.altKey
+      || tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA'
+      || document.activeElement?.isContentEditable) return false;
+    const key = event.key.toLowerCase();
+    const id = Object.keys(KEY_BY_ID).find((candidate) => KEY_BY_ID[candidate].toLowerCase() === key);
+    if (!id) return false;
+    event.preventDefault();
+    dispatch({ type: 'CLASSIFY_RESPONSE', classifiedDeficit: id });
+    classifiedId = id;
+    suggestedTagLabel = onSuggestTagLabel?.(id) || DEFICIT_OPTION_BY_ID[id].shortLabel;
+    return true;
+  }
+
+  return { render, handleShortcut };
+}

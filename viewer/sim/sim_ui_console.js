@@ -1,6 +1,3 @@
-// Cortical threshold calibration, stimulator controls (60 Hz LF-DES & HF To5 with polarity),
-// live 4-channel ECoG + direct cortical dMEP strip, floating tool palette, and keyboard shortcuts.
-
 import { createEcogStrip, createMepMonitor } from './sim_ecog.js';
 import { createHudRenderer } from './sim_ui_hud.js';
 
@@ -58,12 +55,26 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
   const stimModeHint = $('stimModeHint');
   const advanceStageBtn = $('advanceStageBtn');
   const closeCavityBtn = $('closeCavityBtn');
+  let confirmCloseCavityBtn = $('confirmCloseCavityBtn');
+  const cancelCloseCavityBtn = $('cancelCloseCavityBtn');
+  const stimAmplitudeDown = $('stimAmplitudeDown');
+  const stimAmplitudeUp = $('stimAmplitudeUp');
+  const simDrawerToggle = $('simDrawerToggle');
+  const simWorkspace = $('simWorkspace');
 
   const viewportHoverReadout = $('viewportHoverReadout');
   const resetViewBtn = $('resetViewBtn');
   const simAlertBanner = $('simAlertBanner');
   const simToolPalette = $('simToolPalette');
   const toolButtons = [...document.querySelectorAll('.sim-tool-btn[data-tool]')];
+  const aspiratorButton = toolButtons.find((button) => button.dataset.tool === 'aspirator');
+  let aspiratorStageBadge = $('aspiratorStageBadge') || aspiratorButton?.querySelector('.tool-stage-badge');
+  if (aspiratorButton && !aspiratorStageBadge) {
+    aspiratorStageBadge = document.createElement('span');
+    aspiratorStageBadge.className = 'tool-stage-badge';
+    aspiratorStageBadge.textContent = 'Stage 3';
+    aspiratorButton.appendChild(aspiratorStageBadge);
+  }
   const stimDeliveryControls = $('stimDeliveryControls');
   const deliveryClickBtn = $('deliveryClickBtn');
   const deliveryHoldBtn = $('deliveryHoldBtn');
@@ -72,6 +83,16 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
   const tagLabelControls = $('tagLabelControls');
   const tagLabelSelect = $('tagLabelSelect');
   const tagLabelCustom = $('tagLabelCustom');
+
+  if (!confirmCloseCavityBtn && closeCavityBtn) {
+    confirmCloseCavityBtn = document.createElement('button');
+    confirmCloseCavityBtn.type = 'button';
+    confirmCloseCavityBtn.id = 'confirmCloseCavityBtn';
+    confirmCloseCavityBtn.className = 'sim-btn-primary';
+    confirmCloseCavityBtn.textContent = 'Confirm Close';
+    confirmCloseCavityBtn.hidden = true;
+    closeCavityBtn.after(confirmCloseCavityBtn);
+  }
 
   if (tagLabelSelect && tagLabelSelect.options.length === 0) {
     for (const label of TAG_LABEL_PRESETS) {
@@ -89,16 +110,32 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
   let latestState = null;
   let seizureDeltaTimeout = 0;
   let alertBannerTimeout = 0;
-  let closeConfirmTimer = 0;
   let closeConfirmPending = false;
+  let closeConfirmStage = null;
 
   function resetCloseConfirm() {
-    clearTimeout(closeConfirmTimer);
     closeConfirmPending = false;
     if (closeCavityBtn) {
-      closeCavityBtn.textContent = 'Close Cavity & Debrief';
+      closeCavityBtn.textContent = 'Close Cavity';
       closeCavityBtn.dataset.confirm = 'false';
     }
+    if (confirmCloseCavityBtn) confirmCloseCavityBtn.hidden = true;
+    if (cancelCloseCavityBtn) cancelCloseCavityBtn.hidden = true;
+  }
+
+  function adjustAmplitude(deltaMa) {
+    const minMa = Number(stimAmplitude.min) || 1.0;
+    const maxMa = Number(stimAmplitude.max) || 6.0;
+    const nextMa = Math.max(minMa, Math.min(maxMa, latestState.stimulator.amplitudeMa + deltaMa));
+    dispatch({ type: 'SET_STIMULATOR', amplitudeMa: nextMa });
+  }
+
+  function setDrawerCollapsed(collapsed) {
+    if (!simWorkspace || !simDrawerToggle) return;
+    simWorkspace.dataset.drawerCollapsed = String(collapsed);
+    $('simClinicalDrawer').inert = collapsed;
+    simDrawerToggle.setAttribute('aria-expanded', String(!collapsed));
+    simDrawerToggle.textContent = collapsed ? 'Show panel' : 'Hide panel';
   }
 
   function showAlert(text, severity = 'warn', durationMs = 4500) {
@@ -159,8 +196,8 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
 
   function renderStimEcogPanel(state) {
     const inPreop = state.stage === 'PREOP_BATTERY';
-    stimEcogPanel.hidden = inPreop;
-    if (inPreop) return;
+    stimEcogPanel.hidden = inPreop || state.stage === 'DEBRIEF';
+    if (stimEcogPanel.hidden) return;
 
     const cal = state.calibration || { calibrated: false, workingThresholdMa: null, rampHistory: [], skippedRampPenalty: false };
     calibrationStrip.dataset.calibrated = String(Boolean(cal.calibrated));
@@ -177,7 +214,7 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
     } else if ((cal.rampHistory?.length ?? 0) > 0) {
       calibrationStatus.textContent = `Ramping (${cal.rampHistory.length} stim) · ${state.stimulator.amplitudeMa.toFixed(1)} mA`;
     } else {
-      calibrationStatus.textContent = 'Uncalibrated · Ramp from 1.5 mA';
+      calibrationStatus.textContent = 'Uncalibrated';
     }
     lockThresholdBtn.disabled = state.stage === 'DEBRIEF';
 
@@ -205,7 +242,7 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
     stimPolarityCathodal?.setAttribute('aria-pressed', String(polarity === 'cathodal'));
 
     stimModeHint.textContent = isHf
-      ? `Monopolar HF (${polarity}, 0.5 ms, ISI ${state.stimulator.isiMs ?? 4} ms): ~1 mA ≈ 1 mm applies only to cathodal HF-DES near subcortical CST (PLIC), 3–5 mA stop-threshold (varies with edema/CSF).`
+      ? `HF To5 · ${polarity} · 0.5 ms · ISI ${state.stimulator.isiMs ?? 4} ms. Cathodal proximity is CST-specific and varies with edema/CSF.`
       : '60 Hz Bipolar (1.0 ms biphasic, soft cap 6.0 mA; awake thresholds 1.5–4.0 mA) · Train ≤ 4.0 s';
 
     const showStepDown = Boolean(cal.postAdStepDownPending && state.simState !== 'AFTERDISCHARGE' && state.simState !== 'SEIZURE');
@@ -213,7 +250,7 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
       adStepDownBanner.hidden = !showStepDown;
       if (showStepDown && adStepDownText) {
         const rec = Number(cal.recommendedStepDownMa ?? Math.max(1.0, amp - 0.5));
-        adStepDownText.textContent = `AD cleared — step down to ${rec.toFixed(1)} mA (−0.5 mA) before remapping.`;
+        adStepDownText.textContent = `AD cleared · Post-AD setting ${rec.toFixed(1)} mA.`;
       }
     }
 
@@ -235,11 +272,11 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
     if (isSeizure) {
       ecogAdBanner.dataset.severity = 'seizure';
       ecogAdTitle.textContent = 'Focal Seizure Active (−10:00 Awake Penalty)';
-      ecogAdText.textContent = 'Cease stimulation immediately. Apply Cold Ringer\'s Irrigation and wait for post-ictal recovery.';
+      ecogAdText.textContent = 'Ictal activity on the cortical strip.';
     } else if (isAd) {
       ecogAdBanner.dataset.severity = 'ad';
       ecogAdTitle.textContent = 'Afterdischarges Detected on ECoG';
-      ecogAdText.textContent = 'Do NOT restimulate — apply Cold Ringer\'s Irrigation immediately to abort ADs.';
+      ecogAdText.textContent = 'Rhythmic 3 Hz spike-and-wave activity.';
     }
     coldIrrigationBtn.dataset.urgent = isAd || isSeizure ? 'true' : 'false';
 
@@ -252,13 +289,20 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
     mepMonitor.render({ mepAmplitudePct: mepPct, mepStatus: mepSt });
 
     advanceStageBtn.hidden = state.stage !== 'CORTICAL_MAPPING';
-    closeCavityBtn.hidden = state.stage === 'DEBRIEF' || state.stage === 'PREOP_BATTERY';
-    if (closeCavityBtn.hidden) resetCloseConfirm();
+    if (state.stage !== closeConfirmStage) {
+      resetCloseConfirm();
+      closeConfirmStage = state.stage;
+    }
+    const canCloseCavity = state.stage === 'CORTICAL_MAPPING' || state.stage === 'SUBCORTICAL_RESECTION';
+    closeCavityBtn.hidden = !canCloseCavity || closeConfirmPending;
+    if (confirmCloseCavityBtn) confirmCloseCavityBtn.hidden = !canCloseCavity || !closeConfirmPending;
+    if (cancelCloseCavityBtn) cancelCloseCavityBtn.hidden = !canCloseCavity || !closeConfirmPending;
   }
 
   function renderToolPalette(state) {
     const activeStage = state.stage === 'CORTICAL_MAPPING' || state.stage === 'SUBCORTICAL_RESECTION';
-    simToolPalette.hidden = state.stage === 'DEBRIEF';
+    simToolPalette.hidden = !activeStage;
+    if (aspiratorStageBadge) aspiratorStageBadge.hidden = state.stage !== 'CORTICAL_MAPPING';
     for (const btn of toolButtons) {
       const t = btn.dataset.tool;
       btn.setAttribute('aria-pressed', String(state.tool === t));
@@ -304,6 +348,8 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
   xrayToggleBtn.addEventListener('click', () => dispatch({ type: 'TOGGLE_XRAY', enabled: !latestState?.xrayVisible }));
   lockThresholdBtn.addEventListener('click', () => dispatch({ type: 'LOCK_THRESHOLD', amplitudeMa: latestState?.stimulator.amplitudeMa }));
   stimAmplitude.addEventListener('input', () => dispatch({ type: 'SET_STIMULATOR', amplitudeMa: Number(stimAmplitude.value) }));
+  stimAmplitudeDown?.addEventListener('click', () => adjustAmplitude(-0.5));
+  stimAmplitudeUp?.addEventListener('click', () => adjustAmplitude(0.5));
   stimPulseWidth.addEventListener('change', () => dispatch({ type: 'SET_STIMULATOR', pulseWidthUs: Number(stimPulseWidth.value) }));
   stimModePenfield.addEventListener('click', () => dispatch({ type: 'SET_STIMULATOR', mode: 'penfield_60hz', pulseWidthUs: 1000, polarity: 'biphasic' }));
   stimModeTaniguchi.addEventListener('click', () => dispatch({ type: 'SET_STIMULATOR', mode: 'taniguchi_hf', pulseWidthUs: 500, isiMs: 4 }));
@@ -316,23 +362,27 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
   coldIrrigationBtn.addEventListener('click', () => dispatch({ type: 'APPLY_COLD_IRRIGATION' }));
   advanceStageBtn.addEventListener('click', () => { resetCloseConfirm(); dispatch({ type: 'ADVANCE_STAGE', stage: 'SUBCORTICAL_RESECTION' }); });
   closeCavityBtn.addEventListener('click', () => {
-    if (!closeConfirmPending) {
-      closeConfirmPending = true;
-      closeCavityBtn.textContent = 'Confirm Close?';
-      closeCavityBtn.dataset.confirm = 'true';
-      clearTimeout(closeConfirmTimer);
-      closeConfirmTimer = window.setTimeout(resetCloseConfirm, 4500);
-      return;
-    }
+    closeConfirmPending = true;
+    closeCavityBtn.dataset.confirm = 'true';
+    if (confirmCloseCavityBtn) confirmCloseCavityBtn.hidden = false;
+    if (cancelCloseCavityBtn) cancelCloseCavityBtn.hidden = false;
+    closeCavityBtn.hidden = true;
+    confirmCloseCavityBtn?.focus();
+  });
+  confirmCloseCavityBtn?.addEventListener('click', () => {
     resetCloseConfirm();
     dispatch({ type: 'CLOSE_CAVITY' });
   });
+  cancelCloseCavityBtn?.addEventListener('click', resetCloseConfirm);
   resetViewBtn?.addEventListener('click', () => onResetView?.());
   for (const btn of toolButtons) {
     btn.addEventListener('click', () => dispatch({ type: 'SET_TOOL', tool: btn.dataset.tool }));
   }
   deliveryClickBtn.addEventListener('click', () => { deliveryMode = 'click'; if (latestState) renderToolPalette(latestState); });
   deliveryHoldBtn.addEventListener('click', () => { deliveryMode = 'hold'; if (latestState) renderToolPalette(latestState); });
+  simDrawerToggle?.addEventListener('click', () => {
+    setDrawerCollapsed(simWorkspace?.dataset.drawerCollapsed !== 'true');
+  });
 
   window.addEventListener('keydown', (ev) => {
     if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
@@ -353,6 +403,7 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
   return {
     render,
     renderEcogFrame,
+    setDrawerCollapsed,
     resetEcog: () => ecogStrip.reset(),
     destroy: () => { ecogStrip.destroy(); mepMonitor.destroy(); },
     showAlert,

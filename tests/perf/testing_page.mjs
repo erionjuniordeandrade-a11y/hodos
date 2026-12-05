@@ -1,18 +1,23 @@
+import {openBuiltSite, routeBuiltSite} from './built_site.mjs';
 import assert from 'node:assert/strict';
 import {mkdir, writeFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
 
-const base = process.argv.find(a => a.startsWith('--url='))?.slice(6);
+// --local-dir exercises the built export when the runner cannot bind an HTTP port.
+const localDir = process.argv.find(a => a.startsWith('--local-dir='))?.slice(12);
+const localSite = localDir && await openBuiltSite(localDir);
+const base = process.argv.find(a => a.startsWith('--url='))?.slice(6) || (localSite && 'http://127.0.0.1');
 assert(base, 'Pass --url=http://127.0.0.1:PORT');
 const out = process.argv.find(a => a.startsWith('--out='))?.slice(6) || 'output/testing-page';
 await mkdir(out, {recursive: true});
 
 const WIDTHS = [320, 390, 768, 1440];
-const report = {url: base, widths: [], checks: [], errors: [], consoleErrors: []};
+const report = {transport: localSite ? 'local files' : 'http', url: base, widths: [], checks: [], errors: [], consoleErrors: []};
 const browser = await chromium.launch({headless: true});
 
 try {
   const context = await browser.newContext({viewport: {width: 1440, height: 900}, reducedMotion: 'reduce'});
+  if (localSite) await routeBuiltSite(context, new URL(base).origin, localSite);
   const page = await context.newPage();
   page.setDefaultTimeout(30000);
   page.on('pageerror', e => report.errors.push(e.message));

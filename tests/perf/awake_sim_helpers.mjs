@@ -2,143 +2,20 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
-import { readFile, stat } from 'node:fs/promises';
+import { openBuiltSite } from './built_site.mjs';
 import path from 'node:path';
 import { PNG } from 'pngjs';
 
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json',
-  '.wasm': 'application/wasm',
-  '.glb': 'model/gltf-binary',
-  '.bin': 'application/octet-stream',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.woff2': 'font/woff2',
-  '.ttf': 'font/ttf',
-  '.md': 'text/markdown; charset=utf-8',
-  '.txt': 'text/plain; charset=utf-8',
-  '.xml': 'application/xml',
-  '.mp4': 'video/mp4',
-  '.webm': 'video/webm',
-  '.webmanifest': 'application/manifest+json',
-  '.ico': 'image/x-icon',
-};
-
-function parseHeaderRules(text) {
-  const rules = [];
-  let current = null;
-  for (const line of text.split('\n')) {
-    if (!line.trim()) continue;
-    if (!/^\s/.test(line)) {
-      current = { pattern: line.trim(), ops: [] };
-      rules.push(current);
-      continue;
-    }
-    const entry = line.trim();
-    if (entry.startsWith('! ')) {
-      current.ops.push({ remove: entry.slice(2).trim().toLowerCase() });
-    } else {
-      const i = entry.indexOf(':');
-      current.ops.push({ name: entry.slice(0, i).trim(), value: entry.slice(i + 1).trim() });
-    }
-  }
-  return rules
-    .filter((r) => r.pattern.startsWith('/'))
-    .map((r) => ({
-      ...r,
-      re: new RegExp(`^${r.pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.*')}$`),
-    }));
-}
-
 export async function serveSite(root) {
-  const rules = parseHeaderRules(await readFile(path.join(root, '_headers'), 'utf8'));
-  const headersFor = (pathname) => {
-    const map = new Map();
-    for (const rule of rules) {
-      if (!rule.re.test(pathname)) continue;
-      for (const op of rule.ops) {
-        if (op.remove) {
-          for (const key of [...map.keys()]) {
-            if (key.toLowerCase() === op.remove) map.delete(key);
-          }
-          continue;
-        }
-        const existing = [...map.keys()].find((k) => k.toLowerCase() === op.name.toLowerCase());
-        if (existing) map.set(existing, `${map.get(existing)}, ${op.value}`);
-        else map.set(op.name, op.value);
-      }
-    }
-    return Object.fromEntries(map);
-  };
-
-  const findFile = async (pathname) => {
-    const candidates = pathname.endsWith('/')
-      ? [`${pathname}index.html`]
-      : [pathname, `${pathname}.html`, `${pathname}/index.html`];
-    for (const candidate of candidates) {
-      const file = path.join(root, candidate);
-      const info = await stat(file).catch(() => null);
-      if (info?.isFile()) return { file, info };
-    }
-    return null;
-  };
-
+  const resolveAsset = await openBuiltSite(root);
   const server = createServer(async (req, res) => {
     try {
-      const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
-      if (pathname.split('/').includes('..')) {
-        res.writeHead(400);
-        res.end();
-        return;
-      }
-      let found = await findFile(pathname);
-      let status = 200;
-      if (!found) {
-        found = await findFile('/404.html');
-        status = 404;
-      }
-      if (!found) {
-        res.writeHead(404);
-        res.end('Not found');
-        return;
-      }
-      const { file, info } = found;
-      const headers = {
-        ...headersFor(pathname),
-        'Content-Type': MIME[path.extname(file)] || 'application/octet-stream',
-        'Accept-Ranges': 'bytes',
-      };
-      let start = 0;
-      let end = info.size - 1;
-      const range = status === 200 && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
-      if (range && (range[1] || range[2])) {
-        if (range[1] === '') start = Math.max(0, info.size - Number(range[2]));
-        else {
-          start = Number(range[1]);
-          end = range[2] ? Math.min(Number(range[2]), info.size - 1) : info.size - 1;
-        }
-        if (start > end || start >= info.size) {
-          res.writeHead(416, { 'Content-Range': `bytes */${info.size}` });
-          res.end();
-          return;
-        }
-        status = 206;
-        headers['Content-Range'] = `bytes ${start}-${end}/${info.size}`;
-      }
-      headers['Content-Length'] = String(end - start + 1);
+      const { status, headers, file, start, end } = await resolveAsset(req.url, req.headers.range);
       res.writeHead(status, headers);
-      if (req.method === 'HEAD') {
-        res.end();
-        return;
-      }
-      createReadStream(file, { start, end }).pipe(res);
+      if (req.method === 'HEAD' || !file || end < start) res.end();
+      else createReadStream(file, { start, end }).pipe(res);
     } catch (err) {
       res.writeHead(500);
       res.end(String(err));
@@ -170,7 +47,7 @@ export async function measureCanvasStats(page, selector, { minWidth = 40, minHei
     box && box.width >= minWidth && box.height >= minHeight,
     `Expected non-empty box (>=${minWidth}x${minHeight}) for ${selector}: ${JSON.stringify(box)}`,
   );
-  const buf = await page.screenshot({ clip: box });
+  const buf = await page.locator(selector).screenshot();
   const png = PNG.sync.read(buf);
   const buckets = new Set();
   let nonDarkPixels = 0;

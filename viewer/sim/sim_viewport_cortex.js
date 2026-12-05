@@ -124,7 +124,7 @@ export function computeCraniotomyConfig(scenario) {
   normal.normalize();
 
   const radiusMm = clamp(Number(win.radiusMm) || 34, 18, 60);
-  // Center on weighted midpoint (0.7 tumor + 0.3 craniotomy) and pull back 18% to prevent bottom clipping.
+  // Center on the tumor-weighted window and leave room to read the complete hemisphere.
   const rawTarget = win.cameraTarget ? vec3FromAny(win.cameraTarget) : center.clone();
   const rawCamPos = win.cameraPos
     ? vec3FromAny(win.cameraPos)
@@ -134,7 +134,7 @@ export function computeCraniotomyConfig(scenario) {
   const offsetDir = offset.length() > 1e-4 ? offset.normalize() : normal.clone();
 
   const cameraTarget = center.clone().lerp(tumorCenter, 0.7);
-  const pulledDist = baseDist * 1.18;
+  const pulledDist = baseDist * 1.75;
   const cameraPos = cameraTarget.clone().addScaledVector(offsetDir, pulledDist);
   const minDistance = Number(win.minDistance) || 65;
   const maxDistance = Math.max(Number(win.maxDistance) || 260, Math.ceil(pulledDist * 1.55));
@@ -142,33 +142,7 @@ export function computeCraniotomyConfig(scenario) {
   return { hemi, center, normal, radiusMm, cameraPos, cameraTarget, minDistance, maxDistance };
 }
 
-export function createCraniotomyRing(radiusMm) {
-  const group = new THREE.Group();
-  group.name = 'craniotomy-aperture-ring';
-
-  const outerMat = new THREE.MeshStandardMaterial({
-    color: 0x3b5368,
-    roughness: 0.75,
-    metalness: 0.08,
-    transparent: true,
-    opacity: 0.68,
-  });
-  const innerMat = new THREE.MeshBasicMaterial({
-    color: 0x94b8d3,
-    transparent: true,
-    opacity: 0.42,
-    depthWrite: false,
-    toneMapped: false,
-  });
-  group.add(
-    new THREE.Mesh(new THREE.TorusGeometry(radiusMm + 0.8, 1.05, 10, 64), outerMat),
-    new THREE.Mesh(new THREE.RingGeometry(radiusMm - 0.55, radiusMm + 0.25, 64), innerMat)
-  );
-  group.renderOrder = 3;
-  return group;
-}
-
-export function updateCraniotomyRingMesh({ scene, hemis, raycaster, cfg, debriefReveal, prevRing }) {
+export function updateCraniotomyRingMesh({ scene, prevRing }) {
   if (prevRing) {
     scene.remove(prevRing);
     prevRing.traverse((o) => {
@@ -176,19 +150,7 @@ export function updateCraniotomyRingMesh({ scene, hemis, raycaster, cfg, debrief
       o.material?.dispose();
     });
   }
-  const ring = createCraniotomyRing(cfg.radiusMm);
-  const ringPos = cfg.center.clone().addScaledVector(cfg.normal, 1.5);
-  if (hemis[cfg.hemi]?.shell) {
-    const origin = cfg.center.clone().addScaledVector(cfg.normal, 95);
-    raycaster.set(origin, cfg.normal.clone().negate());
-    const hit = raycaster.intersectObject(hemis[cfg.hemi].shell, false)[0];
-    if (hit) ringPos.copy(hit.point).addScaledVector(cfg.normal, -3.5);
-  }
-  ring.position.copy(ringPos);
-  ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), cfg.normal);
-  ring.visible = !debriefReveal;
-  scene.add(ring);
-  return ring;
+  return null;
 }
 
 export function applyCortexOpacityMode({

@@ -3,7 +3,7 @@
 // Timeline Audit, JSON Telemetry Export, and Print / Save Audit PDF.
 
 import { buildReplayFrames, exportSessionLog } from './sim_fsm.js';
-import { DEFICIT_OPTION_BY_ID } from './sim_ui_patient.js';
+import { DEFICIT_OPTION_BY_ID } from './sim_ui_classifier.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -18,7 +18,7 @@ export function createDebriefController({
   if (debriefOverlay && !debriefOverlay.firstElementChild) {
     debriefOverlay.innerHTML =
       '<div class="sim-debrief-panel">' +
-      '<header class="sim-debrief-head"><div><p class="sim-kicker">Post-Case Debrief · X-Ray HCP1065 Reveal Active</p><h2 id="debriefTitle">Resection &amp; Mapping Audit</h2></div><div class="sim-debrief-head-actions"><button type="button" id="toggleDebriefCompact" class="sim-btn-ghost" aria-pressed="false">Inspect 3D X-Ray</button></div></header>' +
+      '<header class="sim-debrief-head"><div><p class="sim-kicker">Post-case debrief · HCP1065</p><h2 id="debriefTitle">Resection &amp; Mapping Audit</h2></div><div class="sim-debrief-head-actions"><button type="button" id="toggleDebriefCompact" class="sim-btn-ghost" aria-pressed="false">Inspect 3D X-Ray</button></div></header>' +
       '<div id="debriefBody" class="sim-debrief-body">' +
       '<p class="sim-print-watermark">Hodos Awake Mapping Simulator · Educational draft, not a clinical tool · Group HCP1065 reference (not patient navigation)</p>' +
       '<div id="debriefReplayBar" class="sim-replay-bar" aria-label="3D debrief timeline replay"><div class="sim-replay-controls"><button type="button" id="debriefPlayBtn" class="sim-btn-tiny" aria-pressed="false">Play Replay</button><input id="debriefScrubber" type="range" min="0" max="0" step="1" value="0" aria-label="Scrub 3D timeline replay"><output id="debriefReplayStep" class="hud-mono sim-replay-step">0 / 0</output></div><p id="debriefReplayCaption" class="sim-replay-caption">Scrub or press Play to step through 3D stimulation, resection, and ECoG events.</p></div>' +
@@ -33,6 +33,8 @@ export function createDebriefController({
   }
   const debriefTitle = $('debriefTitle');
   const toggleDebriefCompact = $('toggleDebriefCompact');
+  const simWorkspace = $('simWorkspace');
+  const simDrawerToggle = $('simDrawerToggle');
   const debriefPlayBtn = $('debriefPlayBtn');
   const debriefScrubber = $('debriefScrubber');
   const debriefReplayStep = $('debriefReplayStep');
@@ -116,9 +118,19 @@ export function createDebriefController({
     replayIndex = replayFrames.length > 0 ? replayFrames.length - 1 : -1;
     debriefOverlay.dataset.compact = 'false';
     debriefOverlay.tabIndex = -1;
+    simWorkspace?.setAttribute('data-drawer-collapsed', 'false');
+    $('simClinicalDrawer').inert = false;
+    simDrawerToggle?.setAttribute('aria-expanded', 'true');
+    if (simDrawerToggle) simDrawerToggle.textContent = 'Hide panel';
     toggleDebriefCompact.setAttribute('aria-pressed', 'false');
     toggleDebriefCompact.textContent = 'Inspect 3D X-Ray';
-    window.requestAnimationFrame(() => debriefOverlay.focus?.({ preventScroll: true }));
+    window.requestAnimationFrame(() => {
+      const title = $('debriefTitle');
+      if (!title) return;
+      title.tabIndex = -1;
+      title.focus({ preventScroll: true });
+      title.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    });
   }
 
   function reset() {
@@ -133,7 +145,7 @@ export function createDebriefController({
     if (!inDebrief) return;
 
     const d = state.debrief;
-    debriefTitle.textContent = `${state.scenario.title} · Grade ${d.grade}`;
+    debriefTitle.textContent = `${state.scenario.title} · Grade\u00a0${d.grade}`;
     debriefComposite.textContent = String(d.overall);
     debriefSummary.textContent = (d.summaryBullets || []).join(' ');
 
@@ -262,8 +274,20 @@ export function createDebriefController({
   toggleDebriefCompact.addEventListener('click', () => {
     const compact = debriefOverlay.dataset.compact !== 'true';
     debriefOverlay.dataset.compact = String(compact);
+    simWorkspace?.setAttribute('data-drawer-collapsed', String(compact));
+    if (compact) simDrawerToggle?.focus();
+    $('simClinicalDrawer').inert = compact;
+    simDrawerToggle?.setAttribute('aria-expanded', String(!compact));
+    if (simDrawerToggle) simDrawerToggle.textContent = compact ? 'Show panel' : 'Hide panel';
     toggleDebriefCompact.setAttribute('aria-pressed', String(compact));
-    toggleDebriefCompact.textContent = compact ? 'Show Scorecard' : 'Inspect 3D X-Ray';
+    toggleDebriefCompact.textContent = compact ? 'Show Debrief' : 'Inspect 3D X-Ray';
+  });
+
+  simDrawerToggle?.addEventListener('click', () => {
+    const collapsed = simWorkspace?.dataset.drawerCollapsed === 'true';
+    debriefOverlay.dataset.compact = String(collapsed);
+    toggleDebriefCompact.setAttribute('aria-pressed', String(collapsed));
+    toggleDebriefCompact.textContent = collapsed ? 'Show Debrief' : 'Inspect 3D X-Ray';
   });
 
   debriefScrubber.addEventListener('input', () => {

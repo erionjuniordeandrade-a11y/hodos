@@ -1,39 +1,10 @@
-/* Hodos Awake Craniotomy Simulator — Wave 3c Console Extensions, Responsive & Print Audit Sheet. */
-
-.sim-polarity-row{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 7px;background:var(--color-stage);border:1px solid var(--color-rule);border-radius:var(--radius)}
-.sim-stepdown-banner{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;border:1px solid var(--color-parcel-focus);border-radius:var(--radius);background:color-mix(in srgb,var(--color-parcel-focus) 14%,var(--color-plate));font-size:0.71rem;color:var(--color-ink)}
-.sim-mep-sub{margin:0;font-size:0.65rem;line-height:1.25;color:var(--color-faint)}
-.sim-synergy-pill{display:inline-flex;align-items:center;padding:2px 6px;border:1px solid var(--color-dec-association);border-radius:var(--radius);background:color-mix(in srgb,var(--color-dec-association) 16%,var(--color-stage));color:var(--color-ink);font-size:0.67rem;font-weight:700}
-.sim-task-badge{display:inline-block;margin-left:4px;padding:1px 4px;border:1px solid var(--color-dec-association);border-radius:2px;font:700 0.6rem/1.1 var(--font-outlier);color:var(--color-dec-association)}
-
-.sim-vp-top-row{display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:auto}
-.sim-viewport-hud-top{max-width:min(460px,calc(100% - 24px));padding:4px 8px}
-.sim-btn-danger-outline[data-confirm="true"]{background:var(--color-dec-commissural);color:var(--color-accent-strong);border-color:var(--color-accent-strong)}
-
-@media(max-width:1179px){
-  .sim-hud{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .hud-metric{border-left:0;border-bottom:1px solid var(--color-rule);padding:4px 0}
-  .sim-workspace{grid-template-columns:minmax(280px,330px) minmax(0,1fr);height:auto}
-  .sim-viewport-wrap{height:440px;max-height:52vh;min-height:360px}
-  .sim-rail-right{grid-column:1 / -1;border-left:0;border-top:1px solid var(--color-rule)}
-}
-@media(max-width:860px){
-  .sim-workspace{grid-template-columns:minmax(0,1fr)}
-  .sim-rail-left{border-right:0;border-bottom:1px solid var(--color-rule)}
-  .sim-viewport-wrap{min-height:460px}
-  .sim-tools-row{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .sim-debrief-overlay{position:static;width:100%;margin-top:var(--space-sm)}
-  .sim-score-grid,.sim-mri-dialog-grid{grid-template-columns:minmax(0,1fr)}
-}
-@media(max-width:699px){
-  .sim-hud{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-
 @media print{
   @page{margin:14mm}
   body.sim-page{background:#fff;color:#111418;display:block;min-height:auto}
   .studio-header,.sim-mode-bar,.sim-hud,.sim-rail,.sim-viewport-canvas,.sim-viewport-hud-top,.sim-viewport-alert,.sim-viewport-status,.sim-tool-palette,.sim-replay-bar,.sim-debrief-head-actions,.sim-debrief-actions,.source-footer,.skip-link{display:none!important}
   .sim-workspace,.sim-viewport-wrap{display:block;height:auto;min-height:0;overflow:visible;background:#fff;position:static}
+  .sim-main,.sim-clinical-drawer{display:block;width:100%;height:auto;overflow:visible;background:white;border:0}
+  .sim-viewport-wrap{display:none}
   .sim-debrief-overlay{display:block!important;position:static;width:100%;inset:auto}
   .sim-debrief-overlay[data-compact="true"] .sim-debrief-body{display:flex!important}
   .sim-debrief-panel{border:1px solid #333;background:#fff;box-shadow:none;overflow:visible;max-height:none}

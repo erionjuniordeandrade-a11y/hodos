@@ -29,13 +29,13 @@ export function createPreopController({ scenarios, formatClock, onStartMapping }
       '<figure class="sim-mri-pane"><canvas id="mriCoronal" width="120" height="120" aria-label="Coronal T1 MRI slice"></canvas><figcaption>COR</figcaption></figure>' +
       '<figure class="sim-mri-pane"><canvas id="mriSagittal" width="120" height="120" aria-label="Sagittal T1 MRI slice"></canvas><figcaption>SAG</figcaption></figure></div>' +
       '<p id="caseVignette" class="sim-vignette"></p>' +
-      '<div class="sim-budget-box"><div class="sim-budget-head"><h2 id="batteryBudgetHeading" class="sim-subhead">Intraoperative Mapping Battery (0 / 360 s Awake Budget)</h2><output id="batteryBudgetText" class="hud-mono">0 / 360 s</output></div>' +
-      '<div class="hud-meter sim-budget-meter" role="progressbar" aria-label="Intraoperative mapping battery budget" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="batteryBudgetMeter"><span id="batteryBudgetBar" class="hud-meter-fill"></span></div>' +
-      '<p class="sim-budget-note" id="batteryBudgetNote">Select tasks to protect eloquent boundaries within the patient\'s fatigue window. Combining Motor + Naming via Double-Task saves time.</p>' +
+      '<div class="sim-budget-box"><div class="sim-budget-head"><h2 id="batteryBudgetHeading" class="sim-subhead">Intraoperative Mapping Battery</h2><output id="batteryBudgetText" class="hud-mono">0 / 360 s</output></div>' +
+      '<progress id="batteryBudgetMeter" class="sim-budget-meter" max="100" value="0" aria-label="Intraoperative mapping battery budget"></progress><span id="batteryBudgetBar" hidden aria-hidden="true"></span>' +
+      '<p class="sim-budget-note" id="batteryBudgetNote">Double-Task replaces #2 + #5 · saves 30 s.</p>' +
       '<div id="batterySynergyRow" hidden><span id="batterySynergyPill" class="sim-synergy-pill">Replaces #2 + #5 · saves 30 s</span></div>' +
       '<p id="batteryValidation" class="sim-help" role="status" aria-live="polite">Select tasks tailored to the eloquent corridor within the awake budget.</p></div>' +
-      '<div id="batteryTaskList" class="sim-task-checklist" role="group" aria-label="Multimodal awake mapping tasks"></div>' +
-      '<div class="sim-preop-actions"><button type="button" id="startMappingBtn" class="sim-btn-primary" disabled>Start Cortical Mapping</button><button type="button" id="selectRecommendedBtn" class="sim-btn-ghost" hidden>Load Optimal Practice Loadout</button></div>' +
+      '<p class="sim-task-legend">★ Recommended</p><div id="batteryTaskList" class="sim-task-checklist" role="group" aria-label="Multimodal awake mapping tasks"></div>' +
+      '<div class="sim-preop-actions"><button type="button" id="startMappingBtn" class="sim-btn-primary" disabled>Start Cortical Mapping</button><button type="button" id="selectRecommendedBtn" class="sim-btn-ghost">Load Optimal</button></div>' +
       '<details class="sim-risk-details"><summary>Corridor &amp; Eloquent Risk Brief &amp; Objectives</summary><div class="sim-risk-box"><p id="caseRiskBrief" class="sim-risk-text"></p><ul id="caseObjectives" class="sim-objectives"></ul></div></details>',
     );
   }
@@ -163,7 +163,7 @@ export function createPreopController({ scenarios, formatClock, onStartMapping }
     caseHemisphereBadge.textContent = `${sc.hemisphere === 'L' ? 'Left' : 'Right'} Hemisphere · Awake Craniotomy`;
     preopTitle.textContent = sc.title;
     const pp = sc.patient_profile;
-    casePatientMeta.textContent = `${pp.name}, ${pp.age}y (${pp.handedness}) · Baseline ${pp.baselineLatencyMs} ms · Awake ${formatClock(sc.awake_budget_sec)}`;
+    casePatientMeta.textContent = `Simulated patient · ${pp.age}y (${pp.handedness}) · Baseline ${pp.baselineLatencyMs} ms · Awake ${formatClock(sc.awake_budget_sec)}`;
     caseVignette.textContent = sc.clinical_vignette;
     caseVignette.title = sc.clinical_vignette;
 
@@ -186,39 +186,42 @@ export function createPreopController({ scenarios, formatClock, onStartMapping }
     const over = !isPractice && used > budget;
 
     if (batteryBudgetHeading) {
-      batteryBudgetHeading.textContent = `Intraoperative Mapping Battery (${used} / ${budget} s Awake Budget)`;
+      batteryBudgetHeading.textContent = 'Intraoperative Mapping Battery';
     }
     batteryBudgetText.textContent = isPractice ? `Unlocked (${used} s)` : `${used} / ${budget} s`;
+    batteryBudgetMeter.value = pct;
     batteryBudgetMeter.setAttribute('aria-valuenow', String(pct));
-    batteryBudgetBar.style.width = `${pct}%`;
-    batteryBudgetBar.dataset.level = over ? 'danger' : (!isPractice && pct >= 85) ? 'warn' : 'ok';
+    const budgetLevel = over ? 'danger' : (!isPractice && pct >= 85) ? 'warn' : 'ok';
+    batteryBudgetMeter.dataset.level = budgetLevel;
+    batteryBudgetBar.dataset.level = budgetLevel;
 
     const hasDoubleTask = draftTaskIds.has('double_task');
     if (batterySynergyRow && batterySynergyPill) {
       batterySynergyRow.hidden = !hasDoubleTask;
+      batteryBudgetNote.hidden = hasDoubleTask;
       if (hasDoubleTask) {
-        batterySynergyPill.textContent = costInfo.synergyNote || 'Replaces #2 + #5 · saves 30 s';
+        batterySynergyPill.textContent = 'Double-Task replaces #2 + #5 · saves 30 s.';
       }
     }
 
     if (isPractice) {
       batteryValidation.textContent = draftTaskIds.size === 0
-        ? 'Practice Mode: Mapping budget unlocked · select at least 1 task (all 8 tasks available).'
-        : `Practice Mode: Mapping budget unlocked · all 8 tasks available (${draftTaskIds.size} selected, ${used} s).`;
+        ? 'Select at least one mapping task.'
+        : `${draftTaskIds.size} tasks selected · ${used} s`;
       batteryValidation.dataset.error = 'false';
     } else if (over) {
       batteryValidation.textContent = `Over awake budget by ${used - budget} s. Deselect a task or swap to Double-Task (saves 30 s).`;
       batteryValidation.dataset.error = 'true';
     } else if (draftTaskIds.size === 0) {
-      batteryValidation.textContent = 'Select tasks tailored to the eloquent corridor within the awake budget.';
+      batteryValidation.textContent = 'Choose mapping tasks.';
       batteryValidation.dataset.error = 'false';
     } else {
-      batteryValidation.textContent = `${draftTaskIds.size} task${draftTaskIds.size === 1 ? '' : 's'} selected (${budget - used} s headroom). Ready for cortical mapping.`;
+      batteryValidation.textContent = `${draftTaskIds.size} tasks · ${budget - used} s remaining`;
       batteryValidation.dataset.error = 'false';
     }
 
     startMappingBtn.disabled = draftTaskIds.size === 0 || over;
-    selectRecommendedBtn.hidden = !isPractice;
+    selectRecommendedBtn.hidden = false;
 
     const renderKey = `${sc.id}:${state.mode}`;
     if (batteryTaskList.dataset.renderedScenario !== renderKey) {
@@ -244,7 +247,8 @@ export function createPreopController({ scenarios, formatClock, onStartMapping }
         const nameSpan = document.createElement('span');
         nameSpan.className = 'sim-task-item-name';
         const isRec = (sc.recommended_tasks || []).includes(task.id);
-        nameSpan.textContent = isRec ? `${task.shortName} ★` : task.shortName;
+        const taskNumber = AWAKE_BATTERY_TASKS.indexOf(task) + 1;
+        nameSpan.textContent = isRec ? `#${taskNumber} ${task.shortName} ★` : `#${taskNumber} ${task.shortName}`;
         if (task.badge) {
           const badge = document.createElement('span');
           badge.className = 'sim-task-badge';

@@ -1,0 +1,201 @@
+/* Awake simulator, canvas-first layout. Surfaces and type come from tokens.css. */
+.sim-page{min-height:100svh;background:var(--color-paper);color:var(--color-ink)}
+.sim-page .studio-header{height:52px;min-height:52px;flex:0 0 52px;padding:0 20px;gap:18px;background:var(--color-paper);border-color:var(--color-rule)}
+.sim-page .brand{display:flex;align-items:center;gap:9px;font-size:16px;line-height:1}
+.sim-page .brand img{width:24px;height:24px}
+.sim-page .brand-name{color:var(--color-ink);font:650 16px/1 var(--font-display);letter-spacing:-.02em}
+.sim-page .brand-name small{display:block;margin-top:4px;color:var(--color-muted);font:600 8px/1 var(--font-outlier);letter-spacing:.1em}
+.sim-page .studio-header nav{gap:18px;font-size:12px}
+.sim-page .studio-header nav a{display:inline-flex;align-items:center;min-height:36px;color:var(--color-muted)}
+.sim-page .studio-header nav a[aria-current=page]{color:var(--color-ink);text-decoration:underline;text-underline-offset:5px;text-decoration-color:var(--color-rule-2)}
+.sim-main{flex:none;min-height:0}
+.sim-mode-bar{height:42px;min-height:42px;padding:0 18px;background:var(--color-paper);border-bottom:1px solid var(--color-rule);display:flex;align-items:center}
+.sim-mode-row{width:100%;min-height:0;display:flex;flex-wrap:nowrap;align-items:center;gap:14px}
+.sim-pillar-group{display:flex;flex:0 0 auto;align-items:center;gap:13px}
+.sim-pillar-link{min-height:32px;padding:0;border:0;margin:0;background:none;color:var(--color-muted);font-size:11px;font-weight:600;text-decoration:none}
+.sim-pillar-link:first-child,.sim-pillar-link:last-child{border-radius:0}
+.sim-pillar-link[aria-current=page]{position:relative;background:none;border:0;color:var(--color-ink)}
+.sim-pillar-link[aria-current=page]::after{content:"";position:absolute;right:0;bottom:2px;left:0;height:1px;background:var(--color-muted)}
+.sim-case-controls{display:flex;flex:0 1 auto;align-items:center;gap:7px;min-width:0}
+.sim-inline-label{font-size:11px;color:var(--color-muted);font-weight:600}
+.sim-select{min-height:30px;max-width:200px;padding:0 24px 0 8px;border:1px solid var(--color-rule);border-radius:var(--radius);background:var(--color-paper-2);color:var(--color-ink);font-size:11px}
+.sim-segmented-compact button{min-height:29px;padding:0 9px;border-color:var(--color-rule);background:var(--color-paper-2);color:var(--color-muted);font-size:10px}
+.sim-segmented-compact button:first-child{border-radius:var(--radius) 0 0 var(--radius)}
+.sim-segmented-compact button:last-child{border-radius:0 var(--radius) var(--radius) 0}
+.sim-segmented-compact button[aria-pressed=true]{background:var(--color-control-hover);border-color:var(--color-rule-2);color:var(--color-ink)}
+.sim-xray-btn,.sim-guide-shortcut,.sim-drawer-toggle{min-height:29px;padding:0 8px;border:1px solid var(--color-rule);border-radius:var(--radius);background:var(--color-paper-2);color:var(--color-muted);font-size:10px;font-weight:600;white-space:nowrap}
+.sim-xray-btn:disabled{opacity:.62}
+.sim-xray-btn[aria-pressed=true]{color:var(--color-ink);background:var(--color-control-hover);border-color:var(--color-rule-2)}
+.sim-xray-dot{display:none}
+.sim-guide-shortcut{padding-inline:7px;color:var(--color-ink)}
+.sim-drawer-toggle{color:var(--color-muted)}
+.sim-stage-strip{display:flex;flex:0 0 auto;align-items:center;gap:4px;margin:0 0 0 auto;padding:0;list-style:none}
+.sim-stage-step{position:relative;display:grid;place-items:center;width:20px;height:20px;padding:0;border:1px solid var(--color-rule);border-radius:50%;background:transparent;color:var(--color-faint);font:600 10px/1 var(--font-outlier)}
+.sim-stage-step .step-num{font:inherit;color:inherit}
+.sim-stage-step .step-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.sim-stage-step[aria-current=step]{border-color:var(--color-ink);background:var(--color-control-hover);color:var(--color-ink)}
+.sim-stage-step[data-complete=true]{border-color:var(--color-rule-2);color:var(--color-muted)}
+.sim-draft-note{margin:0;padding:0;border:0;background:none;color:var(--color-muted);font-size:10px;font-weight:500;white-space:nowrap}
+.sim-workspace{height:calc(100svh - 94px);min-height:520px;display:grid;grid-template-columns:minmax(0,1fr) clamp(390px,27.8vw,410px);background:var(--color-stage);overflow:hidden}
+.sim-viewport-wrap{position:relative;min-width:0;min-height:0;height:100%;background:var(--color-plate);overflow:hidden;isolation:isolate}
+.sim-viewport-canvas{position:absolute;inset:0;width:100%;height:100%}
+.sim-viewport-canvas canvas{display:block;width:100%;height:100%;touch-action:none}
+.sim-clinical-drawer{height:100%;min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:14px 16px 18px;background:var(--color-paper);border-left:1px solid var(--color-rule);scrollbar-color:var(--color-rule-2) transparent}
+.sim-clinical-drawer>.sim-card,.sim-clinical-drawer>#patientPanel>.sim-card{display:flex;flex-direction:column;gap:9px;padding:0;border:0;border-radius:0;background:transparent}
+.sim-clinical-drawer>.sim-card+.sim-card,.sim-clinical-drawer>#patientPanel+.sim-card{margin-top:17px;padding-top:14px;border-top:1px solid var(--color-rule)}
+.sim-clinical-drawer .sim-card-head{align-items:center;padding:0 0 9px;border-bottom:1px solid var(--color-rule)}
+.sim-preop-panel .sim-card-head{align-items:flex-start}
+.sim-preop-panel .sim-kicker{margin:0 0 4px;color:var(--color-muted);font-size:10px;letter-spacing:.07em}
+.sim-preop-panel .sim-case-title{font-size:18px;line-height:1.15;letter-spacing:-.02em}
+.sim-preop-panel #startTutorialBtn{order:99;align-self:flex-start;margin-top:0}
+.sim-guide-context{padding:0;border:0;background:none;color:var(--color-muted);font-size:11px;text-align:left;text-decoration:underline;text-decoration-color:var(--color-rule-2);text-underline-offset:3px;cursor:pointer}
+.sim-preop-panel .sim-patient-meta{padding:0;border:0;background:none;color:var(--color-muted);font:11px/1.3 var(--font-outlier)}
+.sim-preop-panel .sim-mri-header{margin-top:1px}
+.sim-preop-panel .sim-mri-header .sim-subhead{color:var(--color-muted);font-size:10px}
+.sim-preop-panel .sim-mri-strip{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:6px;border:1px solid var(--color-rule);border-radius:var(--radius);background:var(--color-stage)}
+.sim-preop-panel .sim-mri-pane canvas{max-height:62px;background:var(--color-plate);border-color:var(--color-rule)}
+.sim-preop-panel .sim-mri-pane figcaption{font-size:11px;color:var(--color-muted)}
+.sim-preop-panel .sim-vignette{display:block;margin:0;color:var(--color-ink);font-size:12px;line-height:1.35}
+.sim-preop-panel .sim-risk-details{margin-top:0;border-color:var(--color-rule)}
+.sim-preop-panel .sim-risk-details summary{padding:5px 0;color:var(--color-muted);font-size:11px}
+.sim-preop-panel .sim-risk-box{background:var(--color-paper-2);border-left:1px solid var(--color-rule-2)}
+.sim-budget-box{gap:5px;border-color:var(--color-rule)}
+.sim-budget-head .sim-subhead{color:var(--color-ink);font-size:11px}
+.sim-budget-head output{color:var(--color-ink);font:11px/1 var(--font-outlier)}
+.sim-budget-note{display:none}
+.sim-preop-panel .sim-help{font-size:10px;line-height:1.3}
+.sim-preop-panel .sim-task-checklist{gap:4px}
+.sim-preop-panel .sim-task-item{min-height:34px;gap:6px;padding:4px 5px;border-color:var(--color-rule);border-radius:var(--radius);background:var(--color-paper-2)}
+.sim-preop-panel .sim-task-item[data-checked=true]{border-color:var(--color-rule-2);background:var(--color-control-hover)}
+.sim-preop-panel .sim-task-item-name{font-size:10px;line-height:1.15}
+.sim-preop-panel .sim-task-item-meta{font-size:11px;line-height:1.1;color:var(--color-muted)}
+.sim-preop-panel .sim-preop-actions{gap:5px;padding-top:0}
+.sim-preop-panel .sim-preop-actions .sim-btn-primary{min-height:40px;font-size:13px}
+.sim-btn-primary{border-color:var(--color-rule-2);background:var(--color-ink);color:var(--color-paper)}
+.sim-btn-primary:hover:not(:disabled){background:#fff;color:var(--color-paper)}
+.sim-clinical-drawer .sim-card-title{font-size:15px}
+.sim-clinical-drawer .sim-control-block label,.sim-clinical-drawer .sim-control-label{color:var(--color-muted)}
+.sim-clinical-drawer .sim-stim-hint{border-left-color:var(--color-rule-2);background:var(--color-paper-2);color:var(--color-muted)}
+.sim-clinical-drawer .sim-calibration-strip{border:1px solid var(--color-rule);border-radius:var(--radius);background:var(--color-paper-2)}
+.sim-clinical-drawer .sim-ecog-box,.sim-clinical-drawer .sim-mep-box{padding:8px;background:var(--color-stage);border-color:var(--color-rule);border-radius:var(--radius)}
+.sim-clinical-drawer .sim-ecog-canvas{height:82px;background:var(--color-plate);border-color:var(--color-rule)}
+.sim-clinical-drawer .sim-mep-canvas{height:44px;background:var(--color-plate);border-color:var(--color-rule)}
+.sim-clinical-drawer .sim-mep-sub{font-size:10px;line-height:1.3;color:var(--color-muted)}
+.sim-amplitude-readout{display:flex;align-items:center;gap:6px}
+.sim-amplitude-readout output{min-width:4.4em;text-align:center;font-size:15px;font-weight:700}
+.sim-amplitude-readout button{min-height:28px;padding:0 7px;border:1px solid var(--color-rule);border-radius:var(--radius);background:var(--color-paper-2);color:var(--color-ink);font-size:10px}
+.sim-stage-actions-rail{position:sticky;bottom:-18px;margin:14px -16px -18px;padding:12px 16px 14px;border-top:1px solid var(--color-rule);background:color-mix(in srgb,var(--color-paper) 94%,transparent);backdrop-filter:blur(12px);grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.sim-stage-actions-rail button{min-height:38px;font-size:11px}
+.sim-stage-actions-rail #advanceStageBtn{grid-column:1/-1}
+.sim-stage-actions-rail #confirmCloseCavityBtn{grid-column:1}
+.sim-stage-actions-rail #cancelCloseCavityBtn{grid-column:2}
+.sim-debrief-overlay{position:static;inset:auto;width:auto;min-height:0;z-index:auto;display:flex}
+.sim-debrief-panel{height:auto;max-height:none;border:0;border-radius:0;background:transparent;box-shadow:none;backdrop-filter:none;overflow:visible}
+.sim-debrief-head{padding:0 0 12px;background:transparent}
+.sim-debrief-head h2{font-size:20px}
+.sim-debrief-body{padding:12px 0;overflow:visible}
+.sim-viewport-hud-top{position:absolute;top:12px;left:14px;z-index:3;max-width:calc(100% - 28px);padding:4px 0;border:0;background:none;pointer-events:none;text-shadow:0 1px 8px var(--color-plate)}
+.sim-vp-title{color:var(--color-muted);font-size:10px;font-weight:500}
+.sim-vp-coords{font-size:9px;color:var(--color-muted)}
+.sim-preop-stage-hint{display:none}
+.sim-hud{position:absolute;z-index:5;top:12px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 250px);display:flex;align-items:center;gap:0;padding:7px 12px;border:1px solid color-mix(in srgb,var(--color-rule-2) 68%,transparent);border-radius:24px;background:color-mix(in srgb,var(--color-stage) 88%,transparent);backdrop-filter:blur(10px);box-shadow:var(--shadow-pop)}
+.sim-hud .hud-metric{display:flex;flex-direction:row;align-items:baseline;gap:7px;min-width:0;padding:0 11px;border-left:1px solid var(--color-rule)}
+.sim-hud .hud-metric:first-child{padding-left:2px;border-left:0}
+.sim-hud .hud-label{color:var(--color-muted);font-size:9px;letter-spacing:.04em}
+.sim-hud output,.sim-hud .hud-state-pill{color:var(--color-ink);font:600 12px/1 var(--font-outlier);white-space:nowrap}
+.sim-hud .hud-sub,.sim-hud .hud-detail,.sim-hud .sim-hud-detail{display:none!important}
+.sim-hud .hud-state-pill{padding:0;border:0;background:none;letter-spacing:0;text-transform:none}
+#hudSimState{font-size:0}
+#hudSimState::before{font:600 12px/1 var(--font-outlier);content:"Quiet"}
+#hudSimState[data-sim-state=STIMULATING]::before{content:"Stimulating"}
+#hudSimState[data-sim-state=RESPONSE_WINDOW]::before{content:"Response"}
+#hudSimState[data-sim-state=AFTERDISCHARGE]::before{content:"AD!";color:var(--color-corridor-a)}
+#hudSimState[data-sim-state=SEIZURE]::before{content:"SEIZURE!";color:var(--color-dec-commissural)}
+#hudSimState[data-sim-state=RECOVERY]::before{content:"Recovery"}
+#hudTimer[data-low=true]{color:var(--color-corridor-a)}
+.sim-viewport-alert{top:54px;max-width:min(420px,calc(100% - 28px));border-radius:18px;background:color-mix(in srgb,var(--color-stage) 90%,transparent);backdrop-filter:blur(10px)}
+.sim-viewport-status{border-color:var(--color-rule);background:color-mix(in srgb,var(--color-stage) 92%,transparent);color:var(--color-ink)}
+.sim-tool-palette{position:absolute;z-index:6;left:50%;right:auto;bottom:14px;transform:translateX(-50%);width:min(660px,calc(100% - 28px));gap:7px;padding:9px 10px;border:1px solid color-mix(in srgb,var(--color-rule-2) 68%,transparent);border-radius:18px;background:color-mix(in srgb,var(--color-stage) 90%,transparent);backdrop-filter:blur(12px);box-shadow:var(--shadow-pop)}
+.sim-tools-row{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.sim-tool-btn{min-height:38px;align-items:center;justify-content:center;gap:2px;padding:5px;border-color:var(--color-rule);border-radius:12px;background:transparent;color:var(--color-ink);text-align:center}
+.sim-tool-btn[aria-pressed=true]{border-color:var(--color-rule-2);background:var(--color-control-hover);color:var(--color-ink)}
+.tool-name{font-size:11px}
+.tool-meta{font-size:9px;color:var(--color-muted)}
+.sim-delivery-row{justify-content:center;gap:8px;padding-top:7px;border-color:var(--color-rule)}
+.sim-delivery-group,.sim-tag-controls{gap:5px}
+.sim-delivery-row .sim-select-compact{min-height:28px}
+.sim-delivery-row .sim-segmented-compact button{min-height:28px}
+.sim-delivery-row #resetViewBtn{margin-left:4px}
+.sim-hold-timer{border-color:var(--color-rule-2);border-radius:12px;background:var(--color-paper-2);color:var(--color-ink)}
+.sim-tutorial-card{position:absolute;z-index:7;left:16px;bottom:118px;width:min(320px,calc(100% - 32px));padding:14px 16px;border:1px solid color-mix(in srgb,var(--color-rule-2) 70%,transparent);border-radius:var(--radius);background:color-mix(in srgb,var(--color-stage) 92%,transparent);backdrop-filter:blur(14px);box-shadow:var(--shadow-pop);color:var(--color-ink)}
+.sim-tutorial-progress{margin:0 0 6px;color:var(--color-muted);font:10px/1.3 var(--font-outlier)}
+.sim-tutorial-title{margin:0 0 6px;font:600 15px/1.2 var(--font-display)}
+.sim-tutorial-copy,.sim-tutorial-cue{margin:0 0 8px;color:var(--color-muted);font-size:12px;line-height:1.4}
+.sim-tutorial-actions{display:flex;gap:6px;flex-wrap:wrap}
+.sim-tutorial-btn{min-height:30px;padding:0 9px;border:1px solid var(--color-rule);border-radius:var(--radius);background:var(--color-paper-2);color:var(--color-ink);font-size:11px}
+.sim-tutorial-btn-primary{background:var(--color-ink);color:var(--color-paper)}
+.sim-workspace[data-drawer-collapsed=true]{grid-template-columns:minmax(0,1fr) 0}
+.sim-workspace[data-drawer-collapsed=true] .sim-clinical-drawer{width:0;padding:0;border:0;overflow:hidden}
+.sim-workspace[data-drawer-collapsed=true] .sim-viewport-wrap{grid-column:1/-1}
+@media (min-width:861px) and (max-width:1023px){
+  .sim-workspace{grid-template-columns:minmax(0,1fr) clamp(356px,41.7vw,400px)}
+  .sim-clinical-drawer{padding:10px 12px 16px}
+  .sim-preop-panel .sim-card-head{padding-bottom:6px}
+  .sim-preop-panel .sim-case-title{font-size:16px}
+  .sim-preop-panel .sim-task-item-meta{display:none}
+  .sim-preop-panel .sim-task-item{min-height:31px;padding:3px 4px}
+  .sim-preop-panel .sim-vignette{font-size:10px;line-height:1.3}
+  .sim-preop-panel .sim-mri-pane canvas{max-height:54px}
+  .sim-preop-panel .sim-budget-box{gap:3px;padding-top:3px}
+  .sim-preop-panel .sim-preop-actions .sim-btn-primary{min-height:36px}
+  .sim-stage-actions-rail{bottom:-16px;margin:12px -12px -16px;padding:10px 12px 12px}
+  .sim-stage-strip{display:none}
+  .sim-draft-note{margin-left:auto}
+}
+@media (max-width:860px){
+  .sim-page .studio-header{height:auto;min-height:52px;padding:8px 14px;gap:8px}
+  .sim-page .studio-header nav{gap:10px}
+  .sim-mode-bar{height:auto;min-height:42px;padding:5px 10px}
+  .sim-mode-row{flex-wrap:wrap;gap:5px 10px}
+  .sim-pillar-group{gap:9px}
+  .sim-case-controls{flex:1 1 100%;order:2}
+  .sim-case-controls>.sim-inline-label{display:none}
+  .sim-select{max-width:none;flex:1}
+  .sim-stage-strip{margin-left:auto}
+  .sim-draft-note{display:none}
+  .sim-workspace{height:auto;min-height:0;display:flex;flex-direction:column;overflow:visible}
+  .sim-viewport-wrap{height:min(64svh,590px);min-height:360px;flex:none}
+  .sim-clinical-drawer{height:auto;max-height:none;min-height:0;overflow:visible;border-top:1px solid var(--color-rule);border-left:0;padding:14px}
+  .sim-clinical-drawer>.sim-card+.sim-card,.sim-clinical-drawer>#patientPanel+.sim-card{margin-top:14px;padding-top:12px}
+  .sim-hud{max-width:calc(100% - 24px);padding:6px 7px}
+  .sim-hud .hud-metric{gap:4px;padding:0 6px}
+  .sim-hud .hud-label{font-size:8px}
+  .sim-hud output,.sim-hud .hud-state-pill{font-size:10px}
+  #hudSimState::before{font-size:10px}
+  .sim-tool-palette{bottom:10px;width:calc(100% - 20px);padding:7px;border-radius:14px}
+  .sim-tools-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sim-tool-btn{min-height:34px}
+  .sim-delivery-row{flex-wrap:wrap;gap:6px}
+  .sim-tutorial-card{left:10px;bottom:145px;width:min(290px,calc(100% - 20px));padding:10px 12px}
+  .sim-tutorial-copy,.sim-tutorial-cue{font-size:11px}
+  .sim-workspace[data-drawer-collapsed=true] .sim-clinical-drawer{display:none}
+  .sim-workspace[data-drawer-collapsed=true] .sim-viewport-wrap{grid-column:auto}
+}
+@media (max-width:520px){
+  .sim-page .studio-header nav{gap:7px;font-size:10px}
+  .sim-page .brand-name small{display:none}
+  .sim-pillar-group{gap:7px}
+  .sim-pillar-link{font-size:10px}
+  .sim-xray-btn{display:none}
+  .sim-drawer-toggle{font-size:9px}
+  .sim-stage-strip{display:none}
+  .sim-viewport-wrap{height:55svh;min-height:320px}
+  .sim-hud .hud-metric{gap:3px;padding:0 4px}
+  .sim-hud .hud-label{display:none}
+  .sim-hud output,.sim-hud .hud-state-pill,#hudSimState::before{font-size:9px}
+  .sim-delivery-row .sim-inline-label{display:none}
+}
+
+.sim-polarity-row{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 7px;background:var(--color-paper-2);border:1px solid var(--color-rule);border-radius:var(--radius)}
+.sim-stepdown-banner{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;border:1px solid var(--color-rule-2);border-radius:var(--radius);background:var(--color-paper-2);font-size:11px;color:var(--color-ink)}
+.sim-mep-sub{margin:0;font-size:10px;line-height:1.3;color:var(--color-muted)}
