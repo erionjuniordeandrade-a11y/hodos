@@ -3,9 +3,8 @@
 // MNI152 2009a T1 template. All layers share MNI coordinates; the template is a different
 // construction from the surface and tractography, so the overlay is an illustrative juxtaposition.
 import {SLICE_AXES,toPlane,fromPlane,sampleVolume,linearToSrgbByte} from './atlas_slice.js';
+import {SLICE_FIELD as FIELD} from './atlas_deeplink.js';
 
-// The drawn field in world mm: the template brain plus a small margin, the same for every slice.
-const FIELD=[[-76,76],[-112,78],[-74,86]];
 // The 3D view that faces the cut surface for each plane and kept side.
 const FACING={axial:{'-1':'superior','1':'inferior'},coronal:{'-1':'anterior','1':'posterior'},sagittal:{'-1':'right','1':'left'}};
 export const SLICE_CREDIT='MNI152 2009a T1 template · Fonov et al. 2011 · group average, not a patient scan';
@@ -21,13 +20,13 @@ function inside(loop,u,v){
   return hit;
 }
 
-export function mountSlicePanel(root,{scene}){
+export function mountSlicePanel(root,{scene,onChange}){
   const $=selector=>root.querySelector(selector);
   const canvas=$('canvas'),ctx=canvas.getContext('2d'),range=$('[data-slice-range]'),output=$('[data-slice-value]');
   const readout=$('[data-slice-readout]'),templateToggle=$('[data-slice-template]'),clipToggle=$('[data-slice-clip]');
   const flipButton=$('[data-slice-flip]'),status=$('[data-slice-status]'),tabs=[...root.querySelectorAll('[data-slice-axis]')];
   let state={axis:'axial',crosshair:[0,-18,10],keep:-1},open=false,template=null,templateError='',section=null,frame=0,dirty=true;
-  let image=null,imageKey='',creditBand=30;
+  let image=null,imageKey='',creditBand=30,templateLoading=false;
   const offscreen=document.createElement('canvas');
 
   function view(){
@@ -50,19 +49,22 @@ export function mountSlicePanel(root,{scene}){
     flipButton.textContent=`Keep ${kept}`;
     canvas.setAttribute('aria-label',`${a.label} section at MNI ${a.coordinate} ${fmt(value())} mm. Click or use the arrow keys to move the crosshair; Page Up and Page Down move the slice.`);
   }
-  function push({face=false}={}){
+  function push({face=false,continuous=false}={}){
     dirty=true;syncControls();
     scene.setSlice(open?{axis:state.axis,value:value(),keep:state.keep,clip:clipToggle.checked,crosshair:state.crosshair}:null);
     if(open&&face)scene.flyTo({view:FACING[state.axis][String(state.keep)],tweenMs:700});
     schedule();
+    onChange?.({continuous});
   }
   function schedule(){if(!frame&&open)frame=requestAnimationFrame(render);}
 
   async function ensureTemplate(){
-    if(template||!templateToggle.checked)return;
+    if(template||templateLoading||!templateToggle.checked)return;
+    templateLoading=true;
     status.textContent='Loading the MNI152 template…';
     try{template=await scene.loadSliceTemplate();templateError='';status.textContent='';}
     catch(error){templateError='Template unavailable; the section shows the atlas layers only.';status.textContent=templateError;console.warn(error);}
+    finally{templateLoading=false;}
     dirty=true;schedule();
   }
 
@@ -144,7 +146,7 @@ export function mountSlicePanel(root,{scene}){
     const rect=canvas.getBoundingClientRect(),[u,v]=view().fromScreen(event.clientX-rect.left,event.clientY-rect.top);
     const p=fromPlane(state.axis,u,v,value());
     state.crosshair=p.map((c,k)=>Math.max(FIELD[k][0],Math.min(FIELD[k][1],Math.round(c))));
-    push();
+    push({continuous:true});
   }
   let dragging=false;
   canvas.addEventListener('pointerdown',e=>{if(e.button!==0)return;dragging=true;canvas.setPointerCapture(e.pointerId);setCrosshairFromEvent(e);});
@@ -159,11 +161,12 @@ export function mountSlicePanel(root,{scene}){
   });
   function step(delta){const n=SLICE_AXES[state.axis].normal,c=[...state.crosshair];
     c[n]=Math.max(FIELD[n][0],Math.min(FIELD[n][1],c[n]+delta));state.crosshair=c;push();}
-  range.addEventListener('input',()=>{const n=SLICE_AXES[state.axis].normal,c=[...state.crosshair];c[n]=Number(range.value);state.crosshair=c;push();});
+  range.addEventListener('input',()=>{const n=SLICE_AXES[state.axis].normal,c=[...state.crosshair];c[n]=Number(range.value);state.crosshair=c;push({continuous:true});});
+  range.addEventListener('change',()=>onChange?.({continuous:false}));
   for(const tab of tabs)tab.addEventListener('click',()=>{if(state.axis===tab.dataset.sliceAxis)return;state.axis=tab.dataset.sliceAxis;imageKey='';push({face:true});});
   flipButton.addEventListener('click',()=>{state.keep=state.keep===1?-1:1;push({face:true});});
   clipToggle.addEventListener('change',()=>push());
-  templateToggle.addEventListener('change',()=>{dirty=true;ensureTemplate();schedule();});
+  templateToggle.addEventListener('change',()=>{dirty=true;ensureTemplate();schedule();onChange?.({continuous:false});});
   const unsubscribe=scene.onSceneChange(()=>{dirty=true;schedule();});
   const resizeObserver=new ResizeObserver(()=>schedule());resizeObserver.observe(canvas);
 
@@ -172,9 +175,18 @@ export function mountSlicePanel(root,{scene}){
     if(open)ensureTemplate();
     push({face});
   }
-  function setAxis(axis){if(SLICE_AXES[axis]&&axis!==state.axis){state.axis=axis;imageKey='';}}
+  function setAxis(axis){if(Object.hasOwn(SLICE_AXES,axis)&&axis!==state.axis){state.axis=axis;imageKey='';}}
+  function applyState(next,{face=false}={}){
+    setAxis(next.axis);
+    state.crosshair[SLICE_AXES[state.axis].normal]=next.value;
+    state.keep=next.keep;
+    clipToggle.checked=next.clip;
+    templateToggle.checked=next.template;
+    setOpen(next.open,{face});
+  }
   syncControls();
-  return {setOpen,setAxis,get open(){return open;},get state(){return {open,...state,crosshair:[...state.crosshair],template:!!template,templateError,
+  return {setOpen,setAxis,applyState,get open(){return open;},state(){return {open,...state,value:value(),crosshair:[...state.crosshair],
+      clip:clipToggle.checked,template:templateToggle.checked,templateLoaded:!!template,templateError,
       layers:section?{cortex:section.cortex.reduce((n,c)=>n+c.ids.length,0),deep:section.deep.map(d=>d.id),bundles:section.bundles.map(b=>({id:b.id,points:b.points.length/3}))}:null};},
     dispose(){cancelAnimationFrame(frame);unsubscribe();resizeObserver.disconnect();}};
 }

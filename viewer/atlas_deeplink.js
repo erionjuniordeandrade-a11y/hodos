@@ -1,4 +1,11 @@
-// Pure URL grammar for the free-explore view (`tracts`, `cam`, `view`). No DOM, no three: unit-testable in node.
+// Pure URL grammar for atlas scene links. No DOM or Three.js.
+import {SLICE_AXES} from './atlas_slice.js';
+
+// Slice drawing field in MNI millimetres, ordered x, y, z.
+export const SLICE_FIELD=[[-76,76],[-112,78],[-74,86]];
+const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+const decimal=value=>typeof value==='string'&&/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)?Number(value):value;
+const sliceMm=(axis,value)=>clamp(Math.round(value),...SLICE_FIELD[SLICE_AXES[axis].normal])||0;
 // Number() drops trailing zeros and `|| 0` turns -0 into 0, so the URL stays short and never shows "-0".
 const num=(v,step)=>String(Number((Math.round(v/step)*step).toFixed(step<.01?3:1))||0);
 /** Selected bundle ids in pick order (= tint order), or null when none. */
@@ -24,3 +31,32 @@ export function cameraFromSearch(value){
 export function viewToSearchValue(cinematic){return cinematic?'cinematic':null;}
 /** True only for `view=cinematic`; any other value is ignored. */
 export function viewFromSearch(value){return value==='cinematic';}
+
+/** Cortical surface slider percent. The default keeps the query clean. */
+export function surfaceToSearchValue(level){
+  if(!Number.isFinite(level))return null;
+  const percent=clamp(Math.round(level),8,95);
+  return percent===60?null:String(percent);
+}
+export function surfaceFromSearch(value){
+  const percent=decimal(value);
+  return Number.isFinite(percent)&&percent>=8&&percent<=95?Math.round(percent):null;
+}
+
+/** Open slice: axis, MNI mm, kept side, clip toggle, template toggle. */
+export function sliceToSearchValue(slice){
+  if(!slice?.open)return null;
+  const {axis,value,keep,clip,template}=slice;
+  if(!Object.hasOwn(SLICE_AXES,axis)||!Number.isFinite(value)||(keep!==-1&&keep!==1)
+    ||typeof clip!=='boolean'||typeof template!=='boolean')return null;
+  return [axis,sliceMm(axis,value),keep,Number(clip),Number(template)].join(',');
+}
+export function sliceFromSearch(value){
+  if(typeof value!=='string')return null;
+  const parts=value.split(',');
+  if(parts.length!==3&&parts.length!==5)return null;
+  const [axis,raw,keep,clip='1',template='1']=parts,mm=decimal(raw);
+  if(!Object.hasOwn(SLICE_AXES,axis)||!Number.isFinite(mm)||(keep!=='-1'&&keep!=='1')
+    ||![clip,template].every(bit=>bit==='0'||bit==='1'))return null;
+  return {open:true,axis,value:sliceMm(axis,mm),keep:Number(keep),clip:clip==='1',template:template==='1'};
+}

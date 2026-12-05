@@ -38,3 +38,24 @@ test('every landing lesson link prints that lesson\'s real duration',()=>{
     assert.match(li,new RegExp(`class="lesson-min">${lesson.minutes} min<`),`${id} must print ${lesson.minutes} min`);
   }
 });
+
+test('practice grid has four flagship cards and keeps MIPS inside the lesion lab',()=>{
+  const grid=html.match(/<div class="practice-grid">(.*?)<\/section>/s)[1];
+  assert.deepEqual([...grid.matchAll(/<article class="practice-([\w-]+)"/g)].map(m=>m[1]),['case','awake','lab','testing']);
+  const awake=grid.match(/<article class="practice-awake">(.*?)<\/article>/s)[1];
+  const lab=grid.match(/<article class="practice-lab">(.*?)<\/article>/s)[1];
+  assert.match(awake,/href="\.\/labs\/awake-sim\.html">Open Awake Mapping Sim<\/a>/);
+  assert.match(awake,/Educational draft, not a clinical tool\./);
+  assert.match(lab,/href="\.\/mips\.html"/);
+  assert.doesNotMatch(grid,/\sstyle\s*=/i);
+});
+
+test('Awake Mapping Sim drawer footer shares the landing source and feedback links',async()=>{
+  const path='labs/awake-sim.html';
+  const sim=await expandHtmlIncludes(viewer,await readFile(new URL(`../../viewer/${path}`,import.meta.url),'utf8'),path);
+  const termsLinks=page=>[...page.match(/<div class="foot-terms">(.*?)<\/footer>/s)[1].matchAll(/href="([^"]+)"/g)].map(m=>m[1]);
+  const footer=sim.match(/<aside id="simClinicalDrawer".*?<footer class="source-footer">.*?<\/footer>/s)[0];
+  assert.deepEqual(termsLinks(footer),termsLinks(html));
+  assert.match(footer,/Educational draft, not a clinical tool\./);
+  assert.doesNotMatch(footer,/\sstyle\s*=/i);
+});
