@@ -270,7 +270,7 @@ export const TESTING_TASKS = Object.freeze([
     domain: 'Vision',
     mode: 'awake-mapping-des',
     timing: '<=4 s DES train',
-    carrierPhrase: 'Name two items simultaneously (foveal + target quadrant)',
+    carrierPhrase: 'Fixate center and name two pictures placed in diagonally opposite quadrants (target + control quadrant)',
     caveat: 'Prevents gaze cheating; requires strict fixation and awake patient cooperation.',
     sourceIds: ['grascombe2012', 'yogarajah2009'],
   }),
