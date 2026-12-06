@@ -61,7 +61,7 @@ export function mountAnatomyLessons(root,{onStep=()=>{},onInspect=()=>{},onResto
       begin.append(el('small',{},`${first.steps.length} steps · ~${first.minutes} min`));entry.append(begin);
     }
     entry.append(button('Explore the 3D atlas','lessonExplore',explore));root.append(entry);
-    const syllabus=el('details',{class:'lesson-syllabus',id:'lessonSyllabus'});
+    const syllabus=el('details',{class:'lesson-syllabus',id:'lessonSyllabus',open:''});
     syllabus.append(el('summary',{},`All ${ORDERED_IDS.length} lessons`));
     const catalog=el('div',{class:'lesson-catalog'});
     let number=0;

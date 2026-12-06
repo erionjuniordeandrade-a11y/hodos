@@ -1,6 +1,93 @@
-.tract-page { max-width: var(--measure); }
-.tract-page h1 { margin-bottom: var(--space-md); font-size: clamp(1.9rem, 2vw + 1rem, 3rem); }
+/* Flagship Surgical Reference Atlas layout for /tracts and /tracts/<slug> (Direction B2). */
+.prose.tract-page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1380px;
+  margin: var(--space-lg) auto var(--space-3xl);
+  padding: 0 var(--page-gutter);
+}
+.tract-page h1 {
+  margin: 0 0 var(--space-sm);
+  font-size: clamp(2.1rem, 2.8vw + 1rem, 3.6rem);
+  line-height: 1.02;
+}
 .tract-page a { color: var(--color-accent); }
+.tract-kicker {
+  margin: 0 0 var(--space-xs);
+  font: 600 var(--text-xs)/1.3 var(--font-outlier);
+  letter-spacing: 0.09em;
+  color: var(--color-faint);
+}
+.tract-lede {
+  margin: 0;
+  max-width: 58ch;
+  font-size: var(--text-md);
+  line-height: 1.45;
+  color: var(--color-muted);
+}
+
+/* Directory masthead with live dataset scale */
+.tract-masthead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-xl);
+  align-items: end;
+  padding: var(--space-lg) 0 var(--space-xl);
+  border-bottom: 1px solid var(--color-rule);
+  margin-bottom: var(--space-lg);
+}
+.tract-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(6.5rem, auto));
+  gap: var(--space-md);
+  margin: 0;
+  padding: var(--space-md) var(--space-lg);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius);
+  background: var(--color-paper-2);
+}
+.tract-stats > div { display: flex; flex-direction: column; gap: 2px; }
+.tract-stats > div + div { padding-left: var(--space-md); border-left: 1px solid var(--color-rule); }
+.tract-stats dt {
+  font: 700 var(--text-xl)/1 var(--font-display);
+  font-variation-settings: "wdth" 120;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+.tract-stats dd { margin: 0; font-size: var(--text-xs); color: var(--color-muted); }
+
+/* Individual tract: wide 2-column surgical console */
+.tract-layout {
+  display: grid;
+  grid-template-columns: minmax(290px, 360px) minmax(0, 1fr);
+  gap: var(--space-2xl);
+  align-items: start;
+  margin-top: var(--space-md);
+}
+.tract-rail {
+  position: sticky;
+  top: 5.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--space-lg);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius);
+  background: var(--color-paper-2);
+  box-shadow: 0 12px 32px oklch(5% 0.01 248 / .35);
+}
+.tract-rail h1 { font-size: clamp(1.75rem, 1.8vw + 0.9rem, 2.4rem); margin: 0; }
+.tract-rail .tract-links {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-xs);
+  margin: var(--space-xs) 0;
+}
+.tract-rail .tract-links a { justify-content: center; width: 100%; box-sizing: border-box; }
+.tract-rail .lesson-draft-notice { margin: 0; background: var(--color-paper); }
+.tract-content { min-width: 0; }
+.tract-content > .tract-section:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+
 .tract-meta, .tract-source, .tract-credit, .tract-quote figcaption {
   font-size: var(--text-sm);
   color: var(--color-muted);
@@ -10,6 +97,14 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-xs);
+  margin: 0;
+}
+.tract-bundles code {
+  padding: 2px var(--space-xs);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius);
+  background: var(--color-paper);
+  color: var(--color-ink);
 }
 .tract-code {
   display: inline-block;
@@ -19,10 +114,12 @@
   padding: var(--space-3xs) var(--space-xs);
   font: 600 var(--text-xs)/1.4 var(--font-outlier);
   color: var(--color-ink);
+  background: var(--color-paper);
 }
 .tract-code[data-dec="association"] { border-color: var(--color-dec-association); }
 .tract-code[data-dec="projection"] { border-color: var(--color-dec-projection); }
 .tract-code[data-dec="commissural"] { border-color: var(--color-dec-commissural); }
+
 .tract-links {
   display: flex;
   flex-wrap: wrap;
@@ -32,6 +129,7 @@
 .tract-links a {
   display: inline-flex;
   align-items: center;
+  gap: var(--space-xs);
   min-height: var(--control-height);
   padding: 0 var(--space-md);
   border: 1px solid var(--color-rule-2);
@@ -40,6 +138,7 @@
   font-weight: 500;
   text-decoration: none;
   color: var(--color-ink);
+  background: var(--color-paper-2);
   transition: background var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
 }
 .tract-links a:hover {
@@ -48,19 +147,32 @@
 }
 .tract-links a:active { transform: scale(0.97); }
 .tract-links a.lesson-primary-link {
+  background: var(--color-ink);
+  color: var(--color-paper);
   border-color: var(--color-ink);
   font-weight: 600;
 }
-.tract-links a.lesson-primary-link:hover {
-  background: var(--color-ink);
-  opacity: 0.92;
+.tract-links a.lesson-primary-link:hover { background: var(--color-accent-strong); }
+.tract-cat-nav a[data-dec]::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 1px;
+  flex: none;
 }
+.tract-cat-nav a[data-dec="association"]::before { background: var(--color-dec-association); }
+.tract-cat-nav a[data-dec="projection"]::before { background: var(--color-dec-projection); }
+.tract-cat-nav a[data-dec="commissural"]::before { background: var(--color-dec-commissural); }
+
 .tract-section, .tract-credit {
-  margin-top: var(--space-xl);
-  padding-top: var(--space-md);
+  margin-top: var(--space-2xl);
+  padding-top: var(--space-lg);
   border-top: 1px solid var(--color-rule);
 }
-.tract-section > h2, .tract-protocol h3 { margin-top: 0; }
+.tract-section > h2 {
+  margin: 0 0 var(--space-md);
+  font-size: var(--text-lg);
+}
 .tract-section[data-dec] > h2 {
   display: flex;
   align-items: center;
@@ -68,39 +180,52 @@
 }
 .tract-section[data-dec] > h2::before {
   content: '';
-  width: 0.55rem;
-  height: 0.55rem;
+  width: 0.6rem;
+  height: 0.6rem;
   border-radius: 1px;
   flex: none;
 }
 .tract-section[data-dec="association"] > h2::before { background: var(--color-dec-association); }
 .tract-section[data-dec="projection"] > h2::before { background: var(--color-dec-projection); }
 .tract-section[data-dec="commissural"] > h2::before { background: var(--color-dec-commissural); }
-.tract-protocol + .tract-protocol {
-  border-top: 1px solid var(--color-rule);
-  margin-top: var(--space-lg);
-  padding-top: var(--space-md);
+
+.tract-protocol {
+  padding: var(--space-lg);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius);
+  background: var(--color-paper-2);
 }
-.tract-protocol h3, .tract-protocol h4 {
-  margin-bottom: var(--space-2xs);
-  font: 600 var(--text-base)/1.4 var(--font-body);
+.tract-protocol + .tract-protocol { margin-top: var(--space-md); }
+.tract-protocol h3 {
+  margin: 0 0 var(--space-2xs);
+  font: 600 var(--text-md)/1.3 var(--font-display);
+  color: var(--color-ink);
+}
+.tract-protocol h4 {
+  margin: var(--space-md) 0 var(--space-2xs);
+  font: 600 var(--text-xs)/1.3 var(--font-outlier);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-faint);
 }
 .tract-tasks li { margin-bottom: var(--space-sm); }
 .tract-tasks p { margin: var(--space-3xs) 0; }
 .tract-quote {
   margin: var(--space-md) 0;
-  padding: var(--space-sm) var(--space-md);
+  padding: var(--space-md) var(--space-lg);
   border: 1px solid var(--color-rule);
   border-radius: var(--radius);
   background: var(--color-paper-2);
 }
-.tract-quote blockquote { margin: 0 0 var(--space-2xs); }
+.tract-quote blockquote { margin: 0 0 var(--space-xs); color: var(--color-ink); }
 .tract-quote figcaption { overflow-wrap: anywhere; }
 .tract-lessons li { margin-bottom: var(--space-xs); }
+
+/* Wide 3-4 column specimen grid on /tracts */
 .tract-page .tract-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  gap: var(--space-sm);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: var(--space-md);
   list-style: none;
   margin: 0;
   padding: 0;
@@ -108,15 +233,19 @@
 .tract-grid > li {
   display: flex;
   flex-direction: column;
-  gap: var(--space-xs);
+  gap: var(--space-sm);
   margin: 0;
-  padding: var(--space-md);
+  padding: var(--space-md) var(--space-lg);
   border: 1px solid var(--color-rule);
   border-radius: var(--radius);
-  background: var(--color-paper-2);
-  transition: border-color var(--dur-micro) var(--ease-out);
+  background: linear-gradient(180deg, var(--color-paper-2) 0%, color-mix(in oklab, var(--color-paper-2) 82%, var(--color-plate)) 100%);
+  transition: border-color var(--dur-micro) var(--ease-out), transform var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
 }
-.tract-grid > li:hover { border-color: var(--color-rule-2); }
+.tract-grid > li:hover {
+  border-color: var(--color-rule-2);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px oklch(5% 0.01 248 / .35);
+}
 .tract-card-head {
   display: flex;
   align-items: flex-start;
@@ -125,22 +254,17 @@
 }
 .tract-grid h3 {
   margin: 0;
-  font: 500 var(--text-md)/1.25 var(--font-display);
+  font: 600 var(--text-md)/1.25 var(--font-display);
 }
-.tract-grid h3 a {
-  text-decoration: none;
-}
-.tract-grid h3 a:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
+.tract-grid h3 a { text-decoration: none; }
+.tract-grid h3 a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 .tract-page .tract-tags {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2xs);
   list-style: none;
   margin: auto 0 0;
-  padding: var(--space-xs) 0 0;
+  padding: var(--space-sm) 0 0;
   border-top: 1px solid var(--color-rule);
 }
 .tract-tags li {
@@ -153,7 +277,14 @@
   line-height: 1.4;
   color: var(--color-muted);
 }
+
+@media (max-width: 960px) {
+  .tract-masthead { grid-template-columns: 1fr; gap: var(--space-md); }
+  .tract-stats { width: 100%; box-sizing: border-box; }
+  .tract-layout { grid-template-columns: 1fr; gap: var(--space-xl); }
+  .tract-rail { position: static; }
+}
 @media (prefers-reduced-motion: reduce) {
   .tract-links a, .tract-grid > li { transition: none; }
-  .tract-links a:active { transform: none; }
+  .tract-links a:active, .tract-grid > li:hover { transform: none; }
 }

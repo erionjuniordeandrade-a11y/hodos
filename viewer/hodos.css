@@ -1113,3 +1113,51 @@ h1,h1 span{text-wrap:balance}
 .cinematic-peel input{width:160px;min-width:0;accent-color:var(--accent)}
 .cinematic-peel output{min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
 @media screen and (max-width:760px){.cinematic-peel{left:8px;bottom:92px;padding:4px 8px;font-size:11px}.cinematic-peel input{width:120px}}
+
+/* ---- Flagship Workstation Pass (2026-12-05): full-viewport 3D stage at >=761px, corner gizmo, real Expand ---- */
+.atlas-orientation{left:var(--space-md);bottom:var(--space-md);transform:none;width:68px;height:68px;opacity:.85}
+@media screen and (min-width:761px){
+  body:has(#atlasWorkspace) .studio-header{min-height:3.5rem;padding:var(--space-xs) var(--page-gutter);border-bottom:1px solid var(--color-rule);background:color-mix(in oklab,var(--color-paper) 94%,var(--color-plate))}
+  main:has(#atlasWorkspace){max-width:none;padding:var(--space-xs) var(--space-sm) var(--space-sm)}
+  #atlasWorkspace,body[data-profile=presenter] #atlasWorkspace,body[data-mode=library] #atlasWorkspace,body[data-mode=explore] #atlasWorkspace{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) clamp(300px,34vw,440px);
+    height:calc(100dvh - 4.25rem);
+    min-height:440px;
+    gap:var(--space-sm);
+    align-items:stretch;
+  }
+  #atlasWorkspace .atlas-stage,body[data-mode=library] #atlasWorkspace .atlas-stage,body[data-mode=explore] #atlasWorkspace .atlas-stage{
+    position:relative;top:auto;
+    height:100%;min-height:0;max-height:none;
+    display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+    background:radial-gradient(ellipse 75% 70% at 50% 46%,#171D24 0%,var(--color-plate) 78%);
+    border:1px solid var(--color-rule-2);
+    box-shadow:0 12px 36px oklch(5% 0.01 248 / .45);
+  }
+  #atlasWorkspace .stage-head{border-bottom:1px solid color-mix(in srgb,var(--color-rule) 70%,transparent);background:color-mix(in oklab,var(--color-plate) 78%,transparent)}
+  #atlasWorkspace .scene-readout{background:color-mix(in oklab,var(--color-plate) 82%,transparent)}
+  #atlasWorkspace #lessonPanel,#atlasWorkspace #lessonPanel[data-active-lesson=true],body[data-mode=library] #atlasWorkspace #lessonPanel{
+    height:100%;min-height:0;max-height:none;
+    border:1px solid var(--color-rule);border-radius:var(--radius);
+    background:var(--color-paper-2);
+    padding:var(--space-md) var(--space-lg);
+    display:flex;flex-direction:column;overflow:hidden;
+  }
+  body[data-mode=library] #atlasWorkspace #lessonPanel{overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--color-rule-2) transparent}
+  body[data-mode=library] #lessonPanel #lessonCurrentTitle{font-size:var(--text-xl);line-height:1.12;margin:0 0 var(--space-xs)}
+  body[data-mode=library] .library-entry{margin:var(--space-sm) 0 var(--space-md)}
+  #lessonPanel .lesson-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;padding-right:var(--space-2xs);scrollbar-width:thin;scrollbar-color:var(--color-rule-2) transparent}
+  #lessonPanel .lesson-controls{flex:none;padding-top:var(--space-sm);border-top:1px solid var(--color-rule);background:var(--color-paper-2)}
+  #lessonPanel .lesson-controls::before{display:none}
+  body[data-mode=explore] #atlasWorkspace #lessonPanel{display:none}
+  body[data-mode=explore] .anatomy-drawer,body[data-mode=explore] .anatomy-drawer[open]{
+    position:static;height:100%;max-height:none;margin:0;
+    border:1px solid var(--color-rule);border-radius:var(--radius);
+    background:var(--color-paper-2);overflow-y:auto;
+  }
+  body[data-expanded=true] #atlasWorkspace,body[data-expanded=true][data-mode=library] #atlasWorkspace,body[data-expanded=true][data-mode=explore] #atlasWorkspace{
+    grid-template-columns:minmax(0,1fr);
+  }
+  body[data-expanded=true] #atlasWorkspace #lessonPanel,body[data-expanded=true] #atlasWorkspace .anatomy-drawer{display:none}
+}

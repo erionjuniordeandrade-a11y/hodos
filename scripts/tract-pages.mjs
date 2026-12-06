@@ -123,13 +123,14 @@ const decAttr = group => { const dec = groupDec(group); return dec ? ' data-dec=
 function tractBody(tract) {
   const hasEvidence = [tract.connections, tract.functions, tract.deficits, tract.monitoring, tract.models,
     tract.lesions, tract.protocols].some(items => items.length);
-  return breadcrumbs(tract) +
+  const rail = '<aside class="tract-rail">' +
     '<p class="tract-meta"' + decAttr(tract.group) + '><span class="tract-code"' + decAttr(tract.group) + '>' + escape(tract.id) + '</span> ' + escape(tract.group) + '</p>' +
     '<h1>' + escape(tract.title) + '</h1>' +
-    '<p class="tract-meta">HCP1065 bundle IDs · ' +
-    tract.bundleIds.map(id => '<code>' + escape(id) + '</code>').join(' · ') + '</p>' +
-    actions(tract) + notice +
-    (hasEvidence ? '' : '<p>No quoted teaching-series evidence in current draft.</p>') +
+    '<p class="tract-meta tract-bundles"><span>HCP1065 bundles</span> ' +
+    tract.bundleIds.map(id => '<code>' + escape(id) + '</code>').join(' ') + '</p>' +
+    actions(tract) + notice + '</aside>';
+  const content = '<div class="tract-content">' +
+    (hasEvidence ? '' : '<p class="tract-empty">No quoted teaching-series evidence in current draft.</p>') +
     section('Intraoperative Mapping &amp; Monitoring Protocol', tract.protocols.map(protocol).join('')) +
     section('Reported Deficits &amp; Clinical Consequences', tract.deficits.map(quote).join('') +
       tract.lesions.map(lesionQuote).join('')) +
@@ -139,7 +140,8 @@ function tractBody(tract) {
     section('Competing &amp; Contested Models', tract.models.map(quote).join('')) +
     section('Related Guided Lessons', tract.lessons.length ? list(tract.lessons, lesson =>
       link('/lessons/' + lesson.id, lesson.title) + ' · ' +
-      link('/atlas?lesson=' + lesson.id, 'Open in atlas'), 'tract-lessons') : '') + credit;
+      link('/atlas?lesson=' + lesson.id, 'Open in atlas'), 'tract-lessons') : '') + credit + '</div>';
+  return breadcrumbs(tract) + '<div class="tract-layout">' + rail + content + '</div>';
 }
 
 function tractCard(tract) {
@@ -150,9 +152,18 @@ function tractCard(tract) {
 }
 
 function indexBody(tracts) {
-  return breadcrumbs() + '<h1>Tracts</h1>' + notice +
-    '<nav class="tract-links" aria-label="Tract categories">' +
-    TRACT_GROUPS.map(group => link('#' + tractSlug(group), group)).join('') + '</nav>' +
+  const bundleCount = tracts.reduce((n, t) => n + t.bundleIds.length, 0);
+  const protocolCount = tracts.reduce((n, t) => n + t.protocols.length, 0);
+  return breadcrumbs() +
+    '<header class="tract-masthead">' +
+    '<div class="tract-masthead-copy"><p class="tract-kicker">HCP1065 WHITE-MATTER REFERENCE ATLAS</p><h1>Tracts</h1>' +
+    '<p class="tract-lede">Every sampled white-matter family in Hodos: bundle IDs, intraoperative DES mapping protocols, quoted clinical deficits, and direct 3D atlas launch.</p></div>' +
+    '<dl class="tract-stats"><div><dt>' + tracts.length + '</dt><dd>tract families</dd></div>' +
+    '<div><dt>' + bundleCount + '</dt><dd>HCP1065 bundles</dd></div>' +
+    '<div><dt>' + protocolCount + '</dt><dd>DES protocols</dd></div></dl></header>' +
+    notice +
+    '<nav class="tract-links tract-cat-nav" aria-label="Tract categories">' +
+    TRACT_GROUPS.map(group => '<a href="#' + tractSlug(group) + '"' + decAttr(group) + '>' + escape(group) + '</a>').join('') + '</nav>' +
     TRACT_GROUPS.map(group => '<section class="tract-section" id="' + tractSlug(group) + '"' + decAttr(group) + '>' +
       '<h2>' + escape(group) + '</h2>' +
       list(tracts.filter(tract => tract.group === group), tractCard, 'tract-grid') + '</section>').join('') + credit;

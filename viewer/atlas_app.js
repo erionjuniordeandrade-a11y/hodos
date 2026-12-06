@@ -410,7 +410,8 @@ function renderWorkspace(){
   const {mode,expanded,drawerOpen}=workspace;
   document.body.dataset.mode=mode;document.body.dataset.expanded=String(expanded);
   document.body.dataset.drawer=drawerOf(workspace,drawerOverlay()); // after data-mode: the stylesheet docks by mode
-  $('expandAnatomy').setAttribute('aria-pressed',String(expanded));$('expandAnatomy').textContent=expanded?'Back to lesson':'Expand';
+  $('expandAnatomy').setAttribute('aria-pressed',String(expanded));
+  $('expandAnatomy').textContent=expanded?(mode==='explore'?'Show layers':mode==='library'?'Show lessons':'Back to lesson'):'Expand';
   $('anatomyDrawer').open=drawerOpen;
   $('atlasWorkspace').dataset.lessonHidden=String(mode==='explore');$('toggleLesson').setAttribute('aria-expanded',String(mode!=='explore'));
   $('learnHome').setAttribute('aria-current',mode==='explore'?'false':'page');$('toggleLesson').setAttribute('aria-current',mode==='explore'?'page':'false');
