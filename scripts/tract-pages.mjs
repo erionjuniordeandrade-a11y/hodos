@@ -26,7 +26,18 @@ const credit = '<p class="tract-credit">HCP1065 population-average tractography 
   link('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0') + ' · ' +
   link('/atlas-sources', 'Atlas sources and use terms') + '</p>';
 
-function page({title, description, path, types, header, footer, body}) {
+export function tractHasEvidence(tract) {
+  return [tract.connections, tract.functions, tract.deficits, tract.monitoring, tract.models,
+    tract.lesions, tract.protocols].some(items => items.length);
+}
+
+const SAMPLE_FIDELITY_NOTES = Object.freeze({
+  EMC: 'Atlas sample note: in this HCP1065 sample, the bundle lands across parietal (7AL, 7PC, VIP) and insular-opercular cortex rather than isolating a classical temporal-frontal extreme capsule trajectory.',
+  AC: 'Atlas sample note: in this HCP1065 sample, most shipped streamlines terminate posteriorly (behind MNI y = -60) rather than isolating the compact temporal-stem anterior commissure.',
+  AR: 'Atlas sample note: in this HCP1065 sample, the acoustic radiation streamlines are sparse and may not represent the full medial geniculate to Heschl gyrus trajectory.',
+});
+
+function page({title, description, path, types, header, footer, body, noindex = false}) {
   const url = SITE_ORIGIN + path;
   const pageTitle = title + ' · Hodos';
   const metadata = {
@@ -37,6 +48,7 @@ function page({title, description, path, types, header, footer, body}) {
   };
   return '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+    (noindex ? '<meta name="robots" content="noindex">' : '') +
     '<title>' + escape(pageTitle) + '</title><meta name="description" content="' + escape(description) + '">' +
     '<meta name="author" content="' + escape(author.name) + '">' +
     '<link rel="canonical" href="' + escape(url) + '"><link rel="icon" href="/brand/hodos-favicon.svg">' +
@@ -121,8 +133,10 @@ const groupDec = group => group === 'Association' ? 'association'
 const decAttr = group => { const dec = groupDec(group); return dec ? ' data-dec="' + dec + '"' : ''; };
 
 function tractBody(tract) {
-  const hasEvidence = [tract.connections, tract.functions, tract.deficits, tract.monitoring, tract.models,
-    tract.lesions, tract.protocols].some(items => items.length);
+  const hasEvidence = tractHasEvidence(tract);
+  const fidelityNote = SAMPLE_FIDELITY_NOTES[tract.id]
+    ? '<p class="tract-fidelity-note">' + escape(SAMPLE_FIDELITY_NOTES[tract.id]) + '</p>'
+    : '';
   const rail = '<aside class="tract-rail">' +
     '<p class="tract-meta"' + decAttr(tract.group) + '><span class="tract-code"' + decAttr(tract.group) + '>' + escape(tract.id) + '</span> ' + escape(tract.group) + '</p>' +
     '<h1>' + escape(tract.title) + '</h1>' +
@@ -132,7 +146,7 @@ function tractBody(tract) {
   const normQuote = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const lesionQuotes = new Set(tract.lesions.map(item => normQuote(item.quote)));
   const uniqueDeficits = tract.deficits.filter(item => !lesionQuotes.has(normQuote(item.quote)));
-  const content = '<div class="tract-content">' +
+  const content = '<div class="tract-content">' + fidelityNote +
     (hasEvidence ? '' : '<p class="tract-empty">No quoted teaching-series evidence in current draft.</p>') +
     section('Intraoperative Mapping &amp; Monitoring Protocol', tract.protocols.map(protocol).join('')) +
     section('Reported Deficits &amp; Clinical Consequences', tract.lesions.map(lesionQuote).join('') +
@@ -186,6 +200,7 @@ export function generateTractPages({tracts, headerSourceHTML, footerSourceHTML})
       title: tract.title,
       description: tract.title + ' (' + tract.id + ') in the Hodos HCP1065 reference atlas.',
       path: '/' + name, types: ['MedicalWebPage', 'LearningResource'], header, footer, body: tractBody(tract),
+      noindex: !tractHasEvidence(tract),
     }));
   }
   return pages;

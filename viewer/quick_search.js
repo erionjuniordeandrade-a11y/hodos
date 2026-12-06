@@ -84,6 +84,14 @@ function mountLookup({input, panel, results, status}) {
     }
     const hits = index ? matchQuickSearch(index, query) : [];
     renderHits(hits, results, Boolean(atlas));
+    if (atlas) {
+      panel.dataset.quickHits = String(hits.length);
+      const anatomyStatus = byId('anatomySearchStatus');
+      const anatomyResults = byId('anatomyResults');
+      if (anatomyStatus && anatomyResults) {
+        anatomyStatus.hidden = hits.length > 0 && anatomyResults.childElementCount === 0;
+      }
+    }
     status.textContent = failed ? 'Quick lookup unavailable. Browse all tract sheets.' :
       !index ? 'Loading quick lookup…' :
       hits.length ? hits.length + (hits.length === 1 ? ' quick match' : ' quick matches') : 'No quick matches.';

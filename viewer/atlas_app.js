@@ -291,8 +291,10 @@ function applyPathwayFilter(){
   const results=$('anatomyResults');results.replaceChildren();results.hidden=!q.trim();
   $('clearAnatomySearch').disabled=!q;
   syncFilterChip();
-  if(!q.trim()){$('anatomySearchStatus').textContent='Search by name or code, for example arcuate, 44, Broca, MCA or default mode.';return;}
+  if(!q.trim()){$('anatomySearchStatus').hidden=false;$('anatomySearchStatus').textContent='Search by name or code, for example arcuate, 44, Broca, MCA or default mode.';return;}
   const matches=searchAnatomy(catalog,q);
+  const quickHits=Number($('anatomySearch')?.dataset.quickHits||0);
+  $('anatomySearchStatus').hidden=!matches.length&&quickHits>0;
   $('anatomySearchStatus').textContent=matches.length?`${matches.length} anatomy matches${matches.length>40?' · first 40 shown; refine your search':''}.`
     :'No anatomy matches. Try a tract, parcel, network or artery.';
   for(const kind of ['Cortical parcels','Deep structures','White matter tracts','Resting-state networks','Arterial territories']){

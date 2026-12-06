@@ -6,6 +6,8 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {buildHodos} from '../../scripts/build-hodos.mjs';
 import {lessonIdsInCurriculum} from '../../scripts/lesson-pages.mjs';
+import {projectTracts} from '../../scripts/tract-data-projection.mjs';
+import {tractHasEvidence} from '../../scripts/tract-pages.mjs';
 
 const root=fileURLToPath(new URL('../../',import.meta.url));
 
@@ -75,11 +77,11 @@ test('Hodos publishes a complete atlas with working public navigation and attrib
   for(const asset of ['mips.js','mips_content.js','mips.bundle.js','mips.css','corridor_geometry.js','corridor_overlay.js'])assert(receipt.files.some(f=>f.path===asset));
   const sitemap=await readFile(path.join(out,'sitemap.xml'),'utf8');
   const sitemapLocs=[...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1]);
-  const tractFiles=receipt.files.filter(file=>/^tracts\/.+\.html$/.test(file.path));
-  assert.equal(sitemapLocs.length,32+tractFiles.length);
+  const indexedTracts=projectTracts(JSON.parse(await readFile(path.join(out,'atlas/tracts.json'),'utf8'))).filter(tractHasEvidence);
+  assert.equal(sitemapLocs.length,32+indexedTracts.length);
   assert(sitemapLocs.includes('https://hodosatlas.com/tracts'));
   assert.deepEqual(sitemapLocs.filter(url=>url.startsWith('https://hodosatlas.com/tracts/')).sort(),
-    tractFiles.map(file=>'https://hodosatlas.com/'+file.path.slice(0,-5)).sort());
+    indexedTracts.map(tract=>'https://hodosatlas.com/tracts/'+tract.slug).sort());
   const tractPage=await readFile(path.join(out,'tracts/ifof.html'),'utf8');
   assert.match(tractPage,/href="\/tract-page\.css\?v=[a-f0-9]{12}"/);
   assert.match(tractPage,/href="\/atlas\?tracts=IFOF_L,IFOF_R&amp;view=cinematic"/);

@@ -63,6 +63,8 @@ test('tract export has clean routes, no executable scripts and valid atlas actio
     assert.deepEqual(params.get('tracts').split(','), tract.bundleIds);
   }
   assert.match(pages.get('tracts/ifof.html'), /href="\/testing\?target=ifof-left#lookupSection"/);
+  assert.match(pages.get('tracts/ar.html'), /<meta name="robots" content="noindex">/);
+  for (const slug of ['emc', 'ac', 'ar']) assert.match(pages.get(`tracts/${slug}.html`), /Atlas sample note:/);
   assert.match(pages.get('tracts/ifof.html'), /href="\/testing\?target=ifof-right#lookupSection"/);
   assert.match(pages.get('tracts/cnviii.html'), /No quoted teaching-series evidence in current draft/);
 });

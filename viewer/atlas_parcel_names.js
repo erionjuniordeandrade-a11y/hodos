@@ -69,7 +69,7 @@ export const PARCEL_NAMES = Object.freeze({
 });
 
 const PARCEL_ALIASES = Object.freeze({
-  '4': 'M1 precentral gyrus motor strip rolandic',
+  '4': 'M1 precentral gyrus motor strip rolandic hand knob',
   '3b': 'S1 postcentral gyrus sensory rolandic',
   '1': 'S1 postcentral gyrus sensory',
   '2': 'S1 postcentral gyrus sensory',
@@ -102,8 +102,8 @@ const PARCEL_ALIASES = Object.freeze({
   'PFm': 'SMG supramarginal gyrus inferior parietal',
   'PFop': 'SMG supramarginal gyrus parietal operculum',
   'PFt': 'SMG supramarginal gyrus inferior parietal',
-  'PGi': 'angular gyrus inferior parietal',
-  'PGs': 'angular gyrus inferior parietal',
+  'PGi': 'angular gyrus inferior parietal acalculia Gerstmann calculation',
+  'PGs': 'angular gyrus inferior parietal acalculia Gerstmann calculation',
   'V1': 'calcarine striate visual occipital',
   'V2': 'extrastriate visual occipital',
   'V3': 'extrastriate visual occipital',

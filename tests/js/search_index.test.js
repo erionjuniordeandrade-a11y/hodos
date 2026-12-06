@@ -48,6 +48,25 @@ test('clinical queries resolve to their supported teaching destinations', () => 
   assert.deepEqual(search('semantic paraphasia')[0].related.map(hit => hit.url), ['/tracts/emc']);
   assert.deepEqual(search('pure alexia')[0].related.map(hit => hit.url), ['/tracts/vof']);
   assert.equal(search('speech arrest')[0].u, '/lessons/language-networks');
+  assert.equal(search('anomia')[0].u, '/lessons/language-networks');
+  assert(search('anomia')[0].related.map(hit => hit.id).includes('IFOF'));
+  for (const [query, expectedId] of [
+    ['weakness', 'CST'],
+    ['hemiparesis', 'CST'],
+    ['paresis', 'CST'],
+    ['hemianopia', 'OR'],
+    ['akinetic mutism', 'FAT'],
+    ['stuttering', 'FAT'],
+    ['acalculia', 'PGi'],
+    ['Gerstmann', 'PGi'],
+    ['hand knob', '4'],
+    ['hemispatial neglect', 'SLF2'],
+    ['afasia', 'AF'],
+    ['fasciculo arqueado', 'AF'],
+    ['radiacao optica', 'OR'],
+  ]) {
+    assert(search(query).some(hit => hit.id === expectedId), `${query} -> ${expectedId}`);
+  }
   assert.equal(search('Broca')[0].k, 'parcel');
   assert(search('Broca').some(hit => hit.id === 'AF'));
   for (const query of ['speech arrest', 'apathy', 'anomia', 'neglect']) assert.equal(search(query)[0]?.k, 'deficit', query);

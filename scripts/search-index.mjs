@@ -31,8 +31,28 @@ const PRIMARY_TRACTS = {
   'SMA syndrome': 'FAT',
   'visual field deficit': 'OR',
 };
-const DEFICIT_LESSONS = {'speech arrest': 'language-networks'};
-const TRACT_SEARCH_TERMS = {AF: ['Broca']};
+const DEFICIT_LESSONS = {
+  'speech arrest': 'language-networks',
+  anomia: 'language-networks',
+};
+const DEFICIT_RELATED_OVERRIDES = {
+  anomia: ['IFOF', 'AF', 'ILF', 'UF'],
+};
+const TRACT_SEARCH_TERMS = {
+  AF: ['Broca', 'aphasia', 'afasia', 'fasciculo arqueado'],
+  CST: ['weakness', 'hemiparesis', 'paresis', 'hemiplegia', 'fraqueza', 'hemiparesia', 'trato corticoespinhal'],
+  OR: ['hemianopia', 'hemianopsia', 'visual field cut', 'radiacao optica', 'alca de meyer'],
+  FAT: ['akinetic mutism', 'stuttering', 'mutismo acinetico', 'gagueira', 'trato frontal obliquo'],
+  SLF2: ['hemispatial neglect', 'negligencia hemiespacial', 'negligencia'],
+  SLF3: ['apraxia de fala', 'disartria'],
+  IFOF: ['parafasia semantica'],
+  ILF: ['leitura', 'alexia pura'],
+  VOF: ['leitura'],
+  F: ['memoria', 'fornice'],
+  CC: ['corpo caloso'],
+  UF: ['fasciculo uncinado'],
+  DRTT: ['mutismo cerebelar'],
+};
 // Resident-facing labels for the specified installed codes absent from PARCEL_NAMES.
 const EXTRA_PARCEL_NAMES = {
   TE1p: 'Posterior temporal cortex',
@@ -42,7 +62,7 @@ const EXTRA_PARCEL_NAMES = {
   '8BM': 'Medial prefrontal cortex',
   p24: 'Posterior area 24',
 };
-const PARCEL_ALIAS_CODES = new Set(['4', '3b', '44', '45', '6ma', 'SFL', 'A1', 'PSL', 'V1', 'FFC', 'H']);
+const PARCEL_ALIAS_CODES = new Set(['4', '3b', '44', '45', '6ma', 'SFL', 'A1', 'PSL', 'PGi', 'PGs', 'V1', 'FFC', 'H']);
 
 function uniqueTerms(values, excluded = []) {
   const seen = new Set(excluded.map(normalizeQuickSearch));
@@ -106,7 +126,7 @@ function deficitHits(tracts) {
       Number(a.shared) - Number(b.shared) || b.rank - a.rank);
     const {tract, shared} = candidates[0];
     const teachingLesson = DEFICIT_LESSONS[label];
-    const alternatives = [...new Set(candidates
+    const alternatives = DEFICIT_RELATED_OVERRIDES[label] ?? [...new Set(candidates
       .filter(candidate => !candidate.shared && (candidate.rank === 3 || teachingLesson))
       .map(candidate => candidate.tract.id))];
     if (teachingLesson && candidates.some(candidate => candidate.tract.lessons.some(lesson => lesson.id === teachingLesson))) {

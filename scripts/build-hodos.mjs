@@ -6,7 +6,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {generateLessonPages,lessonIdsFromLanding,lessonIdsInCurriculum,rootAbsoluteMarkup,extractSingleElement} from './lesson-pages.mjs';
 import {projectTracts} from './tract-data-projection.mjs';
-import {generateTractPages} from './tract-pages.mjs';
+import {generateTractPages, tractHasEvidence} from './tract-pages.mjs';
 import {generateSearchIndex} from './search-index.mjs';
 import {resolveDependency,bundleEntries} from './bundle-esm.mjs';
 
@@ -192,7 +192,8 @@ export async function buildHodos({root=repoRoot,out=path.join(root,'dist/hodos')
   if(landingLessonIds.length!==20||landingLessonIds.length!==lessonIds.length||landingLessonIds.some(id=>!lessonIds.includes(id)))throw Error(`Landing lesson ids do not match the lesson data: ${landingLessonIds.join(',')}`);
   const sitemapUrls=[`${SITE_ORIGIN}/`,`${SITE_ORIGIN}/atlas`,`${SITE_ORIGIN}/atlas-sources`,`${SITE_ORIGIN}/case-conference`,`${SITE_ORIGIN}/mips`,`${SITE_ORIGIN}/connections`,`${SITE_ORIGIN}/testing`,`${SITE_ORIGIN}/labs/lesion-lab`,`${SITE_ORIGIN}/labs/awake-sim`,`${SITE_ORIGIN}/labs/drills`,`${SITE_ORIGIN}/lessons`,
     ...lessonIds.map(id=>`${SITE_ORIGIN}/lessons/${id}`),
-    ...Array.from(tractPages.keys(),name=>SITE_ORIGIN+'/'+name.slice(0,-5))];
+    `${SITE_ORIGIN}/tracts`,
+    ...tracts.filter(tractHasEvidence).map(tract=>`${SITE_ORIGIN}/tracts/${tract.slug}`)];
   const sitemapLastmod='2026-12-04';
   add('sitemap.xml',`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`+
     sitemapUrls.map(u=>`  <url><loc>${u}</loc><lastmod>${sitemapLastmod}</lastmod></url>`).join('\n')+`\n</urlset>\n`);

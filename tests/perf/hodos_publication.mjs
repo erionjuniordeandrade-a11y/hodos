@@ -5,6 +5,8 @@ import {createHash} from 'node:crypto';
 import {chromium,request} from 'playwright';
 import {LESSONS,CONTENT_VERSION} from '../../viewer/lesson_content.js';
 import {lessonIdsInCurriculum} from '../../scripts/lesson-pages.mjs';
+import {projectTracts} from '../../scripts/tract-data-projection.mjs';
+import {tractHasEvidence} from '../../scripts/tract-pages.mjs';
 
 // --local-dir exercises the built export when the runner cannot bind an HTTP port.
 const localDir = process.argv.find(a => a.startsWith('--local-dir='))?.slice(12);
@@ -32,11 +34,12 @@ try{
   const sitemap=await get('/sitemap.xml');
   assert.equal(sitemap.status(),200);
   const sitemapLocs=[...await sitemap.text().then(text=>text.matchAll(/<loc>([^<]+)<\/loc>/g))].map(match=>{const url=new URL(match[1]);return url.pathname+url.search;});
-  const tractFiles=expected.files.filter(file=>/^tracts\/.+\.html$/.test(file.path));
-  assert.equal(sitemapLocs.length,32+tractFiles.length);
+  const atlasTracts=JSON.parse(await readFile(new URL('../../viewer/atlas/tracts.json',import.meta.url),'utf8'));
+  const indexedTracts=projectTracts(atlasTracts).filter(tractHasEvidence);
+  assert.equal(sitemapLocs.length,32+indexedTracts.length);
   assert(sitemapLocs.includes('/tracts'));
   assert.deepEqual(sitemapLocs.filter(pathname=>pathname.startsWith('/tracts/')).sort(),
-    tractFiles.map(file=>'/'+file.path.slice(0,-5)).sort());
+    indexedTracts.map(tract=>'/tracts/'+tract.slug).sort());
   assert(sitemapLocs.includes('/connections'));
   assert(sitemapLocs.includes('/testing'));
   assert(sitemapLocs.includes('/labs/awake-sim'));
