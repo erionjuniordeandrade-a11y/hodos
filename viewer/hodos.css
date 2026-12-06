@@ -1161,3 +1161,61 @@ h1,h1 span{text-wrap:balance}
   }
   body[data-expanded=true] #atlasWorkspace #lessonPanel,body[data-expanded=true] #atlasWorkspace .anatomy-drawer{display:none}
 }
+
+/* ---- Klingler Stepwise Fiber Dissection HUD ---- */
+.klingler-hud{
+  position:absolute;right:var(--space-md);bottom:var(--space-md);z-index:var(--z-raised);
+  width:min(36rem,calc(100% - 6.5rem));
+  padding:var(--space-sm) var(--space-md);
+  border:1px solid var(--color-rule-2);border-radius:var(--radius);
+  background:color-mix(in oklab,var(--color-paper) 90%,var(--color-plate));
+  box-shadow:var(--shadow-drawer);
+  display:flex;flex-direction:column;gap:var(--space-xs);
+}
+.klingler-hud[hidden]{display:none}
+.klingler-top{display:flex;align-items:center;justify-content:space-between;gap:var(--space-xs);flex-wrap:wrap}
+.klingler-kicker{font:600 var(--text-xs)/1.2 var(--font-outlier);letter-spacing:.08em;color:var(--color-faint)}
+.klingler-actions{display:flex;align-items:center;gap:var(--space-2xs)}
+.klingler-hemi{display:inline-flex}
+.klingler-hemi button,.klingler-actions>button{
+  min-height:2rem;min-width:2rem;padding:0 var(--space-xs);
+  border:1px solid var(--color-rule-2);border-radius:var(--radius);
+  background:var(--color-control);color:var(--color-muted);
+  font:600 var(--text-xs)/1 var(--font-outlier);cursor:pointer;
+}
+.klingler-hemi button:first-child{border-top-right-radius:0;border-bottom-right-radius:0}
+.klingler-hemi button:last-child{margin-left:-1px;border-top-left-radius:0;border-bottom-left-radius:0}
+.klingler-hemi button[aria-pressed=true],.klingler-actions>button[aria-pressed=true]{
+  background:var(--color-ink);border-color:var(--color-ink);color:var(--color-paper);position:relative;z-index:1;
+}
+.klingler-actions>button:hover,.klingler-hemi button:hover{border-color:var(--color-ink);color:var(--color-ink)}
+.klingler-hemi button[aria-pressed=true]:hover,.klingler-actions>button[aria-pressed=true]:hover{color:var(--color-paper)}
+.klingler-steps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.klingler-steps button{
+  min-height:2.25rem;padding:4px 6px;
+  border:1px solid var(--color-rule);border-radius:var(--radius);
+  background:var(--color-paper-2);color:var(--color-muted);
+  font:500 11px/1.15 var(--font-body);cursor:pointer;text-align:center;
+}
+.klingler-steps button[aria-selected=true]{
+  background:var(--color-ink);border-color:var(--color-ink);color:var(--color-paper);font-weight:600;
+}
+.klingler-steps button:hover:not([aria-selected=true]){border-color:var(--color-rule-2);color:var(--color-ink)}
+.klingler-body{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-sm);align-items:end}
+.klingler-depth{margin:0;font:500 var(--text-xs)/1.3 var(--font-outlier);color:var(--color-faint)}
+.klingler-hud h3{margin:2px 0 4px;font:600 var(--text-base)/1.25 var(--font-display);color:var(--color-ink)}
+.klingler-note{margin:0;font:400 var(--text-xs)/1.45 var(--font-body);color:var(--color-muted)}
+.klingler-nav{display:flex;gap:var(--space-2xs)}
+.klingler-nav button{
+  min-height:var(--control-height);padding:0 var(--space-sm);
+  border:1px solid var(--color-rule-2);border-radius:var(--radius);
+  background:var(--color-control);color:var(--color-ink);
+  font:600 var(--text-xs)/1 var(--font-body);cursor:pointer;white-space:nowrap;
+}
+.klingler-nav button:last-child{background:var(--color-ink);border-color:var(--color-ink);color:var(--color-paper)}
+.klingler-nav button:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:760px){
+  .klingler-hud{left:var(--space-xs);right:var(--space-xs);bottom:var(--space-xs);width:auto}
+  .klingler-steps{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .klingler-body{grid-template-columns:1fr}
+}

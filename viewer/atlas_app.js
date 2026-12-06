@@ -21,6 +21,7 @@ import {arterialSelection,arterialToSearchValue,arterialLabel} from './atlas_art
 import {networkWash,arterialWash,washOf,washLayers,washFromSearch,washReadout} from './cortex_wash.js';
 import {INITIAL_WORKSPACE,workspaceTransition,drawerOf} from './atlas_workspace.js';
 import {revealedSurfaceLevel} from './atlas_cinematic.js';
+import {KLINGLER_STRATA,INITIAL_KLINGLER,klinglerLayer,klinglerTransition} from './klingler_dissection.js';
 
 const $=id=>document.getElementById(id),initial=atlasSelectionFromSearch(location.search);
 // Read the boot query before any syncURL() runs: a pick/clear rewrites the URL from scene state, which is still off at boot.
@@ -382,6 +383,81 @@ function setCinematic(on){
   $('cinematicPeel').hidden=!on;$('surfaceLevel').disabled=on;
   syncURL();
 }
+let klingler=INITIAL_KLINGLER,klinglerReturn=null;
+function ensureKlinglerHud(){
+  const hud=$('klinglerHud');
+  if(!hud||hud.childElementCount)return hud;
+  hud.innerHTML='<div class="klingler-top"><span class="klingler-kicker">KLINGLER STEPWISE DISSECTION</span><div class="klingler-actions"><div class="klingler-hemi" role="group" aria-label="Dissection hemisphere"><button type="button" data-klingler-hemi="L" aria-pressed="true">L</button><button type="button" data-klingler-hemi="R" aria-pressed="false">R</button></div><button type="button" id="klinglerDec" aria-pressed="false">DEC</button><button type="button" id="klinglerExit" aria-label="Exit Klingler dissection">Exit</button></div></div><div id="klinglerSteps" class="klingler-steps" role="tablist" aria-label="Dissection depth strata"></div><div class="klingler-body"><div class="klingler-copy"><p id="klinglerDepth" class="klingler-depth"></p><h3 id="klinglerTitle"></h3><p id="klinglerNote" class="klingler-note"></p></div><div class="klingler-nav"><button type="button" id="klinglerPrev">Shallower</button><button type="button" id="klinglerNext">Deeper</button></div></div>';
+  $('klinglerPrev').addEventListener('click',()=>sendKlingler({type:'prev'}));
+  $('klinglerNext').addEventListener('click',()=>sendKlingler({type:'next'}));
+  $('klinglerDec').addEventListener('click',()=>sendKlingler({type:'dec'}));
+  $('klinglerExit').addEventListener('click',()=>sendKlingler({type:'exit'}));
+  for(const b of hud.querySelectorAll('[data-klingler-hemi]'))b.addEventListener('click',()=>sendKlingler({type:'hemi',hemi:b.dataset.klinglerHemi}));
+  return hud;
+}
+function renderKlinglerUI(){
+  const hud=ensureKlinglerHud();if(!hud)return;
+  hud.hidden=!klingler.active;
+  $('atlasKlingler')?.setAttribute('aria-pressed',String(klingler.active));
+  if(!klingler.active)return;
+  const layer=klinglerLayer(klingler);
+  $('klinglerDepth').textContent=`${layer.hemi==='L'?'Left':'Right'} hemisphere · ${layer.depth}`;
+  $('klinglerTitle').textContent=layer.title;
+  $('klinglerNote').textContent=layer.note;
+  $('klinglerPrev').disabled=klingler.step===0;
+  $('klinglerNext').disabled=klingler.step===KLINGLER_STRATA.length-1;
+  $('klinglerDec').setAttribute('aria-pressed',String(klingler.dec));
+  for(const b of hud.querySelectorAll('[data-klingler-hemi]'))b.setAttribute('aria-pressed',String(b.dataset.klinglerHemi===klingler.hemi));
+  const tabs=$('klinglerSteps');
+  if(!tabs.childElementCount){
+    for(const s of KLINGLER_STRATA){
+      const b=document.createElement('button');b.type='button';b.role='tab';b.dataset.klinglerStep=String(s.step);
+      b.textContent=`${s.step+1} ${s.short}`;b.addEventListener('click',()=>sendKlingler({type:'step',step:s.step}));
+      tabs.append(b);
+    }
+  }
+  for(const b of tabs.children)b.setAttribute('aria-selected',String(Number(b.dataset.klinglerStep)===klingler.step));
+}
+function applyKlinglerScene({orient=false}={}){
+  if(!scene||!klingler.active)return;
+  const layer=klinglerLayer(klingler);
+  if(cinematic)setCinematic(false);
+  $('atlasHemisphere').value=layer.hemi;scene.setHemisphere(layer.hemi);syncMedialLabel();
+  $('surfaceLevel').value=String(layer.surface);scene.setSurface(layer.surface/100);
+  $('deepStructures').checked=layer.deep;scene.setDeep(layer.deep);
+  scene.setTractDirectionColor(klingler.dec);
+  $('atlasDirectionColor')?.setAttribute('aria-pressed',String(klingler.dec));
+  $('cinematicLegend').hidden=!klingler.dec;
+  applyBundles(layer.bundles,layer.ghost);
+  if(orient)scene.setView(layer.view);
+}
+function sendKlingler(event){
+  const prev=klingler;
+  klingler=klinglerTransition(klingler,event);
+  if(!prev.active&&klingler.active&&scene){
+    klinglerReturn={hemi:$('atlasHemisphere').value,surface:Number($('surfaceLevel').value),deep:$('deepStructures').checked,
+      bundles:[...selectedBundles],ghosts:[...currentGhosts],dec:scene.state.cinematic.tractDirectionColor,mode:workspace.mode};
+    setMode('explore');if(!workspace.expanded)sendWorkspace({type:'expand'});
+    renderKlinglerUI();applyKlinglerScene({orient:true});return;
+  }
+  if(prev.active&&!klingler.active&&scene){
+    renderKlinglerUI();
+    if(klinglerReturn){
+      $('atlasHemisphere').value=klinglerReturn.hemi;scene.setHemisphere(klinglerReturn.hemi);syncMedialLabel();
+      $('surfaceLevel').value=String(klinglerReturn.surface);scene.setSurface(klinglerReturn.surface/100);
+      $('deepStructures').checked=klinglerReturn.deep;scene.setDeep(klinglerReturn.deep);
+      scene.setTractDirectionColor(klinglerReturn.dec);
+      $('atlasDirectionColor')?.setAttribute('aria-pressed',String(klinglerReturn.dec));
+      $('cinematicLegend').hidden=!(cinematic||klinglerReturn.dec);
+      applyBundles(klinglerReturn.bundles,klinglerReturn.ghosts);
+      if(workspace.expanded)sendWorkspace({type:'expand'});
+      klinglerReturn=null;
+    }
+    return;
+  }
+  renderKlinglerUI();
+  applyKlinglerScene({orient:event.type==='hemi'});
+}
 /** Explore's scene, kept while a Lesson owns the atlas. The scene snapshot has no arterial layer, so the Wash rides along. */
 const exploreSnapshot=()=>({...scene.snapshot(),wash:washOf(scene.state)});
 function pauseForExploration(){
@@ -462,6 +538,7 @@ $('atlasCopyLink').addEventListener('click',async()=>{
   const menu=$('atlasCopyLink').closest('details');menu.open=false;menu.querySelector('summary').focus();});
 $('atlasFit').addEventListener('click',()=>{scene?.setView(scene.state.view);});
 $('atlasCinematic').addEventListener('click',()=>{setCinematic(!cinematic);$('atlasCinematic').closest('details').open=false;});
+$('atlasKlingler')?.addEventListener('click',()=>{sendKlingler({type:klingler.active?'exit':'enter',step:klingler.active?klingler.step:1});$('atlasKlingler').closest('details').open=false;});
 $('atlasDirectionColor')?.addEventListener('click',()=>{if(!scene)return;const next=$('atlasDirectionColor').getAttribute('aria-pressed')!=='true';$('atlasDirectionColor').setAttribute('aria-pressed',String(next));scene.setTractDirectionColor(next);$('cinematicLegend').hidden=!(cinematic||next);$('atlasDirectionColor').closest('details').open=false;});
 // Peel applies on every input, with no easing, so prefers-reduced-motion needs no separate path. Not written to the URL.
 $('cinematicPeelRange').addEventListener('input',()=>{const v=Number($('cinematicPeelRange').value);$('cinematicPeelValue').textContent=`${v}%`;scene?.setPeel(v);});
@@ -633,6 +710,10 @@ try{
   scene.setProfile(profile);motionUI();
   // Deep link: like tracts/cam, `view=cinematic` applies in Explore only; any other value is ignored.
   if(bootExplore&&bootCinematic)setCinematic(true);
+  if(bootParams.has('dissect')&&!bootParams.has('lesson')){
+    const rawStep=Number(bootParams.get('dissect'));
+    sendKlingler({type:'enter',step:Number.isFinite(rawStep)?rawStep:1,hemi:bootParams.get('hemi')==='R'?'R':'L'});
+  }
   // Case Conference reference: `?case=<id>` places that case's fictional lesion marker and its
   // authored focus set. Nothing is persisted; the marker is illustrative (case_lesions.js).
   const caseLesion=CASE_LESIONS[bootParams.get('case')];
