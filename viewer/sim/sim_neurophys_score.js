@@ -113,7 +113,8 @@ export function computeDebriefScore(state) {
   }
 
   const didNothing = resectedCount === 0 && confirmedSites === 0;
-  if (didNothing) {
+  const unmappedResection = resectedCount > 0 && (!state.calibration?.calibrated || (confirmedSites === 0 && tagsPlaced === 0));
+  if (didNothing || unmappedResection) {
     mappingEfficiencyScore = Math.min(mappingEfficiencyScore, 15);
   }
 
@@ -212,6 +213,7 @@ export function computeDebriefScore(state) {
         complicationManagementScore * 0.20
       );
   if (didNothing) overall = Math.min(overall, 25);
+  if (unmappedResection) overall = Math.min(overall, 45);
 
   const grade =
     overall >= 90 ? 'A' :
@@ -220,6 +222,11 @@ export function computeDebriefScore(state) {
     overall >= 60 ? 'D' : 'F';
 
   const summaryBullets = [];
+  if (unmappedResection) {
+    summaryBullets.push(
+      'Unmapped resection (failed safety gate): tumor was aspirated without a calibrated cortical threshold and mapped sites. Resection without mapping scores as a failure regardless of extent.'
+    );
+  }
   summaryBullets.push(
     `Extent of resection: ${eorPercent}% (${resectedCount}/${totalVoxels} voxels)` +
     (criticalBreaches.length > 0

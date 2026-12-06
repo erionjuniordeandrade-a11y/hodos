@@ -221,7 +221,9 @@ export function createPreopController({ scenarios, formatClock, onStartMapping }
     }
 
     startMappingBtn.disabled = draftTaskIds.size === 0 || over;
-    selectRecommendedBtn.hidden = false;
+    selectRecommendedBtn.hidden = !isPractice;
+    const legendEl = preopPanel?.querySelector('.sim-task-legend');
+    if (legendEl) legendEl.hidden = !isPractice;
 
     const renderKey = `${sc.id}:${state.mode}`;
     if (batteryTaskList.dataset.renderedScenario !== renderKey) {
@@ -236,6 +238,7 @@ export function createPreopController({ scenarios, formatClock, onStartMapping }
         const cb = document.createElement('input');
         cb.type = 'checkbox';
         cb.value = task.id;
+        cb.setAttribute('aria-label', `${task.name} (${task.timeCostSec} s)`);
         cb.checked = draftTaskIds.has(task.id);
         cb.addEventListener('change', () => {
           const nextIds = applyDoubleTaskSwap([...draftTaskIds], task.id, cb.checked);
@@ -246,7 +249,7 @@ export function createPreopController({ scenarios, formatClock, onStartMapping }
         const info = document.createElement('span');
         const nameSpan = document.createElement('span');
         nameSpan.className = 'sim-task-item-name';
-        const isRec = (sc.recommended_tasks || []).includes(task.id);
+        const isRec = isPractice && (sc.recommended_tasks || []).includes(task.id);
         const taskNumber = AWAKE_BATTERY_TASKS.indexOf(task) + 1;
         nameSpan.textContent = isRec ? `#${taskNumber} ${task.shortName} ★` : `#${taskNumber} ${task.shortName}`;
         if (task.badge) {

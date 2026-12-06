@@ -289,6 +289,13 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
     mepMonitor.render({ mepAmplitudePct: mepPct, mepStatus: mepSt });
 
     advanceStageBtn.hidden = state.stage !== 'CORTICAL_MAPPING';
+    const confirmedCount = Object.values(state.siteTrials ?? {}).filter((s) => s.confirmed).length;
+    const mappingReady = Boolean(state.calibration?.calibrated) && (confirmedCount > 0 || (state.tags?.length ?? 0) > 0);
+    const gateBlocked = state.mode === 'graded' && state.stage === 'CORTICAL_MAPPING' && !mappingReady;
+    advanceStageBtn.disabled = gateBlocked;
+    advanceStageBtn.title = gateBlocked
+      ? 'Calibrate cortical threshold and confirm or tag at least one site before subcortical resection in Graded mode.'
+      : 'Advance to subcortical resection and mapping.';
     if (state.stage !== closeConfirmStage) {
       resetCloseConfirm();
       closeConfirmStage = state.stage;

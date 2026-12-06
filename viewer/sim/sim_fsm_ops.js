@@ -124,6 +124,17 @@ export function handleAdvanceStage(state, action) {
       return reject(state, 'STAGE_REJECTED', 'battery_not_selected');
     }
   }
+  if (state.mode === 'graded' && state.stage === 'CORTICAL_MAPPING' && target === 'SUBCORTICAL_RESECTION') {
+    const confirmedSites = Object.values(state.siteTrials ?? {}).filter((s) => s.confirmed).length;
+    const mapped = confirmedSites > 0 || (state.tags?.length ?? 0) > 0;
+    if (!state.calibration?.calibrated || !mapped) {
+      return reject(state, 'STAGE_REJECTED', 'mapping_incomplete_in_graded', {
+        calibrated: Boolean(state.calibration?.calibrated),
+        confirmedSites,
+        tagsPlaced: (state.tags ?? []).length,
+      });
+    }
+  }
 
   const enteringDebrief = target === 'DEBRIEF';
   const enteringCortical = state.stage === 'PREOP_BATTERY' && target === 'CORTICAL_MAPPING';

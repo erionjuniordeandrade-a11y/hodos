@@ -146,6 +146,7 @@ describe('sim_fsm.js — explicit state machine, determinism, calibration, class
     assert.equal(hf.stimulator.polarity, 'anodal');
     hf = simTransition(hf, { type: 'SET_STIMULATOR', amplitudeMa: 14.0 }).state;
     assert.equal(hf.stimulator.amplitudeMa, 14.0);
+    hf = { ...hf, calibration: { ...hf.calibration, calibrated: true, workingThresholdMa: 2.5 }, tags: [{ id: 'tag_0', point3: IFOF_DENSE.point, label: 'Mapped' }] };
     hf = simTransition(hf, { type: 'ADVANCE_STAGE', stage: 'SUBCORTICAL_RESECTION' }).state;
     assert.equal(hf.stimulator.polarity, 'cathodal');
 
@@ -339,6 +340,7 @@ describe('sim_fsm.js — explicit state machine, determinism, calibration, class
     s = simTransition(s, { type: 'CLASSIFY_RESPONSE', classifiedDeficit: s.lastStimulation.trueDeficit }).state;
     s = simTransition(s, { type: 'FINISH_RESPONSE_WINDOW' }).state;
     s = simTransition(s, { type: 'PLACE_TAG', point3: IFOF_DENSE.point, label: 'IFOF Semantic' }).state;
+    s = { ...s, calibration: { ...s.calibration, calibrated: true, workingThresholdMa: 2.5 } };
     s = simTransition(s, { type: 'ADVANCE_STAGE', stage: 'SUBCORTICAL_RESECTION' }).state;
     s = simTransition(s, { type: 'RESECT_VOXELS', point3: scenario.tumor_mesh.center, radiusMm: 5 }, insularSpatialIndex).state;
     s = simTransition(s, { type: 'CLOSE_CAVITY' }).state;

@@ -292,7 +292,8 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
   } else if (result.deficitTriggered) {
     summary = `Positive ${result.mode === 'taniguchi_hf' ? 'MEP' : 'DES'} response: ${result.deficitType} (${result.hitTractId}, ${result.amplitudeMa.toFixed(1)} mA).`;
   } else {
-    summary = `Silent stimulation (${result.mode}, ${result.amplitudeMa.toFixed(1)} mA, ${effectiveDuration.toFixed(1)}s, task: ${result.activeTaskId ?? 'none'}).`;
+    const modeLabel = result.mode === 'taniguchi_hf' ? 'High-frequency train' : 'Penfield 60 Hz';
+    summary = `Silent stimulation (${modeLabel}, ${result.amplitudeMa.toFixed(1)} mA, ${effectiveDuration.toFixed(1)}s, task: ${result.activeTaskId ?? 'none'}).`;
   }
 
   const stimTool = result.mode === 'taniguchi_hf' ? 'monopolar' : 'bipolar';

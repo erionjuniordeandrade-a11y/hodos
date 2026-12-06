@@ -21,7 +21,7 @@ import {
 describe('sim_neurophys.js — neurophysiological rules, brain shift, continuous monitoring & debrief scoring', () => {
   test('Current-Distance Rule: monopolar HF (taniguchi_hf) triggers MEP when minDistanceMm <= amplitudeMa', () => {
     const scenario = makeScenario();
-    let s = createInitialState(scenario, { seed: 99, mode: 'graded' });
+    let s = createInitialState(scenario, { seed: 99, mode: 'practice' });
     s = simTransition(s, { type: 'SELECT_BATTERY', taskIds: ['finger_tapping', 'do80_naming'] }).state;
     s = simTransition(s, { type: 'ADVANCE_STAGE', stage: 'SUBCORTICAL_RESECTION' }).state;
     s = simTransition(s, { type: 'SET_TOOL', tool: 'monopolar' }).state;
@@ -200,7 +200,7 @@ describe('sim_neurophys.js — neurophysiological rules, brain shift, continuous
         ],
       },
     });
-    let s = createInitialState(tupleScenario, { seed: 3, mode: 'graded' });
+    let s = createInitialState(tupleScenario, { seed: 3, mode: 'practice' });
     s = simTransition(s, { type: 'SELECT_BATTERY', taskIds: ['pptt_semantic'] }).state;
     s = simTransition(s, { type: 'ADVANCE_STAGE', stage: 'SUBCORTICAL_RESECTION' }).state;
 
@@ -242,7 +242,7 @@ describe('sim_neurophys.js — neurophysiological rules, brain shift, continuous
     const rightShift = computeBrainShift({ hemisphere: 'R', tumor_mesh: { center: [32, -32, 22] } }, 1.0);
     assert.ok(rightShift.vectorMm[0] < 0);
 
-    let s = createInitialState(scenario, { seed: 505, mode: 'graded' });
+    let s = createInitialState(scenario, { seed: 505, mode: 'practice' });
     s = simTransition(s, { type: 'SELECT_BATTERY', taskIds: ['finger_tapping', 'pptt_semantic'] }).state;
     s = simTransition(s, { type: 'ADVANCE_STAGE', stage: 'SUBCORTICAL_RESECTION' }).state;
 
@@ -318,6 +318,7 @@ describe('sim_neurophys.js — neurophysiological rules, brain shift, continuous
       s = simTransition(s, { type: 'FINISH_RESPONSE_WINDOW' }).state;
     }
     s = simTransition(s, { type: 'PLACE_TAG', point3: safeTumorCenter, label: 'Negative margin' }).state;
+    s = { ...s, calibration: { ...s.calibration, calibrated: true, workingThresholdMa: 2.5 } };
     s = simTransition(s, { type: 'ADVANCE_STAGE', stage: 'SUBCORTICAL_RESECTION' }).state;
     for (const v of s.voxels) {
       s = simTransition(s, { type: 'RESECT_VOXELS', point3: [v.x, v.y, v.z], radiusMm: 5 }, cleanIndex).state;

@@ -32,7 +32,8 @@ describe('Wave 4 — Adversarial Audit Engine, Clinical & Scoring Fixes', () => 
     assert.equal(rCort.event.ok, false);
     assert.match(rCort.event.message, /Subcortical Resection/);
 
-    // Blocked during AFTERDISCHARGE in SUBCORTICAL_RESECTION
+    // Blocked during AFTERDISCHARGE in SUBCORTICAL_RESECTION (after calibrated cortical mapping)
+    s = { ...s, calibration: { ...s.calibration, calibrated: true, workingThresholdMa: 2.5 }, tags: [{ id: 'tag_0', point3: scenario.tumor_mesh.center, label: 'Mapped' }] };
     s = simTransition(s, { type: 'ADVANCE_STAGE', stage: 'SUBCORTICAL_RESECTION' }).state;
     let sAd = simTransition(s, { type: 'SET_STIMULATOR', amplitudeMa: 6.0, mode: 'penfield_60hz' }).state;
     sAd = simTransition(sAd, { type: 'START_STIMULATION', point3: [-38, 0, 8], durationSec: 6.0, surface: 'subcortical' }).state;
@@ -209,6 +210,7 @@ describe('Wave 4 — Adversarial Audit Engine, Clinical & Scoring Fixes', () => 
     // Stopping safely at 78% EoR with 0 tract damage -> >=95 Onco-Functional Balance (Grade A achievable!)
     const safeBoundaryState = {
       ...noop,
+      calibration: { ...noop.calibration, calibrated: true, workingThresholdMa: 2.5 },
       resectedVoxelIds: noop.voxels.slice(0, Math.ceil(noop.voxels.length * 0.78)).map((v) => v.id),
       tractDamage: {},
       stimHistory: [
@@ -231,5 +233,28 @@ describe('Wave 4 — Adversarial Audit Engine, Clinical & Scoring Fixes', () => 
     const skippedDiag = computeDebriefScore({ ...safeBoundaryState, classifications: [] });
     assert.equal(skippedDiag.diagnosticAccuracy.score, 0);
     assert.ok(skippedDiag.overall < gradeA.overall - 10);
+
+    // T04: Graded mode blocks unmapped advance to Subcortical Resection, and unmapped resection fails (Grade F)
+    let g = createInitialState(scenario, { seed: 77, mode: 'graded' });
+    g = simTransition(g, { type: 'SELECT_BATTERY', taskIds: ['do80_naming', 'counting'] }).state;
+    const blocked = simTransition(g, { type: 'ADVANCE_STAGE', stage: 'SUBCORTICAL_RESECTION' });
+    assert.equal(blocked.event.ok, false);
+    assert.equal(blocked.event.reason, 'mapping_incomplete_in_graded');
+
+    const unmappedResectionDebrief = computeDebriefScore({
+      ...noop,
+      resectedVoxelIds: noop.voxels.slice(0, Math.ceil(noop.voxels.length * 0.5)).map((v) => v.id),
+      stimHistory: [
+        { deficitTriggered: false, invalidatedByAd: false, taskAppropriate: true, meaningfulNegative: true },
+        { deficitTriggered: false, invalidatedByAd: false, taskAppropriate: true, meaningfulNegative: true },
+      ],
+      siteTrials: {},
+      tags: [],
+      calibration: { calibrated: false, workingThresholdMa: null },
+    });
+    assert.equal(unmappedResectionDebrief.grade, 'F');
+    assert.ok(unmappedResectionDebrief.overall <= 45);
+    assert.ok(unmappedResectionDebrief.mappingEfficiency.score <= 15);
+    assert.match(unmappedResectionDebrief.summaryBullets[0], /Unmapped resection/i);
   });
 });

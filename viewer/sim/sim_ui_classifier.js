@@ -75,10 +75,11 @@ export function createDeficitClassifier({ dispatch, onSuggestTagLabel, onDropTag
         button.setAttribute('aria-pressed', 'false');
         const key = document.createElement('kbd');
         key.className = 'sim-classifier-key';
+        key.setAttribute('aria-hidden', 'true');
         key.textContent = KEY_BY_ID[id];
         const label = document.createElement('span');
         label.textContent = option.shortLabel;
-        button.append(key, label);
+        button.append(key, ' ', label);
         button.addEventListener('click', () => {
           dispatch({ type: 'CLASSIFY_RESPONSE', classifiedDeficit: id });
           classifiedId = id;
@@ -142,8 +143,10 @@ export function createDeficitClassifier({ dispatch, onSuggestTagLabel, onDropTag
     const dropButton = $('dropLastSiteTagBtn');
     if (dropButton) {
       const option = DEFICIT_OPTION_BY_ID[stimulation?.classifiedDeficit];
-      dropButton.hidden = !stimulation?.classified || !option;
-      dropButton.disabled = !stimulation?.classified || !hasSite || alreadyTagged;
+      const negInvalid = stimulation?.classifiedDeficit === 'none'
+        && (!state.calibration?.calibrated || stimulation?.taskAppropriate === false);
+      dropButton.hidden = !stimulation?.classified || !option || negInvalid;
+      dropButton.disabled = !stimulation?.classified || !hasSite || alreadyTagged || negInvalid;
       dropButton.textContent = alreadyTagged ? 'Site Tagged' : `Drop Tag: ${suggestedTagLabel || DEFICIT_TAG_SUGGESTIONS[stimulation?.classifiedDeficit] || option?.shortLabel || ''}`;
     }
   }
