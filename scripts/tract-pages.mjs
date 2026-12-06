@@ -115,11 +115,16 @@ function actions(tract) {
     link('/labs/awake-sim', 'Awake Mapping Sim') + '</nav>';
 }
 
+const groupDec = group => group === 'Association' ? 'association'
+  : group === 'Projection & Limbic' ? 'projection'
+  : group === 'Commissural & Cerebellar' ? 'commissural' : '';
+const decAttr = group => { const dec = groupDec(group); return dec ? ' data-dec="' + dec + '"' : ''; };
+
 function tractBody(tract) {
   const hasEvidence = [tract.connections, tract.functions, tract.deficits, tract.monitoring, tract.models,
     tract.lesions, tract.protocols].some(items => items.length);
   return breadcrumbs(tract) +
-    '<p class="tract-meta"><span class="tract-code">' + escape(tract.id) + '</span> ' + escape(tract.group) + '</p>' +
+    '<p class="tract-meta"' + decAttr(tract.group) + '><span class="tract-code"' + decAttr(tract.group) + '>' + escape(tract.id) + '</span> ' + escape(tract.group) + '</p>' +
     '<h1>' + escape(tract.title) + '</h1>' +
     '<p class="tract-meta">HCP1065 bundle IDs · ' +
     tract.bundleIds.map(id => '<code>' + escape(id) + '</code>').join(' · ') + '</p>' +
@@ -139,8 +144,8 @@ function tractBody(tract) {
 
 function tractCard(tract) {
   const tags = [...new Set(tract.deficits.map(note => note.target))].slice(0, 3);
-  return '<h3>' + link('/tracts/' + tract.slug, tract.title) + '</h3>' +
-    '<span class="tract-code">' + escape(tract.id) + '</span>' +
+  return '<div class="tract-card-head"><h3>' + link('/tracts/' + tract.slug, tract.title) + '</h3>' +
+    '<span class="tract-code"' + decAttr(tract.group) + '>' + escape(tract.id) + '</span></div>' +
     (tags.length ? list(tags, escape, 'tract-tags') : '');
 }
 
@@ -148,7 +153,7 @@ function indexBody(tracts) {
   return breadcrumbs() + '<h1>Tracts</h1>' + notice +
     '<nav class="tract-links" aria-label="Tract categories">' +
     TRACT_GROUPS.map(group => link('#' + tractSlug(group), group)).join('') + '</nav>' +
-    TRACT_GROUPS.map(group => '<section class="tract-section" id="' + tractSlug(group) + '">' +
+    TRACT_GROUPS.map(group => '<section class="tract-section" id="' + tractSlug(group) + '"' + decAttr(group) + '>' +
       '<h2>' + escape(group) + '</h2>' +
       list(tracts.filter(tract => tract.group === group), tractCard, 'tract-grid') + '</section>').join('') + credit;
 }

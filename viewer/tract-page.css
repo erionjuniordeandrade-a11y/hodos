@@ -5,25 +5,55 @@
   font-size: var(--text-sm);
   color: var(--color-muted);
 }
+.tract-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
 .tract-code {
   display: inline-block;
+  flex: none;
   border: 1px solid var(--color-rule-2);
   border-radius: var(--radius);
   padding: var(--space-3xs) var(--space-xs);
   font: 600 var(--text-xs)/1.4 var(--font-outlier);
   color: var(--color-ink);
 }
+.tract-code[data-dec="association"] { border-color: var(--color-dec-association); }
+.tract-code[data-dec="projection"] { border-color: var(--color-dec-projection); }
+.tract-code[data-dec="commissural"] { border-color: var(--color-dec-commissural); }
 .tract-links {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-xs) var(--space-md);
+  gap: var(--space-xs);
   margin: var(--space-lg) 0;
 }
 .tract-links a {
   display: inline-flex;
   align-items: center;
   min-height: var(--control-height);
+  padding: 0 var(--space-md);
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius);
   font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+  color: var(--color-ink);
+  transition: background var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+}
+.tract-links a:hover {
+  background: var(--color-control-hover);
+  border-color: var(--color-ink);
+}
+.tract-links a:active { transform: scale(0.97); }
+.tract-links a.lesson-primary-link {
+  border-color: var(--color-ink);
+  font-weight: 600;
+}
+.tract-links a.lesson-primary-link:hover {
+  background: var(--color-ink);
+  opacity: 0.92;
 }
 .tract-section, .tract-credit {
   margin-top: var(--space-xl);
@@ -31,6 +61,21 @@
   border-top: 1px solid var(--color-rule);
 }
 .tract-section > h2, .tract-protocol h3 { margin-top: 0; }
+.tract-section[data-dec] > h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.tract-section[data-dec] > h2::before {
+  content: '';
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 1px;
+  flex: none;
+}
+.tract-section[data-dec="association"] > h2::before { background: var(--color-dec-association); }
+.tract-section[data-dec="projection"] > h2::before { background: var(--color-dec-projection); }
+.tract-section[data-dec="commissural"] > h2::before { background: var(--color-dec-commissural); }
 .tract-protocol + .tract-protocol {
   border-top: 1px solid var(--color-rule);
   margin-top: var(--space-lg);
@@ -44,40 +89,71 @@
 .tract-tasks p { margin: var(--space-3xs) 0; }
 .tract-quote {
   margin: var(--space-md) 0;
-  padding-left: var(--space-md);
-  border-left: 1px solid var(--color-rule-2);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius);
+  background: var(--color-paper-2);
 }
 .tract-quote blockquote { margin: 0 0 var(--space-2xs); }
 .tract-quote figcaption { overflow-wrap: anywhere; }
 .tract-lessons li { margin-bottom: var(--space-xs); }
 .tract-page .tract-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: var(--space-sm);
   list-style: none;
   margin: 0;
   padding: 0;
 }
 .tract-grid > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
   margin: 0;
-  padding: var(--space-sm) var(--space-md);
+  padding: var(--space-md);
   border: 1px solid var(--color-rule);
   border-radius: var(--radius);
+  background: var(--color-paper-2);
+  transition: border-color var(--dur-micro) var(--ease-out);
 }
-.tract-grid h3 { margin: 0 0 var(--space-xs); font: 500 var(--text-md)/1.3 var(--font-display); }
+.tract-grid > li:hover { border-color: var(--color-rule-2); }
+.tract-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+.tract-grid h3 {
+  margin: 0;
+  font: 500 var(--text-md)/1.25 var(--font-display);
+}
+.tract-grid h3 a {
+  text-decoration: none;
+}
+.tract-grid h3 a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
 .tract-page .tract-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3xs);
+  gap: var(--space-2xs);
   list-style: none;
-  margin: var(--space-xs) 0 0;
-  padding: 0;
+  margin: auto 0 0;
+  padding: var(--space-xs) 0 0;
+  border-top: 1px solid var(--color-rule);
 }
 .tract-tags li {
   margin: 0;
-  padding: var(--space-3xs) var(--space-xs);
+  padding: 2px var(--space-xs);
+  border: 1px solid var(--color-rule);
   border-radius: var(--radius);
-  background: var(--color-paper-2);
+  background: var(--color-paper);
   font-size: var(--text-xs);
-  color: var(--color-ink);
+  line-height: 1.4;
+  color: var(--color-muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tract-links a, .tract-grid > li { transition: none; }
+  .tract-links a:active { transform: none; }
 }

@@ -19,7 +19,12 @@
 }
 .atlas-lookup-head { margin-bottom: var(--space-xs); }
 .atlas-lookup-head label { font: 600 var(--text-sm)/1.4 var(--font-body); }
-.quick-lookup-head a { font-size: var(--text-sm); }
+.quick-lookup-head a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+  font-size: var(--text-sm);
+}
 .quick-lookup input[type="search"] {
   width: 100%;
   margin: 0;
@@ -29,7 +34,10 @@
   border-radius: var(--radius);
   background: var(--color-paper);
   color: var(--color-ink);
+  transition: border-color var(--dur-micro) var(--ease-out);
 }
+.quick-lookup input[type="search"]:hover { border-color: var(--color-ink); }
+.quick-lookup input[type="search"]:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .quick-examples {
   display: flex;
   flex-wrap: wrap;
@@ -45,7 +53,15 @@
   background: transparent;
   color: var(--color-ink);
   font: 500 var(--text-sm)/1.35 var(--font-body);
+  cursor: pointer;
+  transition: background var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
 }
+.quick-examples button:hover, .quick-result-group button:hover {
+  background: var(--color-control-hover);
+  border-color: var(--color-ink);
+}
+.quick-examples button:active, .quick-result-group button:active { transform: scale(0.97); }
+.quick-examples button:focus-visible, .quick-result-group button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .quick-search-status {
   margin: var(--space-xs) 0 0;
   color: var(--color-muted);

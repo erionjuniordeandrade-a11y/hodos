@@ -70,8 +70,8 @@
 .hero-readout[data-family="Association"] .hero-readout-title{color:var(--color-dec-association)}
 .hero-readout[data-family="Projection"] .hero-readout-title{color:var(--color-dec-projection)}
 .hero-readout[data-family="Commissural"] .hero-readout-title{color:var(--color-dec-commissural)}
-.hero-readout[data-result="deficit"]{border-left:3px solid var(--color-dec-commissural)}
-.hero-readout[data-result="negative"]{border-left:3px solid var(--color-dec-association)}
+.hero-readout[data-result="deficit"]{border-color:var(--color-dec-commissural)}
+.hero-readout[data-result="negative"]{border-color:var(--color-dec-association)}
 .hero-readout-body{margin:0;font-size:var(--text-sm);line-height:1.5;color:var(--color-ink)}
 .hero-readout-body q{display:block;margin-top:var(--space-2xs);font-style:italic;color:var(--color-muted)}
 .hero-readout-meta{margin:0;font:var(--text-xs)/1.5 var(--font-outlier);color:var(--color-faint)}

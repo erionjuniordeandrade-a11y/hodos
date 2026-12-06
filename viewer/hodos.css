@@ -967,7 +967,7 @@ body.sources main,.sources-page main{max-width:none}
   .scene-readout h2,body[data-profile=presenter] .scene-readout h2{font-size:var(--text-base);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .scene-readout #lessonSceneStatus,.scene-readout #explorationStatus{display:none}
   .scene-details>summary{min-height:2rem;padding:0 var(--space-xs)}
-  .readout-head #lessonProfile{min-height:1.75rem;padding:0 var(--space-md) 0 var(--space-xs);background-position:calc(100% - 10px) 50%,calc(100% - 5px) 50%}
+  .readout-head #lessonProfile{min-height:var(--control-height);padding:0 var(--space-md) 0 var(--space-xs);background-position:calc(100% - 10px) 50%,calc(100% - 5px) 50%}
   .scene-details-body{right:var(--space-xs);bottom:calc(100% + var(--space-2xs));width:min(22rem,calc(100vw - 2 * var(--space-xs)));max-height:60dvh}
   /* The base .views max-width:100% resolves against the trigger-sized details box; size to the viewport. */
   .atlas-view-menu .views{width:19rem;max-width:calc(100vw - 2 * var(--space-xs));grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-2xs)}
