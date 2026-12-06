@@ -20,7 +20,7 @@ const list = (items, render, className) => '<ul' + (className ? ' class="' + cla
   items.map(item => '<li>' + render(item) + '</li>').join('') + '</ul>';
 
 const notice = '<p class="lesson-draft-notice">Educational draft, not a clinical tool. ' +
-  'Group HCP1065 reference anatomy, not patient-specific localization.</p>';
+  'Group HCP1065 reference anatomy, not patient-specific localization. Awaiting independent clinical review.</p>';
 const credit = '<p class="tract-credit">HCP1065 population-average tractography · ' +
   link('https://doi.org/10.1038/s41467-022-32595-4', 'Yeh 2022') + ' · ' +
   link('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0') + ' · ' +
@@ -65,12 +65,12 @@ function section(title, body) {
 
 function quote({target, quote, section, subject}) {
   return '<figure class="tract-quote"><blockquote>' + escape(quote) + '</blockquote>' +
-    '<figcaption>' + escape(subject) + ' → ' + escape(target) + ' · Teaching series, ' +
+    '<figcaption>' + escape(subject) + ' → ' + escape(target) + ' · Author\'s teaching notes, ' +
     escape(section) + '</figcaption></figure>';
 }
 
-function lesionQuote({target, quote, subject, slides, side, scope, sourceSection, sources}) {
-  const source = ['WM teaching series', sourceSection, ...slides].filter(Boolean).join(' · ');
+function lesionQuote({target, quote, subject, side, scope, sourceSection, sources}) {
+  const source = ['Author\'s teaching notes', sourceSection].filter(Boolean).join(' · ');
   const context = [subject, target, side === 'L' ? 'Left' : side === 'R' ? 'Right' : '', scope]
     .filter(Boolean).join(' · ');
   return '<figure class="tract-quote"><blockquote>' + escape(quote) + '</blockquote><figcaption>' +
@@ -129,11 +129,14 @@ function tractBody(tract) {
     '<p class="tract-meta tract-bundles"><span>HCP1065 bundles</span> ' +
     tract.bundleIds.map(id => '<code>' + escape(id) + '</code>').join(' ') + '</p>' +
     actions(tract) + notice + '</aside>';
+  const normQuote = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const lesionQuotes = new Set(tract.lesions.map(item => normQuote(item.quote)));
+  const uniqueDeficits = tract.deficits.filter(item => !lesionQuotes.has(normQuote(item.quote)));
   const content = '<div class="tract-content">' +
     (hasEvidence ? '' : '<p class="tract-empty">No quoted teaching-series evidence in current draft.</p>') +
     section('Intraoperative Mapping &amp; Monitoring Protocol', tract.protocols.map(protocol).join('')) +
-    section('Reported Deficits &amp; Clinical Consequences', tract.deficits.map(quote).join('') +
-      tract.lesions.map(lesionQuote).join('')) +
+    section('Reported Deficits &amp; Clinical Consequences', tract.lesions.map(lesionQuote).join('') +
+      uniqueDeficits.map(quote).join('')) +
     section('Anatomical Connections &amp; Networks', tract.connections.map(quote).join('')) +
     section('Functions', tract.functions.map(quote).join('')) +
     section('Intraoperative Tests &amp; Monitoring in the Teaching Series', tract.monitoring.map(quote).join('')) +
@@ -153,14 +156,14 @@ function tractCard(tract) {
 
 function indexBody(tracts) {
   const bundleCount = tracts.reduce((n, t) => n + t.bundleIds.length, 0);
-  const protocolCount = tracts.reduce((n, t) => n + t.protocols.length, 0);
+  const protocolCount = new Set(tracts.flatMap(t => t.protocols.map(p => p.id))).size;
   return breadcrumbs() +
     '<header class="tract-masthead">' +
     '<div class="tract-masthead-copy"><p class="tract-kicker">HCP1065 WHITE-MATTER REFERENCE ATLAS</p><h1>Tracts</h1>' +
     '<p class="tract-lede">Every sampled white-matter family in Hodos: bundle IDs, intraoperative DES mapping protocols, quoted clinical deficits, and direct 3D atlas launch.</p></div>' +
     '<dl class="tract-stats"><div><dt>' + tracts.length + '</dt><dd>tract families</dd></div>' +
     '<div><dt>' + bundleCount + '</dt><dd>HCP1065 bundles</dd></div>' +
-    '<div><dt>' + protocolCount + '</dt><dd>DES protocols</dd></div></dl></header>' +
+    '<div><dt>' + protocolCount + '</dt><dd>protocols</dd></div></dl></header>' +
     notice +
     '<nav class="tract-links tract-cat-nav" aria-label="Tract categories">' +
     TRACT_GROUPS.map(group => '<a href="#' + tractSlug(group) + '"' + decAttr(group) + '>' + escape(group) + '</a>').join('') + '</nav>' +

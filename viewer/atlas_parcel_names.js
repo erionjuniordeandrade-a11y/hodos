@@ -138,6 +138,24 @@ const PARCEL_ALIASES = Object.freeze({
   'a10p': 'frontopolar frontal pole anterior prefrontal',
 });
 
+export const PARCEL_GROUPS = Object.freeze([
+  'High-yield landmarks',
+  'Frontal & premotor',
+  'Sensorimotor & parietal',
+  'Temporal & auditory',
+  'Insular & limbic',
+  'Occipital & visual',
+]);
+
+export function parcelRegionGroup(code) {
+  if (Object.hasOwn(PARCEL_NAMES, code)) return 'High-yield landmarks';
+  if (/^(V[1-8]|V3A|V3B|V3CD|V4t|V6|V6A|V7|V8|LO|MT|MST|FST|PH|PIT|FFC|VMV|VVC|ProS|DVT|POS|IPS|MIP|VIP|LIP|AIP|7P)/.test(code) && !/^(IPS|MIP|VIP|LIP|AIP|7P)/.test(code)) return 'Occipital & visual';
+  if (/^(1|2|3a|3b|4|5[a-z]|7[A-Za-z]|23|31|PCV|POS|IPS|MIP|VIP|LIP|AIP|PF|PG|IP[0-2]|OP[1-4]|TPOJ|STV|PSL|RSC|v23|d23)/.test(code)) return 'Sensorimotor & parietal';
+  if (/^(A[145]|LBelt|MBelt|PBelt|RI|TA2|STG|STS|TE|TF|TG|PHT|PeEc|EC|PreS|H|PHA)/.test(code)) return 'Temporal & auditory';
+  if (/^(MI|AAIC|AVI|PoI|Ig|FOP|Pir|24|25|32|33|p24|a24|d32|p32|s32|OFC|pOFC)/.test(code)) return 'Insular & limbic';
+  return 'Frontal & premotor';
+}
+
 export function parcelDisplayName(code) {
   return Object.hasOwn(PARCEL_NAMES, code) ? PARCEL_NAMES[code] : '';
 }

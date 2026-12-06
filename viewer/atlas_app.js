@@ -9,7 +9,7 @@ import {DEFAULT_SCENE} from './lesson_content.js';
 import {toggleBundle,MAX_BUNDLES,tintForIndex,tintCss,filterBundles,selectionCaption,cinematicEntryBundles} from './bundle_picker.js';
 import {YEO7,networkLabel,networkToSearchValue,networkSelection,rgbCss} from './atlas_networks.js';
 import {anatomyCatalog,searchAnatomy,pathwayFamilies} from './atlas_catalog.js';
-import {parcelDisplayName} from './atlas_parcel_names.js';
+import {parcelDisplayName,parcelRegionGroup,PARCEL_GROUPS} from './atlas_parcel_names.js';
 import {TRACT_PROTOCOLS} from './testing_tracts_data.js';
 import {bundleLabel,bundleAliases} from './atlas_glossary.js';
 import {caseReference} from './case_reference.js';
@@ -109,6 +109,11 @@ function inspectTract(bundleId){
     });
     actions.append(remove);
   }
+  const slug=bundleId.replace(/_[LR]$/,'').toLowerCase().replace(/[^a-z0-9]+/g,'-');
+  const sheet=document.createElement('a');
+  sheet.href=location.pathname.endsWith('.html')?`./tracts/${slug}.html`:`/tracts/${slug}`;
+  sheet.textContent='Tract sheet';
+  actions.append(sheet);
   const protocol=tractTestingProtocol(bundleId);
   if(protocol){
     const link=document.createElement('a');
@@ -379,7 +384,10 @@ function setCinematic(on){
   scene.setCinematic(on);
   if(on){const ids=cinematicEntryBundles(selectedBundles,scene.tractMeta.bundles.map(b=>b.id));
     if(ids!==selectedBundles)applyBundles(ids,currentGhosts);}
-  $('atlasCinematic').setAttribute('aria-pressed',String(on));$('cinematicLegend').hidden=!on;
+  $('atlasCinematic').setAttribute('aria-pressed',String(on));$('cinematicLegend').hidden=!(on||scene.state.cinematic.tractDirectionColor);
+  const dirBtn=$('atlasDirectionColor');
+  if(dirBtn){dirBtn.disabled=on;dirBtn.setAttribute('aria-pressed',String(on||scene.state.cinematic.tractDirectionColor));}
+  if(!on&&selectedBundles.length&&Number($('surfaceLevel').value)>65){$('surfaceLevel').value='25';scene.setSurface(0.25);}
   $('cinematicPeel').hidden=!on;$('surfaceLevel').disabled=on;
   syncURL();
 }
@@ -582,10 +590,24 @@ try{
   $('atlasLoading').hidden=true;
   const area=$('atlasArea');area.replaceChildren(option('','Choose an area…'));
   const paired=option('','Both hemispheres');paired.id='atlasPairedArea';paired.hidden=true;area.append(paired);
-  for(const h of ['L','R']){const group=document.createElement('optgroup');group.label=h==='L'?'Left hemisphere':'Right hemisphere';
-    for(const id of Object.keys(scene.surfaceMeta.sets.glasser.regions[h]).sort((a,b)=>regionIdentity(scene.surfaceMeta,h,Number(a)).code.localeCompare(regionIdentity(scene.surfaceMeta,h,Number(b)).code,undefined,{numeric:true}))){
-      const r=regionIdentity(scene.surfaceMeta,h,Number(id));group.append(option(`${h}:${id}`,`${h} · ${r.code}`));}
-    area.append(group);}area.disabled=false;
+  for(const h of ['L','R']){
+    const sideLabel=h==='L'?'Left':'Right';
+    const buckets=new Map(PARCEL_GROUPS.map(g=>[g,[]]));
+    const sortedIds=Object.keys(scene.surfaceMeta.sets.glasser.regions[h]).sort((a,b)=>
+      regionIdentity(scene.surfaceMeta,h,Number(a)).code.localeCompare(regionIdentity(scene.surfaceMeta,h,Number(b)).code,undefined,{numeric:true}));
+    for(const id of sortedIds){
+      const r=regionIdentity(scene.surfaceMeta,h,Number(id));
+      const groupName=parcelRegionGroup(r.code);
+      const name=parcelDisplayName(r.code);
+      buckets.get(groupName).push({id,label:name?`${h} · ${r.code} · ${name}`:`${h} · ${r.code}`});
+    }
+    for(const [groupName,items] of buckets){
+      if(!items.length)continue;
+      const group=document.createElement('optgroup');group.label=`${sideLabel} · ${groupName}`;
+      for(const item of items)group.append(option(`${h}:${item.id}`,item.label));
+      area.append(group);
+    }
+  }area.disabled=false;
   area.addEventListener('change',()=>{if(!area.value)return;const [h,id]=area.value.split(':');
     pauseForExploration();
     if($('atlasHemisphere').value!=='both'){$('atlasHemisphere').value=h;scene.setHemisphere(h);}readRegion(h,Number(id));});
@@ -649,7 +671,7 @@ try{
     if(kind==='tract'&&Array.isArray(bundleIds)){
       const ids=tractsFromSearch(bundleIds.join(','),scene.tractMeta.bundles.map(b=>b.id),MAX_BUNDLES);
       if(!ids.length)return;
-      pauseForExploration();applyBundles(ids,currentGhosts);revealInterior();
+      pauseForExploration();applyBundles(ids,currentGhosts);revealInterior();inspectTract(ids[0]);
     }else if(kind==='parcel'&&typeof code==='string'){
       const [,side,parcel]=/^(?:([LR])_)?(.+?)(?:_ROI)?$/i.exec(code)||[];
       const matches=catalog.filter(p=>p.kind==='Cortical parcels'&&p.code.toLowerCase()===parcel?.toLowerCase()
@@ -687,9 +709,9 @@ try{
   const deepFromUrl=scene.subMeta.structures.find(d=>d.id===bootParams.get('deep'));if(deepFromUrl)showDeep(deepFromUrl,{reveal:false});
   // Deep link (Explore only): lesson/case own the scene, so they win. Bad values are ignored silently.
   const bootCam=bootExplore?cameraFromSearch(bootParams.get('cam')):null;
+  const bootTracts=bootExplore?tractsFromSearch(bootParams.get('tracts'),scene.tractMeta.bundles.map(b=>b.id),MAX_BUNDLES):[];
   if(bootExplore){
-    const ids=tractsFromSearch(bootParams.get('tracts'),scene.tractMeta.bundles.map(b=>b.id),MAX_BUNDLES);
-    if(ids.length)applyBundles(ids);
+    if(bootTracts.length)applyBundles(bootTracts);
     if(bootCam)scene.setCamera(bootCam);
   }
   slicePanel=mountSlicePanel($('slicePanel'),{scene,onChange:syncSceneURL});
@@ -709,7 +731,11 @@ try{
   });
   scene.setProfile(profile);motionUI();
   // Deep link: like tracts/cam, `view=cinematic` applies in Explore only; any other value is ignored.
-  if(bootExplore&&bootCinematic)setCinematic(true);
+  if(bootExplore&&bootCinematic){
+    if(bootTracts.length&&!bootCam){$('cinematicPeelRange').value='85';$('cinematicPeelValue').textContent='85%';}
+    setCinematic(true);
+  }
+  if(bootExplore&&bootTracts.length&&!bootParams.has('area'))inspectTract(bootTracts[0]);
   if(bootParams.has('dissect')&&!bootParams.has('lesson')){
     const rawStep=Number(bootParams.get('dissect'));
     sendKlingler({type:'enter',step:Number.isFinite(rawStep)?rawStep:1,hemi:bootParams.get('hemi')==='R'?'R':'L'});

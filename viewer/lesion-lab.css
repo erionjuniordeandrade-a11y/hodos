@@ -301,9 +301,10 @@
    step the title and top margins down so the story keeps a few readable lines. */
 @media(min-width:901px) and (max-height:820px),(min-width:701px) and (orientation:landscape) and (max-height:820px){
   .lab-lede{display:none}
-  .lab-hud-title{margin-top:var(--space-lg)}
-  .lab-hud-title h1{font-size:var(--text-lg);margin-bottom:var(--space-sm)}
-  .lab-controls{margin-top:var(--space-lg);max-height:calc(100% - var(--space-lg))}
+  .lab-hud-title{margin-top:var(--space-sm)}
+  .lab-hud-title h1{font-size:var(--text-md);margin-bottom:var(--space-xs)}
+  .lab-story{padding:var(--space-xs) var(--space-sm);min-height:7rem}
+  .lab-controls{margin-top:var(--space-sm);max-height:calc(100% - var(--space-sm))}
 }
 
 /* ---- Phone (up to 700px) and portrait tablet (up to 900px): the dock becomes a bottom sheet
