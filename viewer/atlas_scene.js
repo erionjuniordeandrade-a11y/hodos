@@ -88,9 +88,11 @@ export async function createAtlasScene(mount,{onPick=()=>{},onHover=()=>{},onSta
   controls.smoothTime=reduced.matches?0:.22;controls.draggingSmoothTime=reduced.matches?0:.12;
   controls.mouseButtons.right=CameraControls.ACTION.TRUCK;controls.touches.two=CameraControls.ACTION.TOUCH_DOLLY_TRUCK;
   controls.minDistance=150;controls.maxDistance=900;
-  scene.add(new THREE.AmbientLight(0xf8eff5,.55));
-  const light=new THREE.DirectionalLight(0xfff4e7,2.7);light.position.set(-200,120,260);scene.add(light);
-  const fill=new THREE.DirectionalLight(0xe4e0f3,1.25);fill.position.set(200,-180,120);scene.add(fill);
+  scene.add(new THREE.AmbientLight(0xf8eff5,.26));
+  scene.add(new THREE.HemisphereLight(0xeef4ff,0x241f1e,.48));
+  const light=new THREE.DirectionalLight(0xfff4e7,2.85);light.position.set(-200,120,260);scene.add(light);
+  const fill=new THREE.DirectionalLight(0xe4e0f3,1.1);fill.position.set(200,-180,120);scene.add(fill);
+  const rim=new THREE.DirectionalLight(0xcfe4ff,.9);rim.position.set(140,220,-240);scene.add(rim);
   const centre=new THREE.Vector3(0,-18,8),hemis={},deep=[],bundles=new Map(),frameGeometry=[];
   let playing=false,profile='teaching',frame=0,last=0,time=0,disposed=false,view='left';
   let selected=null,highlighted=[],visibleHemi='both',surface=.6,deepVisible=false,framed=false;
@@ -406,6 +408,43 @@ export async function createAtlasScene(mount,{onPick=()=>{},onHover=()=>{},onSta
     // Arterial territories ride the same vertex order; absent set → the control stays disabled.
     arterialRows=arterialTable(surfaceMeta);
     arterial=surfaceMeta.sets?.[ARTERIAL_SET]?decodeAtlasLabels(surfaceMeta,labelBuffer,counts,ARTERIAL_SET):null;
+    /** Discrete mean curvature / sulcal ambient occlusion directly from the HCP S1200 mesh.
+     * Concave sulcal fundi darken (~0.56); convex gyral crowns brighten slightly (~1.08). */
+    function computeSulcalShade(geo){
+      const pos=geo.attributes.position.array,norm=geo.attributes.normal.array,idx=geo.index?.array;
+      const n=geo.attributes.position.count,shade=new Float32Array(n).fill(1);
+      if(!idx||!norm)return shade;
+      const sx=new Float32Array(n),sy=new Float32Array(n),sz=new Float32Array(n),deg=new Uint16Array(n);
+      for(let t=0;t<idx.length;t+=3){
+        const a=idx[t],b=idx[t+1],c=idx[t+2];
+        const ax=pos[a*3],ay=pos[a*3+1],az=pos[a*3+2];
+        const bx=pos[b*3],by=pos[b*3+1],bz=pos[b*3+2];
+        const cx=pos[c*3],cy=pos[c*3+1],cz=pos[c*3+2];
+        sx[a]+=bx+cx;sy[a]+=by+cy;sz[a]+=bz+cz;deg[a]+=2;
+        sx[b]+=ax+cx;sy[b]+=ay+cy;sz[b]+=az+cz;deg[b]+=2;
+        sx[c]+=ax+bx;sy[c]+=ay+by;sz[c]+=az+bz;deg[c]+=2;
+      }
+      let curv=new Float32Array(n);
+      for(let i=0;i<n;i++){
+        const d=deg[i];if(!d)continue;
+        const dx=pos[i*3]-sx[i]/d,dy=pos[i*3+1]-sy[i]/d,dz=pos[i*3+2]-sz[i]/d;
+        curv[i]=dx*norm[i*3]+dy*norm[i*3+1]+dz*norm[i*3+2];
+      }
+      // 2 passes of 1-ring smoothing to turn vertex noise into broad, clean anatomical sulci.
+      for(let pass=0;pass<2;pass++){
+        const next=new Float32Array(n);
+        for(let t=0;t<idx.length;t+=3){
+          const a=idx[t],b=idx[t+1],c=idx[t+2];
+          next[a]+=curv[b]+curv[c];next[b]+=curv[a]+curv[c];next[c]+=curv[a]+curv[b];
+        }
+        for(let i=0;i<n;i++)if(deg[i])curv[i]=0.45*curv[i]+0.55*(next[i]/deg[i]);
+      }
+      for(let i=0;i<n;i++){
+        const s=Math.tanh(curv[i]*1.35);
+        shade[i]=s<0?1+s*0.44:1+s*0.09;
+      }
+      return shade;
+    }
     const palette=paletteUnit();
     for(const [i,h] of ['L','R'].entries()) {
       const geo=[left,right][i],count=geo.attributes.position.count;
@@ -416,11 +455,12 @@ export async function createAtlasScene(mount,{onPick=()=>{},onHover=()=>{},onSta
       geo.setAttribute('netColor',new THREE.BufferAttribute(netRgb,3));
       geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(count*3),3));
       geo.boundsTree=new MeshBVH(geo);
+      const sulcalShade=computeSulcalShade(geo);
       const shell=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,
-        roughness:.86,metalness:0,side:THREE.DoubleSide}));
+        roughness:.72,metalness:0,side:THREE.DoubleSide}));
       shell.material.userData.renderRole='atlas-cortex';
       const group=new THREE.Group();group.add(shell);scene.add(group);
-      hemis[h]={geo,shell,group,count,material:shell.material,ghost:null};
+      hemis[h]={geo,shell,group,count,material:shell.material,ghost:null,sulcalShade};
       frameGeometry.push(geo);
     }
     {const bounds=new THREE.Box3();for(const geo of frameGeometry){geo.computeBoundingBox();bounds.union(geo.boundingBox);}bounds.getCenter(centre);}
@@ -485,7 +525,7 @@ export async function createAtlasScene(mount,{onPick=()=>{},onHover=()=>{},onSta
     const artPalette=arterialPaletteUnit(arterialRows).map(c=>new THREE.Color().setRGB(...c,THREE.SRGBColorSpace));
     const artOn=arterialSel.mode!=='off'&&!!arterial;
     for(const h of ['L','R']){const a=hemis[h].geo.attributes.selected;
-      const colour=hemis[h].geo.attributes.color;
+      const colour=hemis[h].geo.attributes.color,sulc=hemis[h].sulcalShade;
       for(let i=0;i<a.count;i++){const id=labels[h][i];
         a.array[i]=(selected&&id!==0&&(selected.hemi==='both'||h===selected.hemi)&&id===selected.id)?1
           :(id!==0&&hoverPick?.hemi===h&&hoverPick.id===id)?3
@@ -494,8 +534,10 @@ export async function createAtlasScene(mount,{onPick=()=>{},onHover=()=>{},onSta
         const on=net>0&&(networkSel.mode==='all'||(networkSel.mode==='focus'&&networkSel.focus===net));
         const art=artOn?(arterial[h][i]||0):0;
         const artLit=art>0&&(arterialSel.mode==='all'||arterialSel.focus===art);
+        const isNeutral=a.array[i]===0&&!artLit&&!on;
         const tint=a.array[i]===1?tints.focus:a.array[i]===2?tints.context:a.array[i]===3?tints.hover:artLit?artPalette[art]:on?palette[net]:tints.neutral;
-        colour.setXYZ(i,tint.r,tint.g,tint.b);
+        const k=sulc?(isNeutral?sulc[i]:0.74+0.26*sulc[i]):1;
+        colour.setXYZ(i,Math.min(1,tint.r*k),Math.min(1,tint.g*k),Math.min(1,tint.b*k));
       }
       a.needsUpdate=true;colour.needsUpdate=true;
     }updateBoundary();requestDraw();sceneChanged();
@@ -692,8 +734,8 @@ export async function createAtlasScene(mount,{onPick=()=>{},onHover=()=>{},onSta
           group.add(trace);traces.push(trace);
         }
         for(const line of group.children)line.material.resolution.copy(drawSize);
-        const bundle={group,lines,ghost:isGhost,alpha,tint,positions,arc,segmentToStreamline:Int32Array.from(segmentOwners),ranges,lineCount:lines.length,lit:null};
-        bundles.set(id,bundle);scene.add(group);if(cinematic)showLit(bundle);
+        const bundle={group,lines,ghost:isGhost,alpha,tint,positions,arc,segmentToStreamline:Int32Array.from(segmentOwners),ranges,lineCount:lines.length,lit:null,litMode:null};
+        bundles.set(id,bundle);scene.add(group);if(!isGhost)showLit(bundle);
       }
       applyClipping();requestDraw();sceneChanged();
       // A lesson flight fits its focus before the pathways arrive by range request; refit once they are in,
@@ -703,22 +745,37 @@ export async function createAtlasScene(mount,{onPick=()=>{},onHover=()=>{},onSta
       if(request===bundleRequest&&!disposed){bundleError=error.message;onStatus(`Reference atlas unavailable: ${String(error.message).replace(/\.$/,'')}. Reload to retry.`);console.error(error);}
     }
   }
-  // Cinematic view (Fast Quality tier): primary Bundles drawn as Lit streamlines in Direction colour.
+  // Lit 3D streamline tubes: primary Bundles always draw as depth-tested, opaque lit tubes so
+  // crossing pathways never blur into alpha haze. In Cinematic view or when Direction colour is
+  // toggled on, tubes use DEC RGB; otherwise they use each bundle's distinct tint.
   // Their line drawing stays in the scene, hidden, so hover and picking keep hitting the same centrelines.
-  const litIndices=new Map();let litMaterial=null;
+  const litIndices=new Map();let litMaterial=null,tractDirectionColor=false;
   function showLit(bundle){
-    if(bundle.ghost||bundle.lit)return; // a ghost Bundle keeps its dim line drawing
-    const [main,trace]=bundle.group.children;main.visible=false;if(trace)trace.visible=false;
-    const {position,normal,color,P}=litStreamlineGeometry(bundle.lines,LIT_STREAMLINE_FAST),key=`${bundle.lineCount}:${P}:${LIT_STREAMLINE_FAST.sides}`;
+    if(bundle.ghost)return; // a ghost Bundle keeps its dim line drawing
+    const wantMode=(cinematic||tractDirectionColor)?'dec':'tint';
+    if(bundle.lit&&bundle.litMode===wantMode){
+      const [main,trace]=bundle.group.children;main.visible=false;if(trace)trace.visible=!cinematic&&profile==='teaching';
+      return;
+    }
+    if(bundle.lit)removeLit(bundle);
+    const [main,trace]=bundle.group.children;main.visible=false;if(trace)trace.visible=!cinematic&&profile==='teaching';
+    const opts=wantMode==='dec'?LIT_STREAMLINE_FAST:{...LIT_STREAMLINE_FAST,tint:bundle.tint};
+    const {position,normal,color,P}=litStreamlineGeometry(bundle.lines,opts),key=`${bundle.lineCount}:${P}:${LIT_STREAMLINE_FAST.sides}`;
     if(!litIndices.has(key))litIndices.set(key,new THREE.BufferAttribute(litStreamlineIndex(bundle.lineCount,P,LIT_STREAMLINE_FAST.sides),1));
-    litMaterial??=new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.38,metalness:0,specularIntensity:.9});
+    litMaterial??=new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.36,metalness:0,specularIntensity:.9});
     const geo=new THREE.BufferGeometry();
     geo.setAttribute('position',new THREE.BufferAttribute(position,3));geo.setAttribute('normal',new THREE.BufferAttribute(normal,3,true));
     geo.setAttribute('color',new THREE.BufferAttribute(color,3,true));geo.setIndex(litIndices.get(key));geo.computeBoundingSphere();
-    bundle.lit=new THREE.Mesh(geo,litMaterial);bundle.lit.userData.kind='lit-streamline';bundle.lit.raycast=()=>{};bundle.lit.castShadow=bundle.lit.receiveShadow=true;scene.add(bundle.lit);shadowsDirty();
+    bundle.lit=new THREE.Mesh(geo,litMaterial);bundle.litMode=wantMode;bundle.lit.userData.kind='lit-streamline';bundle.lit.raycast=()=>{};bundle.lit.castShadow=bundle.lit.receiveShadow=true;scene.add(bundle.lit);shadowsDirty();
   }
   function removeLit(bundle){
-    if(!bundle.lit)return;scene.remove(bundle.lit);bundle.lit.geometry.dispose();bundle.lit=null;shadowsDirty();
+    if(!bundle.lit)return;scene.remove(bundle.lit);bundle.lit.geometry.dispose();bundle.lit=null;bundle.litMode=null;shadowsDirty();
+  }
+  function setTractDirectionColor(on){
+    const next=!!on;if(tractDirectionColor===next)return;
+    tractDirectionColor=next;
+    for(const bundle of bundles.values())if(!bundle.ghost)showLit(bundle);
+    requestDraw();sceneChanged();
   }
   // Peel: in Cinematic view the cortex draws with its own opaque material, whose dissolve the shadow
   // map (customDepthMaterial) and the AO normal pass (gbufferMaterial) share. Leaving puts the Study
@@ -754,8 +811,7 @@ export async function createAtlasScene(mount,{onPick=()=>{},onHover=()=>{},onSta
   function setCinematic(on){
     if(cinematic===!!on)return;cinematic=!!on;clearBundleHover();
     for(const bundle of bundles.values()){
-      if(cinematic)showLit(bundle);
-      else{removeLit(bundle);const [main,trace]=bundle.group.children;main.visible=true;if(trace)trace.visible=profile==='teaching';}
+      if(!bundle.ghost)showLit(bundle);
     }
     const look=cinematic?ensurePeelLook():null;
     for(const host of Object.values(hemis)){const shell=host.shell;
@@ -953,7 +1009,7 @@ export async function createAtlasScene(mount,{onPick=()=>{},onHover=()=>{},onSta
     setBundles,setView,flyTo,snapshot,restore,setCamera,setNetworks,networkAt,hasNetworks,parcelNetwork,
     setArterial,arterialAt,hasArterial,get arterialRows(){return arterialRows;},
     setSurface,setLesion,setCorridors,projectBundleVertex,setFrameInsets,
-    setSlice,sliceAt,parcelNear,loadSliceTemplate,setCinematic,setPeel,setGhost,onCameraRest(fn){restListeners.add(fn);return ()=>restListeners.delete(fn);},onSceneChange(listener){sceneListeners.add(listener);return ()=>sceneListeners.delete(listener);},
+    setSlice,sliceAt,parcelNear,loadSliceTemplate,setCinematic,setPeel,setGhost,setTractDirectionColor,onCameraRest(fn){restListeners.add(fn);return ()=>restListeners.delete(fn);},onSceneChange(listener){sceneListeners.add(listener);return ()=>sceneListeners.delete(listener);},
     // For a page that draws its own layer (the lesion lab): the live scene, camera and controls,
     // the on-demand redraw, the interactive size budget, and verified bundle bytes by id.
     get stage(){return {scene,camera,controls,canvas:renderer.domElement,requestDraw,setInteracting:pipeline.setInteracting,
@@ -963,7 +1019,7 @@ export async function createAtlasScene(mount,{onPick=()=>{},onHover=()=>{},onSta
     get state(){return {ready:true,profile,playing:playing&&profile==='teaching'&&!reduced.matches,
       reducedMotion:reduced.matches,time,frames,selected,highlighted:highlighted.map(r=>({...r})),hemisphere:visibleHemi,
       bundles:bundleIdsBy(false),ghostBundles:bundleIdsBy(true),tractError:bundleError,
-      cinematic:{on:cinematic,tier:'fast',peel,ghost,shadows:renderer.shadowMap.enabled&&light.castShadow,litStreamlines:[...bundles].filter(([,b])=>b.lit).map(([id])=>id)},
+      cinematic:{on:cinematic,tier:'fast',peel,ghost,shadows:renderer.shadowMap.enabled&&light.castShadow,litStreamlines:cinematic?[...bundles].filter(([,b])=>b.lit).map(([id])=>id):[],tractDirectionColor},
       hover:hoveredLine?{bundle:hoveredLine.bundle,streamline:hoveredLine.streamline}:null,
       bundleAlpha:Object.fromEntries([...bundles].map(([id,v])=>[id,v.alpha])),network:{...networkSel},arterial:{...arterialSel},corridors:corridorOverlay?.state.corridors??[],
       vertices:Object.values(hemis).map(h=>h.count),view,deepVisible,slice:slice?{...slice,crosshair:slice.crosshair?[...slice.crosshair]:null}:null,lesion:lesion?{...lesion.marker}:null,deepHighlight:[...deepHighlightIds],deepFocus:[...deepFocusIds],

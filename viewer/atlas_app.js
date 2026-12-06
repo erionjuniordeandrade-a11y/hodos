@@ -462,6 +462,7 @@ $('atlasCopyLink').addEventListener('click',async()=>{
   const menu=$('atlasCopyLink').closest('details');menu.open=false;menu.querySelector('summary').focus();});
 $('atlasFit').addEventListener('click',()=>{scene?.setView(scene.state.view);});
 $('atlasCinematic').addEventListener('click',()=>{setCinematic(!cinematic);$('atlasCinematic').closest('details').open=false;});
+$('atlasDirectionColor')?.addEventListener('click',()=>{if(!scene)return;const next=$('atlasDirectionColor').getAttribute('aria-pressed')!=='true';$('atlasDirectionColor').setAttribute('aria-pressed',String(next));scene.setTractDirectionColor(next);$('cinematicLegend').hidden=!(cinematic||next);$('atlasDirectionColor').closest('details').open=false;});
 // Peel applies on every input, with no easing, so prefers-reduced-motion needs no separate path. Not written to the URL.
 $('cinematicPeelRange').addEventListener('input',()=>{const v=Number($('cinematicPeelRange').value);$('cinematicPeelValue').textContent=`${v}%`;scene?.setPeel(v);});
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{
