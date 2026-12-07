@@ -8,7 +8,7 @@ import {buildHodos} from '../../scripts/build-hodos.mjs';
 
 const root=fileURLToPath(new URL('../../',import.meta.url));
 
-test('the homepage and lab pages expand partials and link to the surgical puzzles',async t=>{
+test('the homepage and lab pages expand partials and link to the 90-Second Puzzles',async t=>{
   const temp=await mkdtemp(path.join(os.tmpdir(),'hodos-public-routes-'));
   t.after(()=>rm(temp,{recursive:true,force:true}));
   const out=path.join(temp,'site');
@@ -24,10 +24,10 @@ test('the homepage and lab pages expand partials and link to the surgical puzzle
   assert.match(pages[0],/href="\.\/labs\/drills"/);
   for(const page of pages.slice(1,4)){
     assert.match(page,/href="\.\/labs\/drills(?:\?|#|\")/);
-    assert.match(page,/90-Sec Surgical Puzzles/);
+    assert.match(page,/<a href="\.\/labs\/drills">90-Second Puzzles<\/a>/);
   }
   assert.match(pages[4],/href="\.\/labs\/drills"/);
-  assert.match(pages[4],/90-Sec Puzzles/);
+  assert.match(pages[4],/<title>90-Second Puzzles · Hodos<\/title>/);
 
   const mapPages=['index.html','atlas.html','mips.html','labs/awake-sim.html','labs/lesion-lab.html','labs/drills.html'];
   const importMaps=[];

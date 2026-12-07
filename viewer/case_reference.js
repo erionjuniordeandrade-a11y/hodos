@@ -1,7 +1,8 @@
 // Keep reference browsing isolated, including a round trip through Sources.
 export const caseReference=new URLSearchParams(location.search).get('caseReference')==='1';
 if(caseReference){
-  document.getElementById('caseConferenceLink')?.setAttribute('hidden','');
+  // The Practice mode would lead back to Case Conference inside its own reference frame.
+  document.querySelector('[data-site-nav="practice"]')?.setAttribute('hidden','');
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&window.parent!==window){event.preventDefault();window.parent.postMessage({type:'hodos:close-reference'},location.origin);}
   });

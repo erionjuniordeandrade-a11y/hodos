@@ -7,7 +7,7 @@ export function addPublicHeaders(files, keyed, add) {
   // block is inert data, not a JavaScript/module/importmap MIME type, so CSP's script-src never
   // applies to it and it needs no hash; every other bare <script> still does.
   const isLdJson=attributes=>/\btype\s*=\s*(['"])application\/ld\+json\1/i.test(attributes);
-  for(const name of ['atlas-sources.html','case-conference.html','connections.html','testing.html'])
+  for(const name of ['atlas-sources.html','case-conference.html','connections.html','testing.html','practice.html'])
     for(const tag of files.get(name).toString().matchAll(/<script(?![^>]*\bsrc=)([^>]*)>/gi))
       if(!isLdJson(tag[1]))throw Error(`Inline script in ${name} needs a CSP hash`);
   const inlineScripts=[...files.get('atlas.html').toString().matchAll(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/gi)].filter(m=>!isLdJson(m[1])).map(m=>m[2]);

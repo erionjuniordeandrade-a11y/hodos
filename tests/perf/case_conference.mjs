@@ -47,9 +47,9 @@ try{
    await page.locator('.stage-body .reference-links button').filter({hasNot:page.getByText('Lesion marker')}).first().click();
    const frame=page.frameLocator('#referenceDialog iframe');await frame.locator('#phase-compare').waitFor();await frame.locator('#phase-compare').click();
    await frame.locator('#lessonNext').click();assert.equal(await savedLearning(),learning);
-   await frame.getByRole('link',{name:'Atlas sources and use terms',exact:true}).click();
-   await frame.getByRole('link',{name:'Atlas & lessons'}).click();
-   await frame.locator('#caseConferenceLink').waitFor({state:'hidden'});
+   await frame.getByRole('link',{name:'Sources and use terms',exact:true}).click();
+   await frame.locator('.studio-header nav').getByRole('link',{name:'Atlas',exact:true}).click();
+   await frame.locator('[data-site-nav="practice"]').waitFor({state:'hidden'});
    assert.match(await page.locator('#referenceDialog iframe').evaluate(f=>f.contentWindow.location.search),/caseReference=1/);
    assert.equal(await savedLearning(),learning);
    await frame.locator('body').click({position:{x:5,y:5}});

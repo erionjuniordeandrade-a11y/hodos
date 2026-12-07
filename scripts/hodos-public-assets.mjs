@@ -38,7 +38,7 @@ export const supportingFiles=[
   'case-images/medial-frontal-t1c.webp','case-images/insular-t1c.webp','case-images/temporoparietal-t1c.webp','case-images/right-medial-frontal-t1c.webp','case-images/README.md',
   'case_conference.css','mips.css','connections.css','lesion-lab.css','testing.css','testing_sheet.css','awake_sim.css','awake_sim_panels.css','awake_sim_canvas.css','awake_sim_layout.css','awake_sim_print.css','landing_hero.css','drills.css',
   'vendor/vis-data.min.js','vendor/vis-network.min.js','vendor/vis-LICENSE.md',
-  'tokens.css','hodos.css','landing.css','lesson-page.css','tract-page.css','quick_search.css',
+  'tokens.css','hodos.css','landing.css','lesson-page.css','tract-page.css','quick_search.css','practice.css',
   'media/landing/hero-blender-s1-1080-20261107.jpg','media/landing/hero-blender-s1-880-20261107.jpg',
   'media/landing/hero-cortex-strip-1080-20261107.mp4','media/landing/hero-cortex-strip-880-20261107.mp4',
   'media/landing/hero-cortex-strip-1080-av1-20261107.mp4','media/landing/hero-cortex-strip-880-av1-20261107.mp4',

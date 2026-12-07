@@ -2,6 +2,7 @@ import {PARCEL_NAMES, parcelSearchTerms} from '../viewer/atlas_parcel_names.js';
 import {LESSONS} from '../viewer/lesson_content.js';
 import {normalizeQuickSearch} from '../viewer/quick_search_match.js';
 import {tractFamiliesFor} from './tract-data-projection.mjs';
+import {PRACTICE_TOOLS} from './site-shell.mjs';
 
 const MAX_BYTES = 20_000;
 
@@ -61,6 +62,16 @@ const EXTRA_PARCEL_NAMES = {
   OP4: 'Parietal operculum',
   '8BM': 'Medial prefrontal cortex',
   p24: 'Posterior area 24',
+};
+// Former names stay searchable; the result shows the canonical name.
+const PRACTICE_SEARCH_TERMS = {
+  'lesion-lab': ['lesion sphere'],
+  'awake-sim': ['awake sim', 'awake mapping sim', 'awake craniotomy'],
+  testing: ['monitoring vs mapping', 'testing map'],
+  drills: ['90 sec puzzles', 'surgical puzzles'],
+  'case-conference': ['cases', 'glioma case'],
+  mips: ['minimally invasive parafascicular surgery', 'corridors'],
+  connections: ['connections graph', 'quoted graph'],
 };
 const PARCEL_ALIAS_CODES = new Set(['4', '3b', '44', '45', '6ma', 'SFL', 'A1', 'PSL', 'PGi', 'PGs', 'V1', 'FFC', 'H']);
 
@@ -162,13 +173,17 @@ function parcelHits(surface) {
  * Wire fields: k=result kind, id=atlas code or lesson ID, t=display title,
  * p=installed parcel ID, b=installed tract bundle IDs, r=deficit destination ID,
  * v=additional supported tract IDs, s=search aliases, q=lower-priority keywords,
- * u=explicit guide URL when no target ID exists.
+ * u=explicit destination URL when no target ID exists (practice tools and some deficits).
  */
 export function generateSearchIndex({tracts, surface}) {
   const hits = tracts.map(tractHit);
+  const practice = PRACTICE_TOOLS.map(({key, name, href}) => ({
+    k: 'practice', id: key, t: name, u: href.replace(/^\.\//, '/').replace(/\.html$/, ''),
+    q: PRACTICE_SEARCH_TERMS[key],
+  }));
   const index = [...hits, ...deficitHits(tracts), ...parcelHits(surface), ...LESSONS.map(({id, title}) => ({
     k: 'lesson', id, t: title,
-  }))];
+  })), ...practice];
   const json = JSON.stringify(index);
   const bytes = Buffer.byteLength(json);
   if (bytes >= MAX_BYTES) throw Error('Hodos search index exceeds its byte budget: ' + bytes);

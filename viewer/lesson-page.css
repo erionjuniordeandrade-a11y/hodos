@@ -40,3 +40,6 @@
 .lessons-index-list p:last-child{margin-bottom:0}
 @media screen and (max-width:600px){.lesson-navigation{grid-template-columns:1fr}.lesson-navigation div:last-child{text-align:left}.lesson-navigation>a{order:-1}.lesson-summary{font-size:var(--text-base)!important}}
 .lesson-ordinal{font-variant-numeric:tabular-nums;color:var(--color-ink);margin-right:var(--space-sm)}
+.lessons-start{margin:var(--space-lg) 0 0}
+.lessons-index-page .start-link{display:inline-flex;align-items:center;min-height:calc(var(--control-height) + var(--space-2xs));padding:0 var(--space-lg);border-radius:var(--radius);background:var(--color-ink);color:var(--color-paper);font-weight:600;text-decoration:none;white-space:nowrap}
+.lessons-index-page .start-link:hover{background:var(--color-accent-strong)}

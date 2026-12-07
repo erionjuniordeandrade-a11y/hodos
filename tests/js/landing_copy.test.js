@@ -8,7 +8,7 @@ import {expandHtmlIncludes} from '../../scripts/build-hodos.mjs';
 const viewer=fileURLToPath(new URL('../../viewer/',import.meta.url));
 const source=await readFile(new URL('../../viewer/index.html',import.meta.url),'utf8');
 const html=await expandHtmlIncludes(viewer,source,'index.html');
-const ctaId='motor-cst';
+const ctaId='evidence-classes';
 
 test('landing duration copy matches lesson metadata and never says "ten minutes"',()=>{
   assert.equal(LESSONS.length,20);
@@ -39,18 +39,19 @@ test('every landing lesson link prints that lesson\'s real duration',()=>{
   }
 });
 
-test('practice grid has four flagship cards and keeps MIPS inside the lesion lab',()=>{
+test('practice grid has four flagship cards, names every tool canonically and keeps MIPS Corridors inside the Lesion Lab card',()=>{
   const grid=html.match(/<div class="practice-grid">(.*?)<\/section>/s)[1];
   assert.deepEqual([...grid.matchAll(/<article class="practice-([\w-]+)"/g)].map(m=>m[1]),['case','awake','lab','testing']);
   const awake=grid.match(/<article class="practice-awake">(.*?)<\/article>/s)[1];
   const lab=grid.match(/<article class="practice-lab">(.*?)<\/article>/s)[1];
-  assert.match(awake,/href="\.\/labs\/awake-sim\.html">Open Awake Mapping Sim<\/a>/);
+  assert.match(awake,/<h3>Awake Mapping Simulator<\/h3>/);
+  assert.match(awake,/href="\.\/labs\/awake-sim\.html">Open the Awake Mapping Simulator<\/a>/);
   assert.match(awake,/Educational draft, not a clinical tool\./);
   assert.match(lab,/href="\.\/mips\.html"/);
   assert.doesNotMatch(grid,/\sstyle\s*=/i);
 });
 
-test('Awake Mapping Sim drawer footer shares the landing source and feedback links',async()=>{
+test('Awake Mapping Simulator drawer footer shares the landing source and feedback links',async()=>{
   const path='labs/awake-sim.html';
   const sim=await expandHtmlIncludes(viewer,await readFile(new URL(`../../viewer/${path}`,import.meta.url),'utf8'),path);
   const termsLinks=page=>[...page.match(/<div class="foot-terms">(.*?)<\/footer>/s)[1].matchAll(/href="([^"]+)"/g)].map(m=>m[1]);

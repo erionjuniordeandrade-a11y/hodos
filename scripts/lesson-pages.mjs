@@ -1,5 +1,6 @@
 import {LESSONS,SOURCES,REGIONS,sourceIdsForStep,lessonStatusNotice,curriculumStatusNotice} from '../viewer/lesson_content.js';
 import {CURRICULUM,TEACHING_GUIDES} from '../viewer/lesson_briefings.js';
+import {withCurrent} from './site-shell.mjs';
 
 export const SITE_ORIGIN='https://hodosatlas.com';
 const AUTHOR={"@type":'Person',"@id":`${SITE_ORIGIN}/#erion`,name:'Dr. Erion de Andrade',honorificPrefix:'Dr.',jobTitle:'Neurosurgeon',url:'https://www.dreriondeandrade.com.br/'};
@@ -92,10 +93,11 @@ function head({title,description,url,jsonLd,ogType='article',ogImage=`${SITE_ORI
   return `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${text(fullTitle)}</title><meta name="author" content="Dr. Erion de Andrade"><meta name="description" content="${text(meta)}"><link rel="canonical" href="${htmlEscape(url)}"><meta property="og:type" content="${ogType}"><meta property="og:site_name" content="Hodos"><meta property="og:title" content="${text(fullTitle)}"><meta property="og:description" content="${text(meta)}"><meta property="og:url" content="${htmlEscape(url)}"><meta property="og:image" content="${htmlEscape(ogImage)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${text(ogAlt)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${text(fullTitle)}"><meta name="twitter:description" content="${text(meta)}"><meta name="twitter:image" content="${htmlEscape(ogImage)}"><meta name="theme-color" content="#1E2227"><link rel="icon" href="/brand/hodos-favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">${styles.map(style=>`<link rel="stylesheet" href="/${style}">`).join('')}${jsonLdScript(jsonLd)}`;
 }
 
+const CLEAN_PAGES=['atlas','atlas-sources','case-conference','mips','connections','testing','lessons','tracts','practice'];
 function cleanPath(target){
-  if(target==='')return '/';
-  for(const [file,route] of [['index.html','/'],['atlas.html','/atlas'],['atlas-sources.html','/atlas-sources'],['case-conference.html','/case-conference'],['mips.html','/mips'],['connections.html','/connections'],['testing.html','/testing'],['lessons.html','/lessons'],['tracts.html','/tracts']])if(target===file||target.startsWith(`${file}?`)||target.startsWith(`${file}#`))return `${route}${target.slice(file.length)}`;
-  return `/${target}`;
+  const [,name,rest='']=target.match(/^([a-z-]+)\.html([?#].*)?$/)||[];
+  if(name==='index')return `/${rest}`;
+  return CLEAN_PAGES.includes(name)?`/${name}${rest}`:`/${target}`;
 }
 
 export function rootAbsoluteMarkup(markup){
@@ -153,7 +155,7 @@ function indexJSON(ordered){
 
 function indexBody(ordered,draft,headerHTML,footerHTML){
   const description='Browse twenty Hodos lessons in neuroanatomy, from atlas evidence and regional relationships to networks and behaviour.';
-  return page({headHTML:head({title:'Lessons',description,url:`${SITE_ORIGIN}/lessons`,jsonLd:indexJSON(ordered),ogType:'website'}),headerHTML,footerHTML,bodyHTML:`<main id="lessonMain" class="prose lessons-index-page"><div>${breadcrumb([{name:'Hodos',url:'/'},{name:'Lessons'}])}</div><p class="lesson-draft-notice">${text(curriculumStatusNotice(ordered,draft))}</p><h1>Lessons</h1><p class="lesson-summary">A curriculum of relationships for neurosurgical residents. Each lesson moves from a reference view to a question you can explain.</p><ol class="lessons-index-list">${ordered.map((lesson,index)=>`<li><p class="lesson-index-number"><span class="lesson-ordinal">${String(index+1).padStart(2,'0')}</span>${text(lesson.category)} · ${lesson.steps.length} relationships, about ${lesson.minutes} minutes</p><h2><a href="/lessons/${text(lesson.id)}">${text(lesson.title)}</a></h2><p>${text(lesson.summary)}</p><p><a href="/lessons/${text(lesson.id)}">Read the lesson</a></p></li>`).join('')}</ol></main>`});
+  return page({headHTML:head({title:'Lessons',description,url:`${SITE_ORIGIN}/lessons`,jsonLd:indexJSON(ordered),ogType:'website'}),headerHTML,footerHTML,bodyHTML:`<main id="lessonMain" class="prose lessons-index-page"><div>${breadcrumb([{name:'Hodos',url:'/'},{name:'Lessons'}])}</div><p class="lesson-draft-notice">${text(curriculumStatusNotice(ordered,draft))}</p><h1>Lessons</h1><p class="lesson-summary">A curriculum of relationships for neurosurgical residents. Each lesson moves from a reference view to a question you can explain.</p><p class="lessons-start"><a class="start-link" href="/atlas?lesson=evidence-classes">Start lesson 01</a></p><ol class="lessons-index-list">${ordered.map((lesson,index)=>`<li><p class="lesson-index-number"><span class="lesson-ordinal">${String(index+1).padStart(2,'0')}</span>${text(lesson.category)} · ${lesson.steps.length} relationships, about ${lesson.minutes} minutes</p><h2><a href="/lessons/${text(lesson.id)}">${text(lesson.title)}</a></h2><p>${text(lesson.summary)}</p><p><a href="/lessons/${text(lesson.id)}">Read the lesson</a></p></li>`).join('')}</ol></main>`});
 }
 
 export function lessonIdsFromLanding(landingHTML){
@@ -171,7 +173,7 @@ export function generateLessonPages({landingHTML,headerSourceHTML,footerSourceHT
   validateLessonKeys(lessons);
   const ids=lessonIdsInCurriculum(lessons),landingIds=lessonIdsFromLanding(landingHTML);
   if(landingIds.length!==20||ids.length!==20||landingIds.length!==ids.length||landingIds.some(id=>!ids.includes(id)))throw Error(`Landing lesson links do not match the 20 lesson ids: ${landingIds.join(',')}`);
-  const header=rootAbsoluteMarkup(extractSingleElement(headerSourceHTML,'header','atlas-sources header'));
+  const header=rootAbsoluteMarkup(withCurrent(extractSingleElement(headerSourceHTML,'header','atlas-sources header'),'lessons'));
   const footer=rootAbsoluteMarkup(extractSingleElement(footerSourceHTML,'footer','case-conference footer','source-footer'));
   const draft=draftNotice(headerSourceHTML);
   const byId=new Map(lessons.map(lesson=>[lesson.id,lesson]));

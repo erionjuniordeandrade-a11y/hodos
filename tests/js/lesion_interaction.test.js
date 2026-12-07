@@ -1,4 +1,4 @@
-// The lesion lab's interaction decisions (docs/state-machines.md, "Lesion lab"): the pointer state
+// The lesion lab's interaction decisions (docs/state-machines.md, "Lesion Lab"): the pointer state
 // behind the [data-lesion] cursor, what Esc does, and which bundle row the scene lifts. Each is one
 // pure function in lesion_model.js; lesion_lab.js only renders what it returns.
 import test from 'node:test';

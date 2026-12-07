@@ -143,7 +143,7 @@ function renderDetail(protocol) {
       ? el('a', {
           className: 'detail-link',
           href: routeHref('labs/lesion-lab', `hemi=${protocol.hemi === 'R' ? 'R' : 'L'}`),
-          textContent: 'Open in Lesion lab',
+          textContent: 'Open in Lesion Lab',
         })
       : null,
   );
@@ -206,7 +206,7 @@ function renderLookup(mapHemi = null) {
   syncCurrentRow();
   renderDetail(active);
   territoryMap?.update({selectedId: state.selectedId, hemi: mapHemi});
-  const labLink = document.querySelector('.pillar-link[href*="lesion-lab"]');
+  const labLink = document.querySelector('[data-lab-link]');
   if (labLink) {
     const activeHemi = active?.hemi === 'R' ? 'R' : mapHemi === 'R' || state.hemi === 'R' ? 'R' : 'L';
     labLink.href = activeHemi === 'R' ? './labs/lesion-lab.html?hemi=R' : './labs/lesion-lab.html';

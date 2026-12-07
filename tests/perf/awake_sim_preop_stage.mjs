@@ -10,9 +10,9 @@ export async function verifyNavigationAndPreop(page, { base, report, captureWind
     if (res.url().includes('template-t1.bin.gz') && res.status() === 200) loadedT1Gz = true;
   });
 
-  // 1. Navigation from /testing ("Monitoring vs mapping") -> /labs/awake-sim
+  // 1. Navigation from /testing ("Testing Guide") -> /labs/awake-sim
   await page.goto(new URL('/testing', base).href, { waitUntil: 'networkidle' });
-  assert.equal(await page.title(), 'Monitoring vs mapping · Hodos');
+  assert.equal(await page.title(), 'Testing Guide · Hodos');
   const privacyHref = await page.locator('footer a[href*="privacy"]').first().getAttribute('href');
   assert.equal(privacyHref, './atlas-sources#privacy', `Expected clean Privacy link without .html, got ${privacyHref}`);
   const simLink = page.locator('#openAwakeSimBanner, .pillar-link[href*="awake-sim"]').first();
@@ -52,9 +52,7 @@ export async function verifyNavigationAndPreop(page, { base, report, captureWind
   const skipHref = await page.locator('a.skip-link').getAttribute('href');
   assert.match(skipHref, /labs\/awake-sim#simMain$/, `Skip-link must resolve to awake-sim#simMain, got ${skipHref}`);
   const footerText = await page.locator('footer.source-footer').innerText();
-  assert.match(footerText, /2D Testing Map/);
-  assert.match(footerText, /3D Lesion Lab/);
-  assert.match(footerText, /Awake Mapping Sim/);
+  for (const name of ['Testing Guide', 'Lesion Lab', 'Awake Mapping Simulator', '90-Second Puzzles', 'Case Conference', 'MIPS Corridors', 'Connections']) assert(footerText.includes(name), `footer names ${name}`);
 
   const draftStyle = await page.locator('.sim-draft-note').evaluate((el) => {
     const cs = getComputedStyle(el);

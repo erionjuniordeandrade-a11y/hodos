@@ -12,6 +12,7 @@ import {resolveDependency,bundleEntries} from './bundle-esm.mjs';
 
 import {modules,supportingFiles} from './hodos-public-assets.mjs';
 import {addPublicHeaders} from './hodos-public-headers.mjs';
+import {withCurrent} from './site-shell.mjs';
 
 const repoRoot=fileURLToPath(new URL('../',import.meta.url));
 const SITE_ORIGIN='https://hodosatlas.com';
@@ -49,6 +50,7 @@ function publicHTML(html){
   // The landing page is the site root; the atlas lives at /atlas (query strings on lesson links survive).
   html=html.replaceAll('href="./lessons.html"','href="./lessons"');
   html=html.replaceAll('href="./tracts.html"','href="./tracts"');
+  html=html.replaceAll('href="./practice.html"','href="./practice"');
   html=html.replace(/href="\.\/atlas\.html(\?[^"]*)?"/g,(m,q)=>`href="./atlas${q||''}"`).replaceAll('href="./index.html"','href="./"').replace(/href="\.\/atlas-sources\.html(#[^"]*)?"/g,(m,h)=>`href="./atlas-sources${h||''}"`).replaceAll('href="./case-conference.html"','href="./case-conference"');
   html=html.replace('THIRD_PARTY_NOTICES.md in the source checkout','<a href="./THIRD_PARTY_NOTICES.md">Third-party notices and software licenses</a>');
   html=html.replaceAll('href="./mips.html"','href="./mips"');
@@ -136,7 +138,7 @@ export async function buildHodos({root=repoRoot,out=path.join(root,'dist/hodos')
   }
   const reEscape=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
   const processedPages=new Map();
-  for(const name of ['index.html','atlas.html','atlas-sources.html','case-conference.html','mips.html','connections.html','testing.html','labs/lesion-lab.html','labs/awake-sim.html','labs/drills.html']){
+  for(const name of ['index.html','atlas.html','atlas-sources.html','practice.html','case-conference.html','mips.html','connections.html','testing.html','labs/lesion-lab.html','labs/awake-sim.html','labs/drills.html']){
     let html=(await safeRead(viewer,name)).toString();
     html=await expandHtmlIncludes(viewer,html,name);
     html=publicHTML(html);
@@ -176,7 +178,7 @@ export async function buildHodos({root=repoRoot,out=path.join(root,'dist/hodos')
   add('LICENSE',await safeRead(root,'LICENSE'));
   // The 404 page carries the shared header and colophon (same extraction as the lesson pages) so a
   // dead link still offers a way back; Pages keeps serving it with status 404.
-  const notFoundHeader=rootAbsoluteMarkup(extractSingleElement(processedPages.get('atlas-sources.html'),'header','atlas-sources header'));
+  const notFoundHeader=rootAbsoluteMarkup(withCurrent(extractSingleElement(processedPages.get('atlas-sources.html'),'header','atlas-sources header'),null));
   const notFoundFooter=rootAbsoluteMarkup(extractSingleElement(processedPages.get('case-conference.html'),'footer','case-conference footer','source-footer'));
   add('404.html',`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found · Hodos</title><meta name="theme-color" content="#1E2227"><link rel="icon" href="/brand/hodos-favicon.svg"><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/hodos.css"></head><body><a class="skip-link" href="#notFoundMain">Skip to content</a>${notFoundHeader}<main id="notFoundMain" class="prose"><h1>Page not found.</h1><p><a href="/">Return to the anatomy coursebook</a></p></main>${notFoundFooter}</body></html>\n`);
   // Sitemap and robots.txt are generated from the exported files, never hand-maintained: lesson
@@ -190,7 +192,7 @@ export async function buildHodos({root=repoRoot,out=path.join(root,'dist/hodos')
   if(lessonIds.length!==20)throw Error(`Expected exactly 20 lesson ids, found ${lessonIds.length}`);
   const landingLessonIds=lessonIdsFromLanding(processedPages.get('index.html'));
   if(landingLessonIds.length!==20||landingLessonIds.length!==lessonIds.length||landingLessonIds.some(id=>!lessonIds.includes(id)))throw Error(`Landing lesson ids do not match the lesson data: ${landingLessonIds.join(',')}`);
-  const sitemapUrls=[`${SITE_ORIGIN}/`,`${SITE_ORIGIN}/atlas`,`${SITE_ORIGIN}/atlas-sources`,`${SITE_ORIGIN}/case-conference`,`${SITE_ORIGIN}/mips`,`${SITE_ORIGIN}/connections`,`${SITE_ORIGIN}/testing`,`${SITE_ORIGIN}/labs/lesion-lab`,`${SITE_ORIGIN}/labs/awake-sim`,`${SITE_ORIGIN}/labs/drills`,`${SITE_ORIGIN}/lessons`,
+  const sitemapUrls=[`${SITE_ORIGIN}/`,`${SITE_ORIGIN}/atlas`,`${SITE_ORIGIN}/atlas-sources`,`${SITE_ORIGIN}/practice`,`${SITE_ORIGIN}/case-conference`,`${SITE_ORIGIN}/mips`,`${SITE_ORIGIN}/connections`,`${SITE_ORIGIN}/testing`,`${SITE_ORIGIN}/labs/lesion-lab`,`${SITE_ORIGIN}/labs/awake-sim`,`${SITE_ORIGIN}/labs/drills`,`${SITE_ORIGIN}/lessons`,
     ...lessonIds.map(id=>`${SITE_ORIGIN}/lessons/${id}`),
     `${SITE_ORIGIN}/tracts`,
     ...tracts.filter(tractHasEvidence).map(tract=>`${SITE_ORIGIN}/tracts/${tract.slug}`)];
