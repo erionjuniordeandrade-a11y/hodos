@@ -37,13 +37,9 @@ async function completeWalkthrough(page, { base, report }) {
   await page.waitForFunction(() => window.__awakeSimTest?.ready && window.__awakeSimTest?.t1Ready, null, { timeout: 60000 });
   assert.equal(await page.evaluate(() => window.__awakeSimTest.scenarioId), 'left-insular-opercular');
   assert.equal(await page.evaluate(() => window.__awakeSimTest.mode), 'graded');
-  await page.locator('#selectRecommendedBtn').click();
   assert.equal(await page.locator('#modeGraded').getAttribute('aria-pressed'), 'true');
-  const gradedBattery = await page.locator('#batteryTaskList label[data-task-id]')
-    .evaluateAll((labels) => labels.filter((label) => label.querySelector('input')?.checked).map((label) => label.dataset.taskId).sort());
-  const optimalBattery = await page.evaluate(() => window.__awakeSimTest.getScenario().optimal_loadout.slice().sort());
-  assert.deepEqual(gradedBattery, optimalBattery);
-  assert.equal(await page.locator('#startMappingBtn').isDisabled(), false);
+  // Graded mode hides the optimal battery (9027576); the tutorial switches to Practice, where Load Optimal returns.
+  assert.equal(await page.locator('#selectRecommendedBtn').isVisible(), false, 'Load Optimal is hidden in Graded Mode');
 
   await page.locator('#startTutorialBtn').click();
   await waitForStep(page, 'battery');

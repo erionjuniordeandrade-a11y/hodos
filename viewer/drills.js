@@ -5,6 +5,7 @@ import {
   summarizeBenchmark, encodeChallengeUrl, decodeChallengeSearch,
 } from './drills/drills_engine.js';
 import { renderQrSvgMarkup } from './drills/drills_qr.js';
+import { puzzleCountdown } from './drills/drills_timer.js';
 import { buildTractSpatialIndex } from './sim/sim_spatial.js';
 
 // Display names for the depth bands; the keys stay critical/caution/safe for CSS and tests.
@@ -13,7 +14,7 @@ const byId = (id) => document.getElementById(id);
 const ui = {
   prompt: byId('promptPanel'), reveal: byId('revealPanel'), benchmark: byId('benchmarkPanel'),
   switcher: byId('puzzleSwitch'), mode: byId('benchmarkModeBtn'), level: byId('trainingLevelSelect'),
-  title: byId('promptTitle'), kicker: byId('promptKicker'), stem: byId('promptStem'),
+  title: byId('promptTitle'), kicker: byId('promptKicker'), timer: byId('promptTimer'), stem: byId('promptStem'),
   task: byId('promptTask'), ecog: byId('promptEcog'), eor: byId('promptEor'), utterance: byId('promptUtterance'),
   choices: byId('choiceList'), ask: byId('promptAsk'), stageTitle: byId('drillsStageTitle'),
   ecogChip: byId('drillsEcogChip'), legend: byId('drillsLegend'), status: byId('drillsViewStatus'),
@@ -80,18 +81,28 @@ function renderChoices(puzzle) {
     const label = document.createElement('span');
     label.className = 'drills-choice-label';
     label.textContent = choice.label;
-    const detail = document.createElement('span');
-    detail.className = 'drills-choice-detail';
-    detail.textContent = choice.detail;
+    // No per-option rationale before the answer: only the optimal option argued its case, which gave it away (QA 2026-12-07).
     body.append(label);
-    if (state.mode !== 'benchmark') body.append(detail);
     button.append(key, body);
     button.addEventListener('click', () => choose(choice.id));
     ui.choices.append(button);
   });
 }
 
+let promptKey = null;
+let promptStartedAt = 0;
+function tickTimer() {
+  if (!ui.timer || promptKey === null) return;
+  const clock = puzzleCountdown(promptStartedAt, performance.now());
+  if (ui.timer.textContent !== clock.text) ui.timer.textContent = clock.text;
+  ui.timer.dataset.over = String(clock.over);
+}
+setInterval(tickTimer, 250);
+
 function renderPrompt(puzzle) {
+  const key = `${state.mode}:${state.puzzleIndex}`;
+  if (key !== promptKey) { promptKey = key; promptStartedAt = performance.now(); }
+  tickTimer();
   ui.kicker.textContent = `${state.mode === 'benchmark' ? 'Hodos-Bench · blind' : '90-Second Puzzle'} · ${puzzle.number} of 6`;
   ui.title.textContent = state.mode === 'benchmark' ? puzzle.corridor : puzzle.title;
   ui.stem.textContent = puzzle.clinicalPrompt;
@@ -205,7 +216,7 @@ function render(event = null) {
     button.toggleAttribute('data-done', Boolean(state.results[Number(button.dataset.puzzle)]));
   });
   ui.next.textContent = Object.keys(state.results).length === 6 ? 'Review puzzles' : 'Next puzzle →';
-  if (isPrompt) renderPrompt(puzzle);
+  if (isPrompt) renderPrompt(puzzle); else promptKey = null;
   if (isReveal) renderReveal(puzzle);
   if (isSummary) renderBenchmark();
   if (event?.blind && !event.complete) ui.announce.textContent = `Puzzle recorded. Next is puzzle ${puzzle.number}.`;

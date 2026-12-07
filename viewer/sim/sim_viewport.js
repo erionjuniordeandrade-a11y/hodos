@@ -43,6 +43,7 @@ export async function mountSurgicalViewport(container, options = {}) {
     onStimHoldStart = null,
     onStimHoldEnd = null,
     onResectStep = null,
+    onOutsideWindowClick = null,
     onTagClick = null,
     onReady = null,
     onError = null,
@@ -217,7 +218,7 @@ export async function mountSurgicalViewport(container, options = {}) {
       overlays,
       renderNow,
     }),
-    callbacks: { onSurfaceHover, onSurfaceClick, onStimHoldStart, onStimHoldEnd, onResectStep },
+    callbacks: { onSurfaceHover, onSurfaceClick, onStimHoldStart, onStimHoldEnd, onResectStep, onOutsideWindowClick },
   });
 
   function resize() {

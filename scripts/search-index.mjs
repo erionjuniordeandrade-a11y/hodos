@@ -41,7 +41,7 @@ const DEFICIT_RELATED_OVERRIDES = {
 };
 const TRACT_SEARCH_TERMS = {
   AF: ['Broca', 'aphasia', 'afasia', 'fasciculo arqueado'],
-  CST: ['weakness', 'hemiparesis', 'paresis', 'hemiplegia', 'fraqueza', 'hemiparesia', 'trato corticoespinhal'],
+  CST: ['weakness', 'foot drop', 'pe caido', 'hemiparesis', 'paresis', 'hemiplegia', 'fraqueza', 'hemiparesia', 'trato corticoespinhal'],
   OR: ['hemianopia', 'hemianopsia', 'visual field cut', 'radiacao optica', 'alca de meyer'],
   FAT: ['akinetic mutism', 'stuttering', 'mutismo acinetico', 'gagueira', 'trato frontal obliquo'],
   SLF2: ['hemispatial neglect', 'negligencia hemiespacial', 'negligencia'],

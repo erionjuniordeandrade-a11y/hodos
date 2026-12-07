@@ -23,6 +23,10 @@ export function createEventHandlers({
       consoleUi.showAlert('Case closed in Debrief — start a new case or retry to map.', 'info', 3500);
     } else if (event.reason === 'resection_requires_stage_3' || event.reason === 'not_in_subcortical_resection' || event.stage === 'CORTICAL_MAPPING') {
       consoleUi.showAlert('Resection aspirator is locked during Cortical Mapping — advance to Stage 3 (Subcortical Resection) first.', 'info', 3500);
+    } else if (event.reason === 'already_stimulating') {
+      consoleUi.showAlert('Stimulation in progress. Wait for the response window.', 'info', 2000);
+    } else if (event.reason === 'invalid_point3') {
+      consoleUi.showAlert('That point is off the cortical surface. Click the exposed cortex.', 'info', 2500);
     } else if (event.reason === 'not_in_active_surgical_stage') {
       consoleUi.showAlert('Complete Pre-Op Battery selection before stimulating or resecting.', 'info', 3000);
     } else if (event.type === 'TAG_BLOCKED_AD' || event.reason === 'invalid_during_afterdischarge') {

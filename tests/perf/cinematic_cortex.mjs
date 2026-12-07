@@ -1,5 +1,6 @@
 // Cinematic view gate: the Cortex control (Peel | Glass | Solid and one slider). Kept apart from cinematic_view.mjs, which calls it with its page helpers.
 import assert from 'node:assert/strict';
+import {checkKlinglerExit} from './cinematic_klingler.mjs';
 
 const cortex = page => page.evaluate(() => {
   const t = window.__atlasTest, q = new URLSearchParams(location.search), box = document.getElementById('cinematicPeel');
@@ -11,6 +12,7 @@ const cortex = page => page.evaluate(() => {
 });
 
 export async function checkCortexControl({out, open, withTest, ready, litReady, newFrame, canvasPixels, changedPixels, ENTRY, report}) {
+  await checkKlinglerExit({open, withTest, ready, report});
   // Desktop: modes, the slider that follows the mode, 44 px targets, keyboard, the URL.
   const a = await open('cortex');
   await a.page.goto(withTest('/atlas.html'), {waitUntil: 'domcontentloaded'});

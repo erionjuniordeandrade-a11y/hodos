@@ -359,7 +359,7 @@ body[data-mode=lesson] .intro,body[data-mode=recap] .intro,body[data-mode=explor
 .stage-tools>button,.atlas-view-menu>summary{font-size:12px;min-height:32px;padding:7px 9px;border-radius:var(--radius)}
 .atlas-view-menu{position:relative;margin:0}
 .atlas-view-menu>summary{cursor:pointer;list-style:none;border:1px solid var(--stage-line);background:var(--stage-control);color:var(--stage-ink)}
-.atlas-view-menu .views{position:absolute;right:0;top:calc(100% + 8px);z-index:10;width:228px;padding:12px;border:1px solid var(--stage-line);background:var(--stage);display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.atlas-view-menu .views{position:absolute;right:0;top:calc(100% + 8px);z-index:var(--z-dropdown);width:228px;padding:12px;border:1px solid var(--stage-line);background:var(--stage);display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .views button{font-size:12px;min-height:36px;margin:0}
 .scene-readout{position:relative;padding:12px 16px;pointer-events:auto;border-top:1px solid var(--legacy-border-scene);min-height:76px;padding-right:158px}
 .scene-readout h2,body[data-profile=presenter] .scene-readout h2{font-size:19px;line-height:1.3;font-weight:500;margin:4px 0}
@@ -701,7 +701,7 @@ main{padding-top:var(--space-md)}
 #atlasWorkspace,body[data-profile=presenter] #atlasWorkspace{border:0;border-radius:0;background:transparent;overflow:visible;gap:0;grid-template-columns:minmax(0,1fr) clamp(380px,32vw,500px);height:calc(100dvh - 7rem);min-height:480px}
 #atlasWorkspace .atlas-stage{border:1px solid var(--color-rule);border-radius:var(--radius);background:var(--color-stage);grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);min-width:0;scroll-margin-top:5.25rem}
 .stage-head,.scene-readout,#atlasCanvas{min-width:0}
-.stage-head{padding:var(--space-sm) var(--space-md);align-items:center;flex-wrap:nowrap;gap:var(--space-md);z-index:var(--z-raised)}
+.stage-head{padding:var(--space-sm) var(--space-md);align-items:center;flex-wrap:nowrap;gap:var(--space-md);z-index:calc(var(--z-raised) + 1)} /* its menus open above the stage overlays (Klingler HUD, Cortex) */
 .stage-head>div:first-child{min-width:0;flex:1}
 .stage-head p,#sceneOrientation{font:400 var(--text-sm)/1.3 var(--font-body);color:var(--color-muted);margin:0;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Defect fix: below 700px the subhead wraps to two lines instead of truncating with an ellipsis. */

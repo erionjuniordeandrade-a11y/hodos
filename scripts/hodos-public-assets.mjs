@@ -22,7 +22,7 @@ export const modules=[
   'atlas_networks.js','atlas_arterial.js','cortex_wash.js','atlas_workspace.js','atlas_camera_frame.js','atlas_cinematic.js','klingler_dissection.js','atlas_labels.js','atlas_deeplink.js','atlas_slice.js','atlas_slice_panel.js','anatomy_lesson_player.js','anatomy_learning.js','lesson_briefings.js','teachback.js',
   'dissection_references.js','dissection_panel.js','landing.js','lesson_previews.js','quick_search.js','quick_search_match.js',
   'landing_hero.js','hero_atlas.js','hero_atlas_layers.js','hero_atlas_state.js','hero_map_probe.js',
-  'drills.js','drills/drills_data.js','drills/drills_data_b.js','drills/drills_model.js','drills/drills_eval.js','drills/drills_engine.js','drills/drills_qr.js','drills/drills_viewport.js','drills/drills_viewport_tracts.js','drills/drills_viewport_props.js',
+  'drills.js','drills/drills_data.js','drills/drills_data_b.js','drills/drills_model.js','drills/drills_eval.js','drills/drills_engine.js','drills/drills_qr.js','drills/drills_timer.js','drills/drills_viewport.js','drills/drills_viewport_tracts.js','drills/drills_viewport_props.js',
   'sim/pomdp_generator.js','sim/pomdp_oracle.js','sim/pomdp_metrics.js',
   'lesson_scene.js','lesson_content.js','lesson_state.js','lesson_references.js','bundle_picker.js',
   'lessons/resident-anatomy.js','lessons/network-lectures.js','lessons/corpus-callosum.js','lessons/internal-capsule.js','lessons/ventral-stream.js','lessons/brainstem-corridors.js','lessons/limen-crossroads.js','lessons/insular-floor.js','lessons/medial-system.js','lessons/motor-beyond-m1.js','lessons/control-network.js','lessons/reading-route.js','render_pipeline.js','scene_materials.js','lit_streamlines.js','cortex_peel.js',

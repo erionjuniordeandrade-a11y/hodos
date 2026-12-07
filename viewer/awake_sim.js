@@ -248,6 +248,10 @@ async function initViewport() {
         }
         dispatch({ type: 'RESECT_VOXELS', point3: hitInfo.point3, radiusMm: 5 });
       },
+      onOutsideWindowClick() {
+        if (state.stage !== 'CORTICAL_MAPPING' && state.stage !== 'SUBCORTICAL_RESECTION') return;
+        consoleUi.showAlert('Outside the craniotomy. Stimulate inside the exposed window.', 'info', 2500);
+      },
       onSurfaceClick(hitInfo) {
         if (state.tool !== 'tag') return;
         if (state.stage !== 'CORTICAL_MAPPING' && state.stage !== 'SUBCORTICAL_RESECTION') return;
