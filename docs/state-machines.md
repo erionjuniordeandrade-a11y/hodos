@@ -32,7 +32,7 @@ Status values:
 | Decision commit | unanswered, selected, committed (locked) | `case_conference.js`, `case_state.js` `decide` | `[aria-checked]` | Inline |
 | Reference dialog | closed, open (returns focus to its trigger); a link followed inside the frame replaces the frame's page, so it adds no history entry | `case_conference.js`, `case_reference.js` | `dialog[open]` | Inline |
 
-## Lesion lab (`labs/lesion-lab.html`)
+## Lesion Lab (`labs/lesion-lab.html`)
 
 | Machine | States | Module | Agent handle | Status |
 |---|---|---|---|---|
@@ -76,7 +76,7 @@ Status values:
 |---|---|---|---|---|
 | Interactive reference brain | `poster → loading → explore / map`, with `error` on load failure. Explore identifies a bundle. Map It uses the probe location and current to show a simulated DES response. | `hero_atlas_state.js`, `heroTransition`, rendered by `landing_hero.js` | `#heroAtlasWrap[data-hero-state]`, `window.__heroAtlasTest` on loopback | Explicit |
 
-## 90-Sec Surgical Puzzles (`/labs/drills`)
+## 90-Second Puzzles (`/labs/drills`)
 
 | Machine | States | Module | Agent handle | Status |
 |---|---|---|---|---|

@@ -21,6 +21,7 @@ Cloudflare Web Analytics only (cookieless, injected by the host); no other track
 - Lesson workspace (app page): Workbench. The atlas is the frame; the lesson panel is the caption
   column. Small functional headings, one phase tab strip (Orient, Compare, Explain), no cards.
 - Library, connections, MIPS: Index-First or Workbench within the same tokens.
+- Practice (/practice): Index-First. One hairline row per practice tool: its canonical name as the link, one line of purpose, a duration only where the tool states one. No cards, no imagery.
 - Sources and use terms (content page): Long Document. Single column, 62ch measure.
 
 ## Theme (tokens.css)
@@ -67,12 +68,34 @@ Page gutter `clamp(1rem, 3vw, 2.5rem)`. One radius, 2 px. Controls share a 44 px
 - Buttons: active scales to 0.97; disabled uses opacity, cursor and the attribute.
 
 ## CTA voice
-- Primary: film white fill with graphite text, 2 px radius, label ≤ 3 words, never wraps.
+- Primary: film white fill with graphite text, 2 px radius, label ≤ 3 words (Start lesson 01), never wraps.
+- One primary per view: the landing hero pairs Start lesson 01 with the outline Open the atlas.
 - Secondary: hairline outline in `--color-rule-2`, same height.
+
+## Header (every page)
+One header, one height (`--site-header-h`, 3.25rem), one row at every width. Left to right: the
+wordmark and mark; the "Educational draft" badge; the four modes **Lessons, Atlas, Tracts, Practice**;
+**Sources** at the right edge. The markup is written once in `scripts/site-shell.mjs`; pages carry a
+literal copy that `scripts/sync-site-shell.mjs` writes and `tests/js/site_shell.test.js` checks.
+- The current mode carries `aria-current="page"` and a 2 px film white underline. A practice tool
+  marks Practice. The landing page and the 404 mark nothing.
+- The badge is a hairline outline in `--color-rule-2` with film white uppercase text. It links to
+  the draft and use terms (`/atlas-sources#draft`). It never changes colour and never hides.
+- At 760 px and below the modes and Sources fold behind a **Menu** button (a `popover`, no script)
+  so the header stays on one row. Never a second row of links.
+- A practice tool has no sub-navigation. A short "Practice" back link returns to the index.
+- The atlas keeps its own Lessons / Explore switch inside the workspace, not in the header.
+
+## Canonical names
+The interface uses one name per feature. `GLOSSARY.md` ("Canonical interface names") is the
+reference: modes Lessons, Atlas, Tracts, Practice; tools Lesion Lab, Awake Mapping Simulator, Testing
+Guide, 90-Second Puzzles, Case Conference, MIPS Corridors, Connections; page Sources. Header,
+footer, titles, headings, search results and link text all use them. The footer lists the same
+destinations on every page. "Start lesson 01" is the one label for the first lesson.
 
 ## What pages must share
 Wordmark and mark; Archivo; film white links and focus; DEC colours with fixed meanings; CTA
-voice; hairline rows; the footer colophon; the header (wordmark left, a quiet cluster right).
+voice; hairline rows; the footer colophon; the header above; the canonical names.
 
 ## What pages may differ on
 Macrostructure within the family; the presence of the atlas (sources has none); measure.
