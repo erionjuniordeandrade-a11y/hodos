@@ -11,10 +11,6 @@
 /* ---- Slim bar ---- */
 .drills-bar{flex:none;min-height:42px;padding:4px 18px;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-xs) var(--space-md);
   background:var(--color-paper);border-bottom:1px solid var(--color-rule)}
-.drills-pillars{display:flex;gap:var(--space-md)}
-.drills-pillars a{display:inline-flex;align-items:center;min-height:30px;font-size:11px;font-weight:600;color:var(--color-muted);text-decoration:none;border-bottom:2px solid transparent}
-.drills-pillars a:hover{color:var(--color-ink)}
-.drills-pillars a[aria-current=page]{color:var(--color-ink);border-bottom-color:var(--color-ink)}
 .drills-switch{display:inline-flex}
 .drills-switch button{min-width:34px;min-height:30px;padding:0 var(--space-xs);border:1px solid var(--color-rule-2);border-radius:0;margin-left:-1px;
   background:var(--color-control);color:var(--color-muted);font:600 11px/1 var(--font-outlier);cursor:pointer}
@@ -121,9 +117,6 @@
 .drills-field select{min-height:36px;padding:0 var(--space-xs);border:1px solid var(--color-rule-2);border-radius:var(--radius);background:var(--color-control);color:var(--color-ink);font-size:11px}
 .drills-level{min-width:150px;max-width:190px}
 
-.drills-foot{margin-top:auto;padding-top:var(--space-sm);border-top:1px solid var(--color-rule);font-size:10px;line-height:1.5;color:var(--color-muted)}
-.drills-foot p{margin:0 0 4px}
-.drills-foot a{color:var(--color-muted)}
 
 /* Tumor board dialog */
 .drills-dialog{padding:0;border:1px solid var(--color-rule-2);border-radius:var(--radius);background:var(--color-paper);color:var(--color-ink);width:min(420px,92vw);box-shadow:var(--shadow-drawer)}
@@ -152,3 +145,10 @@
 @media(prefers-reduced-motion:reduce){.drills-ecog-chip{animation:none}.drills-bar-track rect{transition:none}}
 @media(forced-colors:active){.drills-choice,.drills-btn{border-color:ButtonText}}
 @media print{.drills-page{height:auto;overflow:visible}.drills-stage,.drills-bar{display:none}.drills-workspace{display:block}.drills-drawer{overflow:visible}}
+
+/* The shared footer sits at the end of the clinical drawer, as in the Awake Mapping Simulator. */
+.drills-drawer>.source-footer{display:block;max-width:none;margin:auto 0 0;flex:none;padding:var(--space-sm) 0 0;border-top:1px solid var(--color-rule);font-size:10px;line-height:1.45}
+.drills-drawer .source-footer>div+div{margin-top:var(--space-sm)}
+.drills-drawer .source-footer .foot-name{font-size:15px}
+.drills-drawer .source-footer .foot-label{font-size:10px}
+.drills-drawer .source-footer a{font-size:10px;white-space:normal}

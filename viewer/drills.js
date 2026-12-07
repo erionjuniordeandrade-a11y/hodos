@@ -92,7 +92,7 @@ function renderChoices(puzzle) {
 }
 
 function renderPrompt(puzzle) {
-  ui.kicker.textContent = `${state.mode === 'benchmark' ? 'Hodos-Bench · blind' : '90-second puzzle'} · ${puzzle.number} of 6`;
+  ui.kicker.textContent = `${state.mode === 'benchmark' ? 'Hodos-Bench · blind' : '90-Second Puzzle'} · ${puzzle.number} of 6`;
   ui.title.textContent = state.mode === 'benchmark' ? puzzle.corridor : puzzle.title;
   ui.stem.textContent = puzzle.clinicalPrompt;
   ui.task.textContent = puzzle.activeTask.replaceAll('_', ' ');

@@ -10,7 +10,7 @@ export async function checkFibreMotion({browser, report, withTest, ready, menu, 
   const mp = await m.newPage(); mp.setDefaultTimeout(60000);
   mp.on('pageerror', e => report.errors.push(`motion: ${e.message}`));
   mp.on('console', msg => { if (msg.type() === 'error') report.errors.push(`motion: console ${msg.text()}`); });
-  await mp.goto(withTest('/atlas.html?tracts=AF_L'), {waitUntil: 'domcontentloaded'});
+  await mp.goto(withTest('/atlas.html?view=layers&tracts=AF_L'), {waitUntil: 'domcontentloaded'});
   await ready(mp);
   await mp.waitForFunction(() => window.__atlasTest.bundles.includes('AF_L'));
   await mp.evaluate(() => document.getElementById('tracePlay').click());
@@ -24,6 +24,10 @@ export async function checkFibreMotion({browser, report, withTest, ready, menu, 
   assert(moving > 0, `control: the fibre clock advances in Explore with Animate on (${moving.toFixed(3)} s over two frames)`);
   await menu(mp, '#atlasCinematic');
   await litReady(mp, ['AF_L']);
+  // The control says why it does nothing: disabled, aria-disabled and a title, with the pressed state off.
+  const lit = await mp.evaluate(() => { const b = document.getElementById('tracePlay'); return {disabled: b.disabled, aria: b.getAttribute('aria-disabled'), pressed: b.getAttribute('aria-pressed'), title: b.title}; });
+  assert.deepEqual([lit.disabled, lit.aria, lit.pressed], [true, 'true', 'false'], `Animate fibre paths is disabled in Cinematic view: ${JSON.stringify(lit)}`);
+  assert.match(lit.title, /Cinematic view/, 'the disabled control carries its reason');
   await mp.waitForTimeout(500);
   const t0 = await mp.evaluate(() => window.__atlasTest.time);
   await mp.waitForTimeout(1500);
@@ -31,6 +35,8 @@ export async function checkFibreMotion({browser, report, withTest, ready, menu, 
   assert.equal(stalled, 0, `the fibre clock stands still while Cinematic view hides the traces (advanced ${stalled.toFixed(3)} s)`);
   await menu(mp, '#atlasCinematic');
   await mp.waitForFunction(() => !window.__atlasTest.cinematic.on);
+  const back = await mp.evaluate(() => { const b = document.getElementById('tracePlay'); return {disabled: b.disabled, aria: b.getAttribute('aria-disabled'), title: b.title}; });
+  assert.deepEqual(back, {disabled: false, aria: 'false', title: ''}, `Animate fibre paths returns after leaving Cinematic view: ${JSON.stringify(back)}`);
   const resumed = await tick();
   assert(resumed > 0, `the animation resumes after leaving Cinematic view (${resumed.toFixed(3)} s over two frames)`);
   report.checks.push(`fibre animation: clock +${moving.toFixed(3)} s in Explore, +${stalled.toFixed(3)} s inside Cinematic view, +${resumed.toFixed(3)} s after exit`);

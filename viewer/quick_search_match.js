@@ -3,6 +3,7 @@ export const QUICK_SEARCH_KINDS = Object.freeze({
   deficit: 'Deficit',
   parcel: 'Parcel',
   lesson: 'Lesson',
+  practice: 'Practice',
 });
 
 export function normalizeQuickSearch(text) {

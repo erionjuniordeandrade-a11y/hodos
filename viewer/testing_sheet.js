@@ -81,8 +81,8 @@ export function renderTestingSheet(
       el(
         'figure',
         {className: 'sheet-snapshot'},
-        el('img', {src: snapshotUrl, alt: '3D Lesion lab snapshot for this testing sheet'}),
-        el('figcaption', {textContent: '3D Lesion lab group-reference view at capture.'}),
+        el('img', {src: snapshotUrl, alt: 'Lesion Lab snapshot for this testing sheet'}),
+        el('figcaption', {textContent: 'Lesion Lab group-reference view at capture.'}),
       ),
     );
   }

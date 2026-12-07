@@ -1,5 +1,6 @@
 // Pure URL grammar for atlas scene links. No DOM or Three.js.
 import {SLICE_AXES} from './atlas_slice.js';
+import {CORTEX_MODES,GLASS_RANGE,INITIAL_CORTEX} from './atlas_cinematic.js';
 
 // Slice drawing field in MNI millimetres, ordered x, y, z.
 export const SLICE_FIELD=[[-76,76],[-112,78],[-74,86]];
@@ -27,10 +28,40 @@ export function cameraFromSearch(value){
   if(Math.hypot(...up)<1e-3)return null;
   if(Math.hypot(camera[0]-target[0],camera[1]-target[1],camera[2]-target[2])<1e-3)return null;
   return {camera,target,up};}
-/** `view=cinematic` while Cinematic view is on, else nothing. */
-export function viewToSearchValue(cinematic){return cinematic?'cinematic':null;}
-/** True only for `view=cinematic`; any other value is ignored. */
-export function viewFromSearch(value){return value==='cinematic';}
+/** `view=cinematic` while Cinematic view is on, `view=layers` once it is off. Writing `layers` (never nothing)
+ * is what keeps an opt-out through a reload, because an absent `view` now means Cinematic view. */
+export function viewToSearchValue(cinematic){return cinematic?'cinematic':'layers';}
+/** Absent or `cinematic` is Cinematic view (the atlas opens lit); `layers`, or any other value, is not. */
+export function viewFromSearch(value){return value==null||value==='cinematic';}
+/** Keys that describe a layered scene (a slice, a parcel, a deep structure, a Klingler step, a wash, a surface level, a tract set,
+ * a camera). When one is present and `view` is absent, the link keeps its own layered scene instead of lighting it: every link
+ * shared before the lit default has `tracts=` and `cam=` and no `view`. Only a bare /atlas or an explicit view=cinematic lights. */
+export const LIT_DEFAULT_BLOCKERS=Object.freeze(['slice','area','deep','dissect','net','art','surface','tracts','cam']);
+/** Whether a boot in Explore opens Cinematic view. An explicit `view` always decides; with none, the atlas opens lit
+ * unless the link names a layered scene or a single hemisphere. `params` is a URLSearchParams. */
+export function bootCinematicFromSearch(params){
+  const view=params.get('view');
+  if(view!==null)return viewFromSearch(view);
+  if(LIT_DEFAULT_BLOCKERS.some(key=>params.has(key)))return false;
+  const hemi=params.get('hemi');
+  return hemi!=='L'&&hemi!=='R';
+}
+
+/** The Cortex look in Cinematic view: `cortex=glass&opacity=22` or `cortex=solid`. Peel is the default, so it writes nothing, and its
+ * percent is not carried (it opens at the same Peel as a first visit). Returns the keys to set, null to delete. */
+export function cortexToSearch(state){
+  if(state?.mode==='glass')return {cortex:'glass',opacity:String(Math.min(GLASS_RANGE.max,Math.max(GLASS_RANGE.min,Math.round(state.glass))))};
+  if(state?.mode==='solid')return {cortex:'solid',opacity:null};
+  return {cortex:null,opacity:null};
+}
+/** Parse `cortex` and `opacity` from URLSearchParams into {mode, glass}. Unknown modes fall back to Peel; an unusable or out of range
+ * opacity falls back to the default or the nearest end. A link never carries the Peel percent, so a load keeps the one in memory. */
+export function cortexFromSearch(params){
+  const raw=params.get('cortex'),mode=CORTEX_MODES.includes(raw)?raw:'peel',base={mode,glass:INITIAL_CORTEX.glass};
+  const text=params.get('opacity'),n=text!==null&&text.trim()!==''?Number(text):NaN;
+  if(mode==='glass'&&Number.isFinite(n))base.glass=Math.min(GLASS_RANGE.max,Math.max(GLASS_RANGE.min,Math.round(n)));
+  return base;
+}
 
 /** Cortical surface slider percent. The default keeps the query clean. */
 export function surfaceToSearchValue(level){

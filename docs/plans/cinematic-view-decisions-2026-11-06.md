@@ -38,3 +38,7 @@ The source prototype is `~/hodos-cinematic-proto/`, which is not a git repo.
 - The GTAOPass class is not vendored yet. New modules must enter the exporter allowlist in `scripts/build-hodos.mjs`.
 - `MAX_BUNDLES` is 12 at `viewer/bundle_picker.js:8`. A Bundle has 54 to 220 Streamlines.
 - On an M5 Max at 1440×900, the prototype's High tier drew 2.14M triangles at a median 25 ms per frame. Fast drew 0.71M triangles at a median 8.4 ms. Nobody has measured it on a phone.
+
+## Amendment 2026-12-07
+
+The owner approved opening plain `/atlas` (no lesson, case or explicit view) in Cinematic view. Decisions 12 and 15 and the first constraint change: an absent `view` means Cinematic view; `view=layers` opts out and is written when the view is left; the default set is six Bundles (CST_L, CST_R, AF_L, IFOF_L, UF_L, CC) at Peel 85, shared by plain `/atlas`, `view=cinematic` and the Views menu. A link that names a layered scene stays layered. Lessons keep their own scenes.

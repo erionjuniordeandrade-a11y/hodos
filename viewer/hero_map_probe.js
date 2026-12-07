@@ -144,7 +144,7 @@ function link(tract) {
     awakeSimHref: SIM_HREF,
     lessonHref: tract?.lessonHref ?? lesson('language-networks'),
     href: tract && tract.eloquent ? SIM_HREF : tract?.lessonHref ?? SIM_HREF,
-    label: tract && tract.eloquent ? 'Rehearse this site in the Awake Mapping Sim' : 'Read the lesson',
+    label: tract && tract.eloquent ? 'Rehearse this site in the Awake Mapping Simulator' : 'Read the lesson',
   };
 }
 

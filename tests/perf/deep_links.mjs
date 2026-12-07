@@ -34,8 +34,9 @@ const withTest = (path) => new URL(`${path}${path.includes('?') ? '&' : '?'}test
 
 try {
   // 1. Pick two bundles through the chips, orbit, wait for rest, round-trip the URL.
+  // view=layers: plain /atlas opens lit with six Bundles already picked, and this section picks from an empty layered scene.
   const a = await open({width: 1440, height: 900}, 'orbit');
-  await a.page.goto(withTest('/atlas.html'), {waitUntil: 'domcontentloaded'});
+  await a.page.goto(withTest('/atlas.html?view=layers'), {waitUntil: 'domcontentloaded'});
   await ready(a.page);
   await a.page.locator('#openAtlasTools').click(); // chips live in the Layers drawer
   for (const id of BUNDLES) await a.page.locator(`#pathwayGroups .bundle-chip[data-bundle="${id}"]`).click();
@@ -58,6 +59,7 @@ try {
   const q = new URL(url).searchParams;
   assert.equal(q.get('tracts'), BUNDLES.join(','), `tracts param keeps pick order: ${url}`);
   assert.equal(q.get('cam')?.split(',').length, 9, `cam param has 9 numbers: ${url}`);
+  assert.equal(q.get('view'), 'layers', `the opt-out survives in the URL, so a reload stays layered: ${url}`);
   assert.deepEqual(first.bundles, BUNDLES, 'first page selection order');
   await a.page.goto('about:blank', {timeout: 120000}); // software-GL teardown of a loaded scene is slow // a same-URL goto would not reload
   await a.page.goto(url, {waitUntil: 'domcontentloaded'});
@@ -67,20 +69,37 @@ try {
   const second = await snap(a.page);
   report.roundTrip = {url, first, second};
   assert.deepEqual(second.bundles, first.bundles, 'reloaded selection is the same bundles in the same order');
+  assert.equal(await a.page.evaluate(() => window.__atlasTest.cinematic.on), false, 'a reload of a view=layers link stays layered');
   assert(near(second.camera, first.camera), `camera position within 0.5: ${first.camera} vs ${second.camera}`);
   assert(near(second.target, first.target), `camera target within 0.5: ${first.target} vs ${second.target}`);
   report.checks.push(`round trip: ${BUNDLES.join(',')} and camera restored from ${url}`);
   await a.context.close();
 
-  // 2. Garbage params: clean console, no bundles.
+  // 2. Garbage params: clean console. In the layered view they select nothing; on the lit default they fall back to the default set.
   const g = await open({width: 1440, height: 900}, 'garbage');
-  await g.page.goto(withTest('/atlas.html?tracts=NOPE,,&cam=1,2,x'), {waitUntil: 'domcontentloaded'});
+  await g.page.goto(withTest('/atlas.html?view=layers&tracts=NOPE,,&cam=1,2,x'), {waitUntil: 'domcontentloaded'});
   await ready(g.page);
   const gs = await snap(g.page);
   assert.deepEqual(gs.bundles, [], 'garbage tracts select nothing');
   assert.deepEqual(gs.sceneBundles, [], 'garbage tracts load nothing');
   report.checks.push('garbage tracts/cam ignored without errors');
   await g.context.close();
+  const gl = await open({width: 1440, height: 900}, 'garbage lit'); // an explicit view=cinematic: a bare tracts=/cam= link stays layered
+  await gl.page.goto(withTest('/atlas.html?view=cinematic&tracts=NOPE,,&cam=1,2,x'), {waitUntil: 'domcontentloaded'});
+  await ready(gl.page);
+  await gl.page.waitForFunction(() => window.__atlasTest.cinematic.litStreamlines.length === 6);
+  assert.deepEqual((await snap(gl.page)).bundles, ['CST_L', 'CST_R', 'AF_L', 'IFOF_L', 'UF_L', 'CC'], 'garbage tracts on the lit default fall back to the six default Bundles');
+  report.checks.push('garbage tracts on the lit default: six default Bundles');
+  await gl.context.close();
+
+  // An old shared link (profile, hemi, cam, tracts and no view) stays layered with its own Bundle, as before the lit default.
+  const old = await open({width: 1440, height: 900}, 'old shared link');
+  await old.page.goto(withTest('/atlas.html?profile=teaching&hemi=both&cam=-273.9,-77.7,51.3,-1.4,-17.7,2.3,0,0,1&tracts=AF_L'), {waitUntil: 'domcontentloaded'});
+  await ready(old.page);
+  assert.equal(await old.page.evaluate(() => window.__atlasTest.cinematic.on), false, 'an old shared link opens layered');
+  assert.deepEqual((await snap(old.page)).bundles, ['AF_L'], 'an old shared link keeps its own Bundle');
+  report.checks.push('old shared link (tracts=AF_L, no view): layered, AF_L only');
+  await old.context.close();
 
   // 3. lesson wins over tracts/cam.
   const l = await open({width: 1440, height: 900}, 'lesson');

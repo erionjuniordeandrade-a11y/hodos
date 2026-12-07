@@ -21,12 +21,6 @@ const previews = [
     previewHeading: 'From lateral to medial frontal cortex',
     lessonHeading: 'Connect lateral and medial frontal references',
   },
-  {
-    lesson: 'default-mode-network',
-    dialog: 'preview-default-mode-network',
-    previewHeading: 'A network across separated territories',
-    lessonHeading: 'Find a distributed network across the medial and lateral surfaces',
-  },
 ];
 
 const report = {url: landing, previews: [], mobile: [], fallbacks: [], errors: []};

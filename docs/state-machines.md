@@ -18,7 +18,9 @@ Status values:
 | History restore (popstate) | same Reading (fragment-only entry), changed Reading | `atlas_app.js` popstate handler; the Reading comparison uses `lessonStateFromSearch` | URL | Inline |
 | Workspace mode | library, lesson, recap, explore; expanded; drawer docked / open / closed (a docked drawer cannot collapse) | `atlas_workspace.js`: `WORKSPACE_MODES`, `DRAWER_STATES`, `workspaceTransition`, `drawerOf` | `body[data-mode]`, `body[data-expanded]`, `body[data-drawer]`, `__atlasTest.workspace` | Explicit |
 | Lesson scene ownership | free, lesson authored, inspecting a target, free inspection, lecture comparison, case marker | `atlas_app.js` `applyStep`, `inspectLessonTarget`, `compareLecture`, `pauseForExploration`, `restoreExploration` | `#lessonSceneStatus`, `#explorationStatus` | Inline |
-| Cinematic view | off, on (Peel level, ghost); while on, the Peel owns the surface level and the fibre animation stops | `atlas_app.js` `setCinematic`, scene `setCinematic`; `atlas_cinematic.js`: `surfaceOwner`, `revealedSurfaceLevel`, `fibreMotion` | `#atlasCinematic[aria-pressed]`, `__atlasTest.cinematic` | Explicit |
+| Cinematic view | off, on (Peel level, ghost); while on, the Peel owns the surface level and the fibre animation stops, and Animate fibre paths is disabled with a reason. Explore opens **on** (Peel 85, six default Bundles): `view` absent or `cinematic` is on, `view=layers` is the opt-out, and a link that names a layered scene (`slice`, `area`, `deep`, `dissect`, `net`, `art`, `surface`, `tracts`, `cam`, one hemisphere) stays off, so every link shared before the lit default stays layered; a case link never writes `view`; a lesson URL carries no `tracts` or `cam`. A lesson, a case or a Klingler step turns it off while it owns the scene. Leaving it brings the lit default back unless the learner opted out (Views menu off, a slice, `view=layers`, a layered link). | `atlas_app.js` `setCinematic`, `relightExplore`, `restoreExploration`, scene `setCinematic`; `atlas_deeplink.js`: `viewToSearchValue`, `viewFromSearch`, `bootCinematicFromSearch`, `LIT_DEFAULT_BLOCKERS`; `atlas_cinematic.js`: `surfaceOwner`, `revealedSurfaceLevel`, `fibreMotion`, `fibreControl`, `exploreWantsLit`, `BOOT_PEEL`; `bundle_picker.js`: `CINEMATIC_BUNDLES` | `#atlasCinematic[aria-pressed]`, URL `view=cinematic\|layers`, `#tracePlay[aria-disabled]`, `__atlasTest.cinematic` | Explicit |
+| Cortex look | Peel, Glass, Solid; one level per mode (Peel percent, default 85; Glass opacity 4 to 70 percent, default 22; Solid has none); the phone disclosure open or folded. Peel dissolves the cortex, Glass is Peel 100 plus the translucent cortex twin drawn through the Layers context-material path (fibres lit, no shadow or AO from the glass, parcels still pickable), Solid is Peel 0. The mode and the Glass opacity ride the URL as `cortex=glass&opacity=22` or `cortex=solid`; Peel writes nothing and its percent is never written. `view=layers` and lesson scenes ignore and drop both keys. | `atlas_cinematic.js`: `CORTEX_MODES`, `GLASS_RANGE`, `INITIAL_CORTEX`, `cortexTransition`, `cortexLook`, `cortexSummary`; `atlas_deeplink.js`: `cortexToSearch`, `cortexFromSearch`; `atlas_app.js` `paintCortex`, `sendCortex` | `#cinematicPeel[data-cortex][data-open]`, `[data-cortex-mode][aria-pressed]`, `#cortexToggle[aria-expanded]`, `__atlasTest.cortex` | Explicit |
+| Dissections panel | closed, gallery, viewing one plate (stacked on the gallery). Esc steps back one level. With an inspected tract or parcel the plates a lesson relationship cites for it come first; with none, or with none cited, all five are listed and the note says which. | `dissection_panel.js`: `PANEL_STATES`, `panelTransition`, `dissectionLinks`, `citationsFor`, `panelContent` | `dialog[data-dissection-panel]`, `#openDissections`, `__atlasTest.dissectionPanel` | Explicit |
 | Camera framing | auto-framed, authored, flight-pending, user-moved; any camera input (pointer, touch, wheel, keys) cancels a pending flight | `atlas_camera_frame.js`: `CAMERA_FRAMES`, `cameraFrameTransition`, `refitsOnLoad`, `framesFocus`, `holdsView` | `__atlasTest.render.cameraFrame` = the state name | Explicit |
 | Slice panel | closed, open (axis, keep, crosshair); template idle / loading / ready / error | `atlas_slice_panel.js` | `__atlasTest.slicePanel` | Inline |
 | Atlas loading | loading, ready, failed; context lost | `atlas_app.js`, `atlas_scene.js` | `__atlasTest.ready`, `#atlasLoading` | Inline |
@@ -32,7 +34,7 @@ Status values:
 | Decision commit | unanswered, selected, committed (locked) | `case_conference.js`, `case_state.js` `decide` | `[aria-checked]` | Inline |
 | Reference dialog | closed, open (returns focus to its trigger); a link followed inside the frame replaces the frame's page, so it adds no history entry | `case_conference.js`, `case_reference.js` | `dialog[open]` | Inline |
 
-## Lesion lab (`labs/lesion-lab.html`)
+## Lesion Lab (`labs/lesion-lab.html`)
 
 | Machine | States | Module | Agent handle | Status |
 |---|---|---|---|---|
@@ -76,7 +78,7 @@ Status values:
 |---|---|---|---|---|
 | Interactive reference brain | `poster → loading → explore / map`, with `error` on load failure. Explore identifies a bundle. Map It uses the probe location and current to show a simulated DES response. | `hero_atlas_state.js`, `heroTransition`, rendered by `landing_hero.js` | `#heroAtlasWrap[data-hero-state]`, `window.__heroAtlasTest` on loopback | Explicit |
 
-## 90-Sec Surgical Puzzles (`/labs/drills`)
+## 90-Second Puzzles (`/labs/drills`)
 
 | Machine | States | Module | Agent handle | Status |
 |---|---|---|---|---|

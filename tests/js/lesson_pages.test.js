@@ -7,6 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {buildHodos} from '../../scripts/build-hodos.mjs';
 import {LESSONS,SOURCES,sourceIdsForStep} from '../../viewer/lesson_content.js';
 import {extractSingleElement,rootAbsoluteMarkup,validateLessonKeys} from '../../scripts/lesson-pages.mjs';
+import {withCurrent} from '../../scripts/site-shell.mjs';
 
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const escapeHTML=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -83,11 +84,12 @@ test('generated shell, CSP surface and JSON-LD stay static and source-derived',a
   const out=path.join(temp,'site');
   await buildHodos({root,out});
   const sources=await read(out,'atlas-sources.html'),caseConference=await read(out,'case-conference.html');
-  const expectedHeader=rootAbsoluteMarkup(extractSingleElement(sources,'header','atlas-sources header'));
+  const expectedHeader=rootAbsoluteMarkup(withCurrent(extractSingleElement(sources,'header','atlas-sources header'),'lessons'));
   const expectedFooter=rootAbsoluteMarkup(extractSingleElement(caseConference,'footer','case-conference footer','source-footer'));
   for(const name of ['lessons.html',...LESSONS.map(lesson=>`lessons/${lesson.id}.html`)]){
     const html=await read(out,name);
     assert.equal(extractSingleElement(html,'header',`${name} header`),expectedHeader);
+    assert.equal((extractSingleElement(html,'header',`${name} header`).match(/aria-current="page"/g)||[]).length,1,`${name} marks Lessons as the current mode`);
     assert.equal(extractSingleElement(html,'footer',`${name} footer`,'source-footer'),expectedFooter);
     assert.doesNotMatch(html,/<style\b|\sstyle=/i);
     for(const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){

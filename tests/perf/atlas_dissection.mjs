@@ -3,6 +3,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
 import {LESSONS} from '../../viewer/lesson_content.js';
 import {TEACHING_GUIDES} from '../../viewer/lesson_briefings.js';
+import {checkDissectionPanel} from './atlas_dissection_panel.mjs';
 
 const base=process.argv.find(v=>v.startsWith('--url='))?.slice(6);
 if(!base)throw Error('Pass the isolated atlas --url');
@@ -87,7 +88,8 @@ try{
   assert(await page.locator('.dissection-open').isDisabled());
   await page.locator('#phase-explain').click();await page.locator('#lessonAnswer summary').click();
   assert(await page.locator('#lessonAnswer p').isVisible());
+  report.checks=[];await checkDissectionPanel({context,base,out,report}); // the atlas Dissections button and its panel
   assert.deepEqual(report.errors,[]);assert.deepEqual(report.requests,[]);assert.deepEqual(report.external,[]);
   await context.close();
 }finally{await browser.close();await writeFile(`${out}/report.json`,JSON.stringify(report,null,2)+'\n');}
-console.log(`PASS: ${report.plates.length} references, ${report.layouts.length} layouts, keyboard/focus, phase isolation, unchanged scenes, missing-image recovery`);
+console.log(`${report.checks.join('\n')}\nPASS: ${report.plates.length} references, ${report.layouts.length} layouts, keyboard/focus, phase isolation, unchanged scenes, missing-image recovery`);

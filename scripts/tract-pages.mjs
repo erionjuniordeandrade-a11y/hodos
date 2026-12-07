@@ -1,4 +1,5 @@
 import {SITE_ORIGIN, extractSingleElement, rootAbsoluteMarkup} from './lesson-pages.mjs';
+import {withCurrent} from './site-shell.mjs';
 import {TESTING_MODES} from '../viewer/testing_protocol_data.js';
 import {TRACT_GROUPS, tractAtlasURL, tractSlug} from './tract-data-projection.mjs';
 
@@ -24,7 +25,7 @@ const notice = '<p class="lesson-draft-notice">Educational draft, not a clinical
 const credit = '<p class="tract-credit">HCP1065 population-average tractography · ' +
   link('https://doi.org/10.1038/s41467-022-32595-4', 'Yeh 2022') + ' · ' +
   link('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0') + ' · ' +
-  link('/atlas-sources', 'Atlas sources and use terms') + '</p>';
+  link('/atlas-sources', 'Sources and use terms') + '</p>';
 
 export function tractHasEvidence(tract) {
   return [tract.connections, tract.functions, tract.deficits, tract.monitoring, tract.models,
@@ -116,15 +117,15 @@ function protocol(protocol) {
     tasks('Monitoring tasks', protocol.monitoringTasks, 'No monitoring tasks listed in this protocol.') +
     field('Execution', protocol.execution) + field('Error or warning signature', protocol.errorSignature) +
     field('Blind spot', protocol.blindSpot) + '<p class="tract-source">' + testingSources(protocol.sources) + '</p>' +
-    '<p>' + link(testingGuideURL(protocol), 'Open this protocol in the Awake Testing Guide') + '</p></article>';
+    '<p>' + link(testingGuideURL(protocol), 'Open this protocol in the Testing Guide') + '</p></article>';
 }
 
 function actions(tract) {
   const guide = testingGuideURL(tract.protocols.length === 1 ? tract.protocols[0] : null);
   return '<nav class="tract-links" aria-label="Tract tools">' +
     link(tractAtlasURL(tract.bundleIds), 'Open in 3D Atlas', 'lesson-primary-link') +
-    link('/labs/lesion-lab', 'Lesion Lab') + link(guide, 'Awake Testing Guide') +
-    link('/labs/awake-sim', 'Awake Mapping Sim') + '</nav>';
+    link('/labs/lesion-lab', 'Lesion Lab') + link(guide, 'Testing Guide') +
+    link('/labs/awake-sim', 'Awake Mapping Simulator') + '</nav>';
 }
 
 const groupDec = group => group === 'Association' ? 'association'
@@ -187,7 +188,7 @@ function indexBody(tracts) {
 }
 
 export function generateTractPages({tracts, headerSourceHTML, footerSourceHTML}) {
-  const header = rootAbsoluteMarkup(extractSingleElement(headerSourceHTML, 'header', 'atlas-sources header'));
+  const header = rootAbsoluteMarkup(withCurrent(extractSingleElement(headerSourceHTML, 'header', 'atlas-sources header'), 'tracts'));
   const footer = rootAbsoluteMarkup(extractSingleElement(footerSourceHTML, 'footer', 'case-conference footer', 'source-footer'));
   const pages = new Map([['tracts.html', page({
     title: 'Tracts', description: 'Browse HCP1065 white matter tracts and Hodos teaching references.',

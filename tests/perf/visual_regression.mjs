@@ -34,7 +34,7 @@ try{
       // The parcel scene arrives through the URL the atlas itself writes on pick; the area
       // select lives in a collapsed tools panel and is not a supported test surface.
       const route=name==='mips-default'?'/mips.html?test=1':name==='atlas-parcel'?'/atlas.html?test=1&area=147&areaHemi=L'
-        :name==='atlas-cinematic'?'/atlas.html?test=1&view=cinematic':'/atlas.html?test=1';
+        :name==='atlas-cinematic'?'/atlas.html?test=1&view=cinematic':name==='atlas-bundle'?'/atlas.html?test=1&view=layers':'/atlas.html?test=1';
       const response=await page.goto(new URL(route,base).href,{waitUntil:'domcontentloaded'});
       assert.equal(response?.status(),200,`${name}: served page`);
       if(name==='mips-default'){
@@ -56,9 +56,10 @@ try{
         // The URL-restored parcel is selected before `ready` fires, so its frame is already counted;
         // only the bundle toggle happens after `ready` and must produce a new frame.
         if(name==='atlas-bundle')await page.waitForFunction(previous=>window.__atlasTest?.frames>previous,frames);
-        // Cinematic view from the URL: the 12 entry Bundles arrive by range request, then draw as Lit streamlines.
-        if(name==='atlas-cinematic'){
-          await page.waitForFunction(()=>window.__atlasTest?.cinematic?.litStreamlines?.length===12);
+        // The atlas opens lit: plain /atlas (atlas-default) and the explicit view=cinematic link both draw the 6 default Bundles as Lit
+        // streamlines once they arrive by range request. atlas-bundle and the hover check pass view=layers to keep the layered cortex.
+        if(name==='atlas-cinematic'||name==='atlas-default'){
+          await page.waitForFunction(()=>window.__atlasTest?.cinematic?.litStreamlines?.length===6);
           const lit=await page.evaluate(()=>window.__atlasTest.frames);
           await page.waitForFunction(previous=>{document.dispatchEvent(new Event('visibilitychange'));return window.__atlasTest.frames>previous;},lit,{polling:100});
         }
@@ -87,7 +88,7 @@ try{
     const page=await hoverContext.newPage();page.setDefaultTimeout(45000);
     page.on('pageerror',error=>report.errors.push(`hover: ${error.message}`));
     page.on('console',message=>{if(message.type()==='error')report.errors.push(`hover: ${message.text()}`);});
-    await page.goto(new URL('/atlas.html?test=1',base).href,{waitUntil:'domcontentloaded'});
+    await page.goto(new URL('/atlas.html?test=1&view=layers',base).href,{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.__atlasTest?.ready);
     const frames=await page.evaluate(()=>window.__atlasTest.frames);
     await page.evaluate(()=>window.__atlasTest.togglePathway('AF_L'));

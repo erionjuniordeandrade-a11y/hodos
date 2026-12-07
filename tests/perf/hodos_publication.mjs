@@ -36,7 +36,8 @@ try{
   const sitemapLocs=[...await sitemap.text().then(text=>text.matchAll(/<loc>([^<]+)<\/loc>/g))].map(match=>{const url=new URL(match[1]);return url.pathname+url.search;});
   const atlasTracts=JSON.parse(await readFile(new URL('../../viewer/atlas/tracts.json',import.meta.url),'utf8'));
   const indexedTracts=projectTracts(atlasTracts).filter(tractHasEvidence);
-  assert.equal(sitemapLocs.length,32+indexedTracts.length);
+  assert.equal(sitemapLocs.length,33+indexedTracts.length);
+  assert(sitemapLocs.includes('/practice'));
   assert(sitemapLocs.includes('/tracts'));
   assert.deepEqual(sitemapLocs.filter(pathname=>pathname.startsWith('/tracts/')).sort(),
     indexedTracts.map(tract=>'/tracts/'+tract.slug).sort());
@@ -83,7 +84,8 @@ try{
     const img=document.querySelector('[data-hero] img');
     return img?.complete&&img.naturalWidth>0;
   });
-  assert.equal(await page.locator('#open').getAttribute('href'),'./atlas?lesson=motor-cst');
+  assert.equal(await page.locator('#open').getAttribute('href'),'./atlas?lesson=evidence-classes');
+  assert.equal(await page.locator('#open').innerText(),'Start lesson 01');
   const lessonLinks=await page.locator('[data-lessons] a').evaluateAll(links=>links.map(a=>new URL(a.href).searchParams.get('lesson')));
   assert.deepEqual([...lessonLinks].sort(),[...LESSONS].map(lesson=>lesson.id).sort(),'Landing links one lesson each; display order is the landing\'s own');
   assert.equal(new Set(await page.locator('a[href*="?lesson="]').evaluateAll(as=>as.map(a=>new URL(a.href).searchParams.get('lesson')))).size,20);
@@ -164,6 +166,40 @@ try{
     await page.screenshot({path:`${out}/hodos-${viewport.width}.png`,fullPage:true});
     report.layouts.push(viewport);
   }
+  // One header on every page: same height, one row (wordmark, badge, modes, Sources at 1440; wordmark, badge, Menu at 390), no overflow.
+  const headerRoutes=['/','/atlas','/lessons','/lessons/motor-cst','/tracts','/tracts/af','/practice','/testing','/labs/lesion-lab','/labs/awake-sim','/labs/drills','/case-conference','/mips','/connections','/atlas-sources'];
+  report.headers=[];
+  for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+    await page.setViewportSize(viewport);
+    const heights=new Set();
+    for(const route of headerRoutes){
+      await page.goto(new URL(route,base).href,{waitUntil:'domcontentloaded'});
+      const m=await page.evaluate(()=>{
+        const header=document.querySelector('.studio-header'),rect=el=>el.getBoundingClientRect();
+        const visible=[...header.querySelectorAll('a,button')].filter(el=>el.offsetParent!==null&&rect(el).width>0);
+        const links=[...header.querySelectorAll('nav a')].filter(a=>a.offsetParent!==null);
+        return {height:Math.round(rect(header).height),tops:new Set(visible.map(el=>Math.round(rect(el).top+rect(el).height/2))).size,
+          labels:links.map(a=>a.textContent.trim()),current:[...header.querySelectorAll('[aria-current]')].map(a=>a.textContent.trim()),
+          badge:header.querySelector('.draft-badge')?.textContent.trim(),badgeHref:header.querySelector('.draft-badge')?.getAttribute('href'),
+          sourcesRight:header.querySelector('.header-sources')?rect(header.querySelector('.header-sources')).right:null,
+          overflow:document.documentElement.scrollWidth-innerWidth,menu:getComputedStyle(header.querySelector('.menu-button')).display!=='none'};
+      });
+      heights.add(m.height);
+      assert.equal(m.tops,1,`${route} ${viewport.width}: header controls share one row ${JSON.stringify(m)}`);
+      assert(m.overflow<=1,`${route} ${viewport.width}: no horizontal overflow ${JSON.stringify(m)}`);
+      assert.equal(m.badge,'Educational draft');assert.match(m.badgeHref,/atlas-sources#draft$/);
+      if(viewport.width>=1440){assert.deepEqual(m.labels,['Lessons','Atlas','Tracts','Practice']);assert(m.sourcesRight>=viewport.width-60,`${route}: Sources sits at the right`);}
+      else assert(m.menu,`${route}: phones fold the modes behind Menu`);
+      report.headers.push({route,viewport:viewport.width,height:m.height,current:m.current});
+    }
+    assert.equal(heights.size,1,`header height is identical on every page at ${viewport.width}: ${[...heights]}`);
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(new URL('/practice',base).href);
+  await page.locator('.menu-button').click();
+  assert.deepEqual(await page.locator('#siteMenu a').allInnerTexts(),['Lessons','Atlas','Tracts','Practice','Sources']);
+  assert.equal(await page.locator('#siteMenu a[aria-current="page"]').innerText(),'Practice');
+  report.checks.push('one shared header on 15 routes at 1440 and 390 with one height, one row, a Menu on phones');
   await page.setViewportSize({width:1440,height:900});
   await page.goto(new URL('/lessons',base).href);
   assert.equal(await page.title(),'Lessons · Hodos');
@@ -180,12 +216,12 @@ try{
   assert.equal(await page.getByRole('link',{name:'Third-party notices and software licenses'}).getAttribute('href'),'./THIRD_PARTY_NOTICES.md');
   await page.screenshot({path:`${out}/sources.png`,fullPage:true});
   await page.goto(new URL('/testing',base).href);
-  assert.equal(await page.title(),'Monitoring vs mapping · Hodos');
-  assert.equal(await page.locator('h1').innerText(),'How to test it. Monitoring vs mapping.');
-  assert.equal(await page.locator('a[aria-label="90-Sec Surgical Puzzles"]').getAttribute('href'),'./labs/drills');
+  assert.equal(await page.title(),'Testing Guide · Hodos');
+  assert.equal(await page.locator('h1').innerText(),'How to test it. Monitoring or mapping.');
+  assert.equal(await page.locator('footer a[href="./labs/drills"]').first().getAttribute('href'),'./labs/drills');
   const drillsPage=await get('/labs/drills');
   assert.equal(drillsPage.status(),200);
-  assert.match(await drillsPage.text(),/<title>90-second surgical puzzles · Hodos<\/title>/);
+  assert.match(await drillsPage.text(),/<title>90-Second Puzzles · Hodos<\/title>/);
   assert.deepEqual(report.errors,[]);
   assert.deepEqual(report.failedRequests,[]);
   // build-hodos.mjs already permits Pages' auto-injected Cloudflare analytics.

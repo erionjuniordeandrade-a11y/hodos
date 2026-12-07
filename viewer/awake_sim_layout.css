@@ -40,8 +40,6 @@ body[data-stage=PREOP_BATTERY] #patientPanel,body[data-stage=PREOP_BATTERY] #sti
 @media (min-width:861px) and (max-width:1023px){
   .sim-mode-bar{padding-inline:12px}
   .sim-mode-row{gap:8px}
-  .sim-pillar-group{gap:8px}
-  .sim-pillar-link{font-size:10px}
   .sim-case-controls{gap:5px;flex:0 1 auto}
   .sim-case-controls>.sim-inline-label{font-size:10px}
   .sim-case-controls>.sim-select{width:136px;max-width:136px;flex:0 1 136px}

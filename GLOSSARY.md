@@ -1,6 +1,6 @@
 # Hodos
 
-Hodos is a public neuroanatomy teaching site. It teaches cortex and white-matter relationships through lessons, a reference 3D atlas, a lesion lab, fictional case conferences and one corridor exercise. It is an educational draft, not a clinical tool.
+Hodos is a public neuroanatomy teaching site. It teaches cortex and white-matter relationships through lessons, a reference 3D atlas, the Lesion Lab, Case Conference practice and the MIPS Corridors exercise. It is an educational draft, not a clinical tool.
 
 Each term below carries a `_Seen in_` pointer to one file where the term appears. Pointers locate the term; they do not specify behavior.
 
@@ -86,7 +86,7 @@ _Avoid_: Reference, citation (use Reference only for dissection photographs)
 _Seen in_: `viewer/lesson_references.js`
 
 **Quote**:
-A sentence lifted from a Source to back one statement in the Lesion lab, carrying its PMID, section and a contested flag.
+A sentence lifted from a Source to back one statement in the Lesion Lab, carrying its PMID, section and a contested flag.
 _Avoid_: Excerpt, claim
 _Seen in_: `viewer/lesion_evidence.js`
 
@@ -118,7 +118,7 @@ _Avoid_: Tract group, bundle type
 _Seen in_: `viewer/lesion_model.js`
 
 **Lab group**:
-The three-way class of a Bundle used by the Lesion lab: Association, Projection or Commissural.
+The three-way class of a Bundle used by the Lesion Lab: Association, Projection or Commissural.
 _Avoid_: Bundle category, tract type
 _Seen in_: `viewer/lesion_model.js`
 
@@ -169,6 +169,7 @@ _Seen in_: `viewer/atlas.html`
 
 **Cinematic view**:
 An Atlas view that draws the selected Bundles as Lit streamlines under a peelable cortex, for looking rather than for teaching. It combines with either Study mode or Present mode and adds no Claims.
+Plain Atlas opens in Cinematic view; `view=layers` opens the Layers view instead.
 _Avoid_: Cinematic mode, render mode, beauty mode
 _Seen in_: planned on branch `feat/cinematic-mode`
 
@@ -212,9 +213,9 @@ The free-navigation entry into the Atlas from a Lesson, after which the learner 
 _Avoid_: Free mode, sandbox
 _Seen in_: `viewer/anatomy_lesson_player.js`
 
-### Lesion lab
+### Lesion Lab
 
-**Lesion lab**:
+**Lesion Lab**:
 The exercise in which a learner places a sphere in the Atlas and reads which sampled Streamlines it cuts and what the literature says about them.
 _Avoid_: Lesion simulator, lesion planner, resection tool
 _Seen in_: `viewer/lesion_lab.js`
@@ -235,29 +236,29 @@ _Avoid_: Buffer, safety margin, resection margin
 _Seen in_: `viewer/lesion_model.js`
 
 **Lesion story**:
-The plain-language summary the Lesion lab composes from the cut counts and the matching Quotes.
+The plain-language summary the Lesion Lab composes from the cut counts and the matching Quotes.
 _Avoid_: Report, result text, interpretation
 _Seen in_: `viewer/lesion_story.js`
 
 **Territory preset**:
-A named surgical territory in the Lesion lab (such as `Left SMA` or `Right parietal`) that places the Lesion at verified group-atlas coordinates and selects a default Test lens. Displayed under "Surgical territories".
+A named surgical territory in the Lesion Lab (such as `Left SMA` or `Right parietal`) that places the Lesion at verified group-atlas coordinates and selects a default Test lens. Displayed under "Surgical territories".
 _Avoid_: Tumor territory, tumor preset, pathology location
 _Seen in_: `viewer/testing_presets_data.js`
 
 **Test lens**:
-A visual filter in the Lesion lab that dims Cut Bundles interrogated by a chosen intraoperative battery (`Asleep MEP`, `Awake naming`, `Tailored`) while keeping non-interrogated Cut Bundles bright. Dimming means interrogated, never spared.
+A visual filter in the Lesion Lab that dims Cut Bundles interrogated by a chosen intraoperative battery (`Asleep MEP`, `Awake naming`, `Tailored`) while keeping non-interrogated Cut Bundles bright. Dimming means interrogated, never spared.
 _Avoid_: Coverage filter, safety lens, protected view
 _Seen in_: `viewer/lesion_lab.js`
 
 ### Intraoperative testing
 
-**Testing guide**:
+**Testing Guide**:
 The `/testing` destination comparing intraoperative monitoring and mapping across white-matter pathways and cortical territories. It is an educational draft, not an institutional protocol.
 _Avoid_: Protocol manual, clinical guideline
 _Seen in_: `viewer/testing.html`
 
 **Testing card**:
-One anatomical entry in the Testing guide pairing a Structure with its primary testing mode, focal mapping tasks, continuous monitoring tasks, error signature, false-reassurance trap, and verified Sources.
+One anatomical entry in the Testing Guide pairing a Structure with its primary testing mode, focal mapping tasks, continuous monitoring tasks, error signature, false-reassurance trap, and verified Sources.
 _Avoid_: Protocol, testing protocol, target protocol
 _Seen in_: `viewer/testing_targets_data.js`
 
@@ -287,19 +288,19 @@ _Avoid_: Unmapped bundle, safe bundle
 _Seen in_: `viewer/testing_model.js`
 
 **Battery builder**:
-The interactive task-selection rehearsal in the Lesion lab where a learner toggles intraoperative mapping and monitoring tasks and observes which Cut Bundles dim as Interrogated and which remain Blind spots.
+The interactive task-selection rehearsal in the Lesion Lab where a learner toggles intraoperative mapping and monitoring tasks and observes which Cut Bundles dim as Interrogated and which remain Blind spots.
 _Avoid_: Protocol builder, surgical planner
 _Seen in_: `viewer/lesion_lab.js`, `viewer/testing_lens_model.js`
 
 **Testing sheet**:
-A printable, shareable summary generated from a Lesion lab position or Testing card listing focal mapping tasks, continuous monitoring tasks, blind spots, untestable pathways, and verified Sources, stamped as a group-reference educational draft with no patient fields.
+A printable, shareable summary generated from a Lesion Lab position or Testing card listing focal mapping tasks, continuous monitoring tasks, blind spots, untestable pathways, and verified Sources, stamped as a group-reference educational draft with no patient fields.
 _Avoid_: Operative plan, clinical order sheet, patient chart
 _Seen in_: `viewer/testing.html`, `viewer/labs/lesion-lab.html`, `viewer/testing_sheet.js`
 
 ### Case Conference
 
 **Case Conference**:
-The practice exercise in which a senior resident rehearses an anatomical interpretation of a fictional glioma case and compares it with an expert debrief.
+The practice tool in which a senior resident rehearses an anatomical interpretation of a fictional glioma case and compares it with an expert debrief.
 _Avoid_: Case study, quiz, simulation, MDT
 _Seen in_: `viewer/case_conference.js`
 
@@ -342,7 +343,7 @@ _Seen in_: `viewer/mips_content.js`
 
 **Target**:
 The one fictional point (centre and radius) that both MIPS corridors aim at.
-_Avoid_: Lesion (used in the Lesion lab), tumour
+_Avoid_: Lesion (used in the Lesion Lab), tumour
 _Seen in_: `viewer/mips_content.js`
 
 **Corridor**:
@@ -367,9 +368,33 @@ One immutable exported build in `dist/hodos/` with a file allowlist and content 
 _Avoid_: Deploy (a deploy publishes a Release), bundle (reserved for white matter), artifact
 _Seen in_: `scripts/build-hodos.mjs`
 
+## Canonical interface names
+
+The only names interface text may use for the four modes, the practice tools and the Sources page: header, titles, headings, breadcrumbs, footers, search results and link text. No tool has a short label; add one here first, only if a measured layout needs it. Language terms below keep their meanings.
+
+| Name | Kind | Route | Replaces |
+|---|---|---|---|
+| Lessons | Mode | `/lessons` | Learn, Atlas & lessons |
+| Atlas | Mode | `/atlas` | Explore (as a site-nav item) |
+| Tracts | Mode | `/tracts` | Tract Sheets (as a nav item) |
+| Practice | Mode | `/practice` | Lesion & testing, Labs |
+| Lesion Lab | Practice tool | `/labs/lesion-lab` | Lesion lab, 3D Lesion Lab |
+| Awake Mapping Simulator | Practice tool | `/labs/awake-sim` | Awake Sim, Awake Mapping Sim |
+| Testing Guide | Practice tool | `/testing` | Monitoring vs mapping, 2D Map, Awake Testing Guide |
+| 90-Second Puzzles | Practice tool | `/labs/drills` | 90-Sec Puzzles, 90s, Surgical Puzzles |
+| Case Conference | Practice tool | `/case-conference` | Cases |
+| MIPS Corridors | Practice tool | `/mips` | MIPS, MIPS concepts, MIPS exercise |
+| Connections | Practice tool | `/connections` | Connections graph |
+| Sources | Page | `/atlas-sources` | Atlas sources and use terms (nav label) |
+
+- **Educational draft**: the badge in every header; it links to `/atlas-sources#draft`.
+- **Start lesson 01**: the one label for the entry to Lesson 01 (`/atlas?lesson=evidence-classes`) on the landing page, the lessons index and the Atlas library.
+- **Practice** breadcrumb: the back link from a practice tool to `/practice`. Tools have no sub-navigation.
+- Below 760 px the header shows a **Menu** button for Lessons, Atlas, Tracts, Practice and Sources.
+
 ## Open questions
 
 1. **Phase vs Stage vs Step.** The MIPS exercise uses Phase, Case Conference uses Stage, Lessons use Step, and all three are ordered screens. Should one word cover them? Lessons also have a Lesson phase inside each Step (`viewer/lesson_state.js`).
 2. **Relationship counts and "lesson" counts.** `README.md` says 10 lessons and 58 relationships; `CLAUDE.md` says 14 lessons and 85 relationships. Which count is current, and does a Relationship mean a graph row or a lesson-cited pair?
 3. **Teach-back vs "Explain it".** The code and tests say teachback; the interface says "Explain it", and the MIPS Phase called "explain" is a different thing. What is the canonical name for the learner-explains exercise?
-4. **Lesion vs Target vs Case lesion.** Three illustrative spheres share one shape but have three names across the Lesion lab, MIPS and Case Conference. Are they one concept?
+4. **Lesion vs Target vs Case lesion.** Three illustrative spheres share one shape but have three names across the Lesion Lab, MIPS Corridors and Case Conference. Are they one concept?

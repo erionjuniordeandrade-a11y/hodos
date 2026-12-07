@@ -1,6 +1,7 @@
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SURFACE_OWNERS,surfaceOwner,revealedSurfaceLevel,fibreMotion} from '../../viewer/atlas_cinematic.js';
+import {SURFACE_OWNERS,surfaceOwner,revealedSurfaceLevel,fibreMotion,fibreControl,BOOT_PEEL,exploreWantsLit} from '../../viewer/atlas_cinematic.js';
 
 test('cinematic: the Peel owns the surface in Cinematic view, the Layers slider otherwise',()=>{
   assert.deepEqual([...SURFACE_OWNERS],['layers','peel']);
@@ -30,4 +31,37 @@ test('cinematic: no fibre-animation work while the traces are hidden; it resumes
   assert.equal(fibreMotion({...base,cinematic:true}),false,'Cinematic view hides the traces: nothing animates');
   assert.equal(fibreMotion({...base,cinematic:false}),true,'leaving Cinematic view resumes the animation');
   assert.equal(fibreMotion({...base,cinematic:true,reducedMotion:true}),false);
+});
+// Animate fibre paths does nothing while the Lit streamlines hide the traces, so the control says so.
+test('cinematic: Animate fibre paths is disabled with a reason while Cinematic view is on',()=>{
+  const base={profile:'teaching',reducedMotion:false,cinematic:false};
+  assert.deepEqual(fibreControl(base),{enabled:true,reason:''});
+  const lit=fibreControl({...base,cinematic:true});
+  assert.equal(lit.enabled,false);assert.match(lit.reason,/Cinematic view/);assert.match(lit.reason,/Turn Cinematic view off/);
+  assert.equal(fibreControl({...base,profile:'presenter'}).enabled,false);
+  assert.equal(fibreControl({...base,reducedMotion:true}).enabled,false);
+  assert.match(fibreControl({...base,reducedMotion:true}).reason,/Reduced motion/);
+  assert.match(fibreControl({...base,profile:'presenter'}).reason,/Present/i);
+  assert.match(fibreControl({...base,profile:'presenter',cinematic:true}).reason,/Present/i,'the profile reason comes first');
+});
+test('cinematic: the Peel slider starts at BOOT_PEEL in atlas.html, so every entry (boot, relight, Views menu) opens at the same Peel',()=>{
+  assert.equal(BOOT_PEEL,85);
+  const html=readFileSync(new URL('../../viewer/atlas.html',import.meta.url),'utf8');
+  assert.match(html,new RegExp(`id="cinematicPeelRange"[^>]*value="${BOOT_PEEL}"`));
+  assert.match(html,new RegExp(`id="cinematicPeelValue"[^>]*>${BOOT_PEEL}%<`));
+});
+test('cinematic: Explore wants the lit default unless the learner opted out or a lesson or dissection owns the scene',()=>{
+  assert.equal(exploreWantsLit(),true);
+  assert.equal(exploreWantsLit({optedOut:true}),false,'view=layers, a slice or the Views menu off');
+  assert.equal(exploreWantsLit({inLesson:true}),false,'a lesson keeps its own scene');
+  assert.equal(exploreWantsLit({dissecting:true}),false,'a Klingler step keeps its own scene');
+  assert.equal(exploreWantsLit({optedOut:false,inLesson:false,dissecting:false}),true,'leaving a lesson brings it back');
+});
+
+test('cinematic: the Cortex control starts as Peel 85, keeps the Peel ids the gates read and offers three pressed-state modes',()=>{
+  const html=readFileSync(new URL('../../viewer/atlas.html',import.meta.url),'utf8');
+  for(const mode of ['peel','glass','solid'])assert.match(html,new RegExp(`<button type="button" data-cortex-mode="${mode}" aria-pressed="${mode==='peel'}">`));
+  assert.match(html,/id="cinematicPeel" class="cinematic-peel cortex-control" data-cortex="peel" role="group" aria-label="Cortex" hidden/);
+  assert.match(html,/id="cortexToggle"[^>]*aria-expanded="false"/);
+  assert.match(html,/id="openDissections" type="button" aria-haspopup="dialog">Dissections<\/button>/);
 });

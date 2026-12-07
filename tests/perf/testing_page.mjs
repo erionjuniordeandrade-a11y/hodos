@@ -172,8 +172,8 @@ try {
   await page.keyboard.press('Enter');
   assert.equal(await page.evaluate(() => window.__testingTest.selectedId), 'ctx-ifg-left');
 
-  const labSwitchHref = await page.locator('.pillar-link[href*="lesion-lab"]').getAttribute('href');
-  assert(labSwitchHref, '3D Lesion Lab switcher link present on /testing');
+  const labSwitchHref = await page.locator('[data-lab-link]').getAttribute('href');
+  assert(labSwitchHref, 'Lesion Lab link present on /testing');
   await page.locator('#openTestingSheet').click();
   await page.locator('#testingSheetDialog[open]').waitFor({state: 'visible'});
   assert.match(await page.locator('#testingSheetDialog [data-sheet-watermark]').innerText(), /Group reference.*Educational draft/);
