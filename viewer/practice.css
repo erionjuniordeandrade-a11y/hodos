@@ -1,12 +1,12 @@
 /* Practice index: Index-First rows (name, one-line purpose, duration), hairline rules, no cards. */
 .practice-page{max-width:var(--measure)}
-.practice-page h1{margin-bottom:var(--space-md);font-size:clamp(1.9rem,2vw + 1rem,3rem)}
-.practice-lede{color:var(--color-muted)}
+.practice-page h1{margin-bottom:var(--space-md);font-size:clamp(1.9rem,2vw + 1rem,3rem);text-wrap:balance}
+.practice-lede{color:var(--color-muted);text-wrap:pretty}
 .practice-index{list-style:none;padding:0;margin:var(--space-xl) 0 0}
 .practice-index>li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-2xs) var(--space-lg);align-items:baseline;padding:var(--space-md) 0;border-top:1px solid var(--color-rule)}
 .practice-index>li:last-child{border-bottom:1px solid var(--color-rule)}
 .practice-index h2{grid-column:1;margin:0;font-size:var(--text-lg)}
 .practice-index h2 a{display:inline-flex;align-items:center;min-height:var(--control-height);color:var(--color-ink)}
-.practice-index p{grid-column:1;margin:0;color:var(--color-muted)}
-.practice-index .practice-duration{grid-column:2;grid-row:1;font:400 var(--text-sm)/1.3 var(--font-outlier);white-space:nowrap}
+.practice-index p{grid-column:1;margin:0;color:var(--color-muted);text-wrap:pretty}
+.practice-index .practice-duration{grid-column:2;grid-row:1;font:400 var(--text-sm)/1.3 var(--font-outlier);font-variant-numeric:tabular-nums;white-space:nowrap}
 @media(max-width:520px){.practice-index>li{grid-template-columns:minmax(0,1fr)}.practice-index .practice-duration{grid-column:1;grid-row:auto}}
