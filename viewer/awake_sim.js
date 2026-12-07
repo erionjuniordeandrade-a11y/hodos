@@ -214,15 +214,16 @@ async function initViewport() {
       },
       onStimHoldStart(hitInfo) {
         if (state.stage !== 'CORTICAL_MAPPING' && state.stage !== 'SUBCORTICAL_RESECTION') return;
-        activeHoldStartMs = performance.now();
         const mode = consoleUi.getDeliveryMode();
-        dispatch({
+        const { event } = dispatch({
           type: 'START_STIMULATION',
           point3: hitInfo.point3,
           durationSec: mode === 'hold' ? 0.5 : consoleUi.getPresetDuration(),
           surface: getEffectiveSurface(hitInfo),
           gyrusId: hitInfo.gyrusKey || hitInfo.gyrusId || null,
         });
+        if (!event.ok) return;
+        activeHoldStartMs = performance.now();
         if (mode === 'hold') consoleUi.setHoldTimer(true, 0);
       },
       onStimHoldEnd(hitInfo) {
@@ -251,6 +252,10 @@ async function initViewport() {
       onOutsideWindowClick() {
         if (state.stage !== 'CORTICAL_MAPPING' && state.stage !== 'SUBCORTICAL_RESECTION') return;
         consoleUi.showAlert('Outside the craniotomy. Stimulate inside the exposed window.', 'info', 2500);
+      },
+      onMissSurfaceClick() {
+        if (state.stage !== 'CORTICAL_MAPPING' && state.stage !== 'SUBCORTICAL_RESECTION') return;
+        consoleUi.showAlert('Click directly on exposed cortex inside the craniotomy window.', 'info', 2500);
       },
       onSurfaceClick(hitInfo) {
         if (state.tool !== 'tag') return;

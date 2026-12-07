@@ -57,7 +57,7 @@ A left deep lesion is followed by right face, arm and leg weakness with hemisens
 
 **Claim:** Use five positional parts around the deep grey landmarks: anterior limb, genu, posterior limb, retrolenticular part and sublenticular part. The anterior limb lies between the head of the caudate medially and the lentiform nucleus laterally. The genu is the bend, and the posterior limb lies between the thalamus medially and lentiform nucleus laterally. The retrolenticular part lies behind the lentiform nucleus, while the sublenticular part lies below it and is associated with the anterior optic radiation, including Meyer’s loop, and auditory radiations.
 
-**Observe:** Compare TR_A with CPT_F, CBT with CST, and OR with TR_P. Keep caudate, thalamus, putamen and globus pallidus visible. Treat OR as a visual-radiation reference, not as a layer-specific label for either retrolenticular or sublenticular fibres.
+**Observe:** Compare anterior thalamic radiation (TR_A) with frontal corticopontine (CPT_F), corticobulbar (CBT) with corticospinal (CST), and optic radiation (OR) with posterior thalamic radiation (TR_P). Keep caudate, thalamus, putamen and globus pallidus visible. Treat OR as a visual-radiation reference, not as a layer-specific label for either retrolenticular or sublenticular fibres.
 
 **Anatomy:**
   - The anterior limb, genu, posterior limb, retrolenticular part and sublenticular part are distinct positional descriptions.

@@ -3,6 +3,10 @@
 // Pure browser-native ESM; zero DOM dependencies.
 
 import { normalizePoint3 } from './sim_spatial.js';
+import { DULIP_TASKS } from './sim_dulip.js';
+
+const TASK_DISPLAY_NAMES = new Map(DULIP_TASKS.map((t) => [t.id, t.shortName || t.name]));
+const taskLabel = (id) => (id ? (TASK_DISPLAY_NAMES.get(id) ?? id) : 'none');
 import {
   BIPOLAR_SPHERE_RADIUS_MM,
   SEIZURE_TIME_PENALTY_SEC,
@@ -255,7 +259,7 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
           validTasks: [...(chosen.cfg.validTasks ?? [])],
           expectedDeficitType: chosen.cfg.deficitType ?? 'functional_deficit',
           expectedSymptom: chosen.cfg.symptom ?? `Disruption of ${chosen.tractId}`,
-          reason: `Stimulated ${chosen.cfg.label ?? chosen.tractId} (${Math.round(chosen.hit.fraction * 100)}% streamlines) during incompatible task "${activeTaskId ?? 'none'}"; requires ${chosen.cfg.validTasks.join(' or ')}.`,
+          reason: `Stimulated ${chosen.cfg.label ?? chosen.tractId} (${Math.round(chosen.hit.fraction * 100)}% streamlines) during incompatible task "${taskLabel(activeTaskId)}"; requires ${(chosen.cfg.validTasks ?? []).map(taskLabel).join(' or ')}.`,
         };
       } else {
         // Rule (b): 80-90% deterministic probabilistic reproducibility via seeded Mulberry32 PRNG

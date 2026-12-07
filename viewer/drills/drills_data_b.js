@@ -53,8 +53,8 @@ export const PUZZLE_5 = definePuzzle({
   corridor: 'Left superior frontal / SMA', scenarioId: 'left-sma-frontal', seed: 1105,
   hemisphere: 'L', eorStartPct: 60, activeTask: 'counting', ecogState: 'IDLE',
   patientUtterance: 'I... [no speech for six seconds, limbs strong] ...sorry, I just could not start.',
-  clinicalPrompt: 'At 60% EoR bipolar stimulation elicits initiation arrest (FAT/SMA). Cathodal HF train-of-5 shows no MEP down to 10 mA and the cortical strip dMEP is 100%. What is your plan?',
-  cavityCenter: [-18, -4, 50], cavityRadiusMm: 10, probePoint: [-20.9, 4.6, 47],
+  clinicalPrompt: 'At 60% EoR bipolar stimulation elicits initiation arrest (FAT/SMA). Cathodal HF train-of-5 shows no MEP up to 10 mA and the cortical strip dMEP is 100%. What is your plan?',
+  cavityCenter: [-13, 22, 53], cavityRadiusMm: 10, probePoint: [-15.5, 17.6, 50.8],
   keyTracts: ['FAT_L', 'CST_L', 'CC'], atlasShiftMm: [1.5, -1.0, 0.8], atlasChoiceId: 'B', tags: [],
   sculptor: {
     tractId: 'CST_L', direction: [-0.1, -1, -0.2], boundaryMm: 6, eorPerMm: 1.8, basePermPct: 3, maxPermPct: 70, baseTransPct: 40, maxTransPct: 70,
@@ -66,7 +66,7 @@ export const PUZZLE_5 = definePuzzle({
   },
   choices: [
     { id: 'A', label: 'Continue resecting the infiltrated SMA core and expect transient SMA syndrome',
-      detail: 'No MEP to 10 mA and a stable dMEP argue against a nearby corticospinal tract. SMA syndrome usually recovers.',
+      detail: 'No MEP up to 10 mA and a stable dMEP argue against a nearby corticospinal tract. SMA syndrome usually recovers.',
       eorFinalPct: 85, permanentProbPct: 6, transientProbPct: 70, isOptimal: true, sculptDeltaMm: 3,
       day7Outcome: 'SMA syndrome: initiation arrest, strength intact', month6Outcome: 'About 90% recover by 3-6 months',
       livedPatientSim: 'Day 7: mute and akinetic but strong. Month 6: speaks and moves normally, small fine-motor slowing.',
@@ -111,11 +111,11 @@ export const PUZZLE_6 = definePuzzle({
   },
   choices: [
     { id: 'A', label: 'Trust live subcortical DES over drifted navigation and stop deep resection',
-      detail: 'A crisp, task-matched paraphasia at 3.0 mA beats a pre-op image after 3 mm of shift.',
+      detail: 'A crisp, task-matched paraphasia at 3.0 mA beats a pre-op image: 3 mm of shift plus ~3 mm of bipolar current spread bridges a 6 mm navigated gap.',
       eorFinalPct: 74, permanentProbPct: 5, transientProbPct: 20, isOptimal: true, sculptDeltaMm: 0.5,
       day7Outcome: 'Mild phonemic slips', month6Outcome: 'Normal repetition',
       livedPatientSim: 'Day 7: "That word is hard to say back." Month 6: repeats complex words normally.',
-      teachingTakeaway: 'Brain shift invalidates neuronavigation. The live stimulation map is the ground truth.' },
+      teachingTakeaway: 'Brain shift invalidates neuronavigation: 3 mm of shift plus ~3 mm of spread at 3.0 mA bridges a 6 mm navigated gap. Live stimulation is the ground truth.' },
     { id: 'B', label: 'Trust pre-op DTI and take 5 mm more anteriorly and deeply',
       detail: 'Navigation says the AF is still 6 mm away.',
       eorFinalPct: 80, permanentProbPct: 50, transientProbPct: 25, isOptimal: false, sculptDeltaMm: 5,

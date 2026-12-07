@@ -7,8 +7,8 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 - **Primary question:** Monitoring: Is this pathway still conducting or is systemic physiology stable right now? | Mapping: Is this specific cortical or subcortical point essential for the active task or motor output?
 - **Timing and continuity:** Monitoring: Continuous or frequent surveillance throughout tissue removal. | Mapping: Intermittent focal probe checks at planned entry points and advancing margins.
 - **Spatial resolution:** Monitoring: End-to-end pathway or network level; does not tell you which millimetre of the wall caused a drop. | Mapping: Millimetre to ~5 mm focal interrogation directly ahead of the probe tip.
-- **Typical tools:** Monitoring: TES/DCS-MEP, SSEP, ECoG, and unpaced awake fluency or judgment tasks during resection. | Mapping: LF bipolar DES during <=4 s tasks, HF monopolar train-of-five for CST, and phase reversal for M1.
-- **What a signal means:** Monitoring: Conduction change, vascular stress, retraction, fatigue, or anesthetic/physiological drift. | Mapping: Reproducible task arrest (>=2 to 3 separated trials) or low mA motor proximity.
+- **Typical tools:** Monitoring: TES/DCS-MEP, SSEP, ECoG, and unpaced awake fluency or judgment tasks during resection. | Mapping: LF bipolar DES during ≤ 4 s tasks, HF monopolar train-of-five for CST, and phase reversal for M1.
+- **What a signal means:** Monitoring: Conduction change, vascular stress, retraction, fatigue, or anesthetic/physiological drift. | Mapping: Reproducible task arrest (≥ 2 to 3 separated trials) or low mA motor proximity.
 - **Main blind spot:** Monitoring: Late warning (changes after injury or ischemia begins) and silent to untested non-motor networks. | Mapping: Only the task currently performed is tested; a negative site is conditional on current and baseline.
 - **Immediate operative action:** Monitoring: Pause resection, irrigate, release retraction, raise MAP, check anesthesia/hardware; reverse corridor if persistent. | Mapping: Tag boundary with a sterile ticket, stop advancing along that vector, and redirect the corridor.
 
@@ -17,8 +17,8 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 ### LF bipolar DES (Mapping)
 
 - **Question:** Is this cortical or subcortical point essential for the task performed right now?
-- **Parameters:** 50-60 Hz, 1 ms biphasic pulse, 2-6(-7) mA, 5 mm probe, <=4 s train below after-discharge threshold.
-- **Blind spot:** Protects only the task being tested. Single errors are noise until reproduced >=2-3 times.
+- **Parameters:** 50-60 Hz, 1 ms biphasic pulse, 2-6(-7) mA, 5 mm probe, ≤ 4 s train below after-discharge threshold.
+- **Blind spot:** Protects only the task being tested. Single errors are noise until reproduced ≥ 2-3 times.
 **Sources:**
 - **dulip2015** — De Witte E et al., 2015 · The Dutch Linguistic Intraoperative Protocol (DuLIP) (DOI 10.1016/j.bandl.2014.10.011) — functional_measurement
 - **sanai2008** — Sanai N et al., 2008 · Functional outcome after language mapping for glioma resection (PMID 18172171) — association
@@ -36,7 +36,7 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 ### TES / DCS-MEP (Monitoring)
 
 - **Question:** Is the corticospinal tract still conducting from cortex to muscle?
-- **Parameters:** Stable TIVA baseline; disappearance is the hard sign, sustained >=50% amplitude drop is graded.
+- **Parameters:** Stable TIVA baseline; disappearance is the hard sign, sustained ≥ 50% amplitude drop is graded.
 - **Blind spot:** Misses SMA initiation, non-motor networks, and delayed vascular or venous deficits with preserved MEPs.
 **Sources:**
 - **asnm2013** — Macdonald DB et al., 2013 · ASNM position statement on intraoperative MEP monitoring (PMID 24055297) — conceptual_model
@@ -85,7 +85,7 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 ### Repetition of words
 
 - **Group / mode:** dulip-part-a · Awake mapping (DES)
-- **Domain / timing:** Phonology, <=4 s DES train
+- **Domain / timing:** Phonology, ≤ 4 s DES train
 - **Prompt / protocol:** Repeat 2- or 3-syllable words (clusters and phonemic pairs)
 - **Caveat:** Probes phonological input-output route (left AF and inferior SMG); leaves ventral semantic route untested.
 **Sources:**
@@ -95,7 +95,7 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 ### Reading with phonological odd word out
 
 - **Group / mode:** dulip-part-a · Awake mapping (DES)
-- **Domain / timing:** Phonology, <=4 s DES train
+- **Domain / timing:** Phonology, ≤ 4 s DES train
 - **Prompt / protocol:** Read aloud the non-rhyming word among 4 one-syllable words (25 slides)
 - **Caveat:** DuLIP section 5.3 caveat: transparent rhymes (bal, hal, val, weg) allow visual matching without phonological processing unless orthography is non-transparent or presented auditorily.
 **Sources:**
@@ -105,7 +105,7 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 ### Reading with semantic odd word out
 
 - **Group / mode:** dulip-part-a · Awake mapping (DES)
-- **Domain / timing:** Semantics, <=4 s DES train
+- **Domain / timing:** Semantics, ≤ 4 s DES train
 - **Prompt / protocol:** Read aloud the unrelated word among 4 written nouns (25 items)
 - **Caveat:** Assesses lexical visual reading and semantic judgment across temporal, prefrontal, parietal, occipital cortex and UF, ILF, IFOF.
 **Sources:**
@@ -115,7 +115,7 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 ### Naming with semantic odd picture out
 
 - **Group / mode:** dulip-part-a · Awake mapping (DES)
-- **Domain / timing:** Semantics, <=4 s DES train
+- **Domain / timing:** Semantics, ≤ 4 s DES train
 - **Prompt / protocol:** Name the unrelated drawing among 3 black-and-white pictures (25 items)
 - **Caveat:** Tests non-verbal semantic judgment and naming across temporal/prefrontal regions, IFOF, and ILF without requiring word reading.
 **Sources:**
@@ -125,8 +125,8 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 ### Sentence completion (closed context)
 
 - **Group / mode:** dulip-part-a · Awake mapping (DES)
-- **Domain / timing:** Semantics, <=4 s DES train
-- **Prompt / protocol:** Read stem aloud and add one elicited noun ("The baker sells..." -> bread)
+- **Domain / timing:** Semantics, ≤ 4 s DES train
+- **Prompt / protocol:** Read stem aloud and add one elicited noun ("The baker sells..." → bread)
 - **Caveat:** Measures reading, speech initiation, and constrained lexical production across SMA, Broca area, insula, subcallosal fascicle/FAT, and ILF.
 **Sources:**
 - **dulip2015** — De Witte E et al., 2015 · The Dutch Linguistic Intraoperative Protocol (DuLIP) (DOI 10.1016/j.bandl.2014.10.011) — functional_measurement
@@ -135,7 +135,7 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 ### Verb generation
 
 - **Group / mode:** dulip-part-a · Awake mapping (DES)
-- **Domain / timing:** Syntax, <=4 s DES train
+- **Domain / timing:** Syntax, ≤ 4 s DES train
 - **Prompt / protocol:** Produce a semantically related verb for a presented noun (50 items)
 - **Caveat:** DuLIP section 5.3 notes verb generation blends lexical semantics and syntax; action naming tests grammatical inflection more directly.
 **Sources:**
@@ -145,7 +145,7 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 ### Action naming (3rd person singular)
 
 - **Group / mode:** dulip-part-a · Awake mapping (DES)
-- **Domain / timing:** Syntax, <=4 s DES train
+- **Domain / timing:** Syntax, ≤ 4 s DES train
 - **Prompt / protocol:** Carrier phrase ("The man...") + conjugated finite verb (60 drawings)
 - **Caveat:** Tests person/number verb agreement in Broca area and posterior MFG; carrier phrase separates stimulation seizures from verb anomia.
 **Sources:**
@@ -155,7 +155,7 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 ### Verbal diadochokinesis (DDK)
 
 - **Group / mode:** dulip-part-a · Awake mapping (DES)
-- **Domain / timing:** Articulation, <=4 s DES train
+- **Domain / timing:** Articulation, ≤ 4 s DES train
 - **Prompt / protocol:** Repeat 9 syllable sequences 5x fast (PAF PAF PAF and DAF PAF LAF)
 - **Caveat:** Sensitive to speech-motor planning in IFG, ventral premotor cortex (limited plasticity), anterior insula, SLF, and CST motor speech.
 **Sources:**
@@ -166,7 +166,7 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 ### Object naming (100 drawings)
 
 - **Group / mode:** dulip-part-a · Awake mapping (DES)
-- **Domain / timing:** Naming, <=4 s DES train
+- **Domain / timing:** Naming, ≤ 4 s DES train
 - **Prompt / protocol:** Carrier phrase ("This is a...") + 4 s beep (100 living/non-living drawings)
 - **Caveat:** Carrier phrase separates speech arrest or seizure from pure anomia; intact object naming never excludes reading, action, or initiation deficits.
 **Sources:**
@@ -178,14 +178,14 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 
 - **Group / mode:** dulip-part-b · Awake monitoring (resection)
 - **Domain / timing:** Semantics, Continuous resection monitoring (moved from 4 s DES)
-- **Prompt / protocol:** Add a related word to 2 written nouns (car, bike ... -> bus, 25 items)
+- **Prompt / protocol:** Add a related word to 2 written nouns (car, bike ... → bus, 25 items)
 - **Caveat:** DuLIP section 5.3 caveat: healthy controls scored 83.44% within 4 s due to delayed answers; apply during subcortical IFOF resection rather than 4 s DES.
 **Sources:**
 - **dulip2015** — De Witte E et al., 2015 · The Dutch Linguistic Intraoperative Protocol (DuLIP) (DOI 10.1016/j.bandl.2014.10.011) — functional_measurement
 - **coello2013** — Coello AF et al., 2013 · Selection of intraoperative tasks for awake mapping (DOI 10.3171/2013.6.JNS122470) — conceptual_model
 - **moritz2013** — Moritz-Gasser S et al., 2013 · Mapping multimodal verbal and non-verbal semantic processing (DOI 10.1016/j.neuropsychologia.2013.06.007) — functional_measurement
 
-### Phonological fluency (D, A, T)
+### Phonological fluency (DuLIP: D, A, T; English: F, A, S)
 
 - **Group / mode:** dulip-part-b · Awake monitoring (resection)
 - **Domain / timing:** Phonology, Unpaced (1 min per letter) during resection
@@ -256,7 +256,7 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 ### Automatic speech (counting)
 
 - **Group / mode:** awake-specialized · Awake mapping (DES)
-- **Domain / timing:** Articulation, <=4 s DES train
+- **Domain / timing:** Articulation, ≤ 4 s DES train
 - **Prompt / protocol:** Count 1 to 10 aloud in a steady rhythm
 - **Caveat:** Screens motor-speech output and FAT/SMA initiation arrest; normal counting never clears phonological, semantic, or syntactic cortex.
 **Sources:**
@@ -306,7 +306,7 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 ### Line bisection (spatial attention)
 
 - **Group / mode:** awake-specialized · Awake mapping (DES)
-- **Domain / timing:** Spatial attention, <=4 s DES or rapid trials
+- **Domain / timing:** Spatial attention, ≤ 4 s DES or rapid trials
 - **Prompt / protocol:** Mark midpoint of horizontal lines on tablet or cards
 - **Caveat:** Essential on right parietal / SLF II resections; untested cases risk left spatial neglect.
 **Sources:**
@@ -316,7 +316,7 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 ### Awake reading (orthographic / word-form)
 
 - **Group / mode:** awake-specialized · Awake mapping (DES)
-- **Domain / timing:** Reading, <=4 s DES train
+- **Domain / timing:** Reading, ≤ 4 s DES train
 - **Prompt / protocol:** Read regular and irregular words aloud within 4 s
 - **Caveat:** Object naming can stay intact while left ILF/VOF disconnection causes pure alexia.
 **Sources:**
@@ -326,8 +326,8 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 ### Visual field dual-quadrant task
 
 - **Group / mode:** awake-specialized · Awake mapping (DES)
-- **Domain / timing:** Vision, <=4 s DES train
-- **Prompt / protocol:** Name two items simultaneously (foveal + target quadrant)
+- **Domain / timing:** Vision, ≤ 4 s DES train
+- **Prompt / protocol:** Fixate center and name two pictures placed in diagonally opposite quadrants (target + control quadrant)
 - **Caveat:** Prevents gaze cheating; requires strict fixation and awake patient cooperation.
 **Sources:**
 - **grascombe2012** — Gras-Combe G et al., 2012 · Intraoperative subcortical electrical mapping of optic radiations (DOI 10.3171/2012.6.JNS111981) — functional_measurement
@@ -336,7 +336,7 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 ### Vision-guided reaching (optic ataxia)
 
 - **Group / mode:** awake-specialized · Awake mapping (DES)
-- **Domain / timing:** Visuomotor, <=4 s DES train
+- **Domain / timing:** Visuomotor, ≤ 4 s DES train
 - **Prompt / protocol:** Reach to peripheral visual target with contralateral hand
 - **Caveat:** Probes superior parietal / SLF I visuomotor integration missed by strength testing alone.
 **Sources:**
@@ -345,7 +345,7 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 ### Prosody & emotion recognition
 
 - **Group / mode:** awake-specialized · Awake mapping (DES)
-- **Domain / timing:** Social cognition, <=4 s DES or short block
+- **Domain / timing:** Social cognition, ≤ 4 s DES or short block
 - **Prompt / protocol:** Affective prosody, distant semantic meaning, or emotion from eyes
 - **Caveat:** Right frontoparietal and ventral network functions invisible to standard motor/naming batteries.
 **Sources:**
@@ -355,7 +355,7 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 ### Calculation (simple arithmetic)
 
 - **Group / mode:** awake-specialized · Awake mapping (DES)
-- **Domain / timing:** Calculation, <=4 s DES train
+- **Domain / timing:** Calculation, ≤ 4 s DES train
 - **Prompt / protocol:** Solve single-step arithmetic within 4 s
 - **Caveat:** Probes inferior parietal / angular territory; fails if verbal working memory is overloaded.
 **Sources:**
@@ -368,7 +368,7 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 
 - **Kind / side:** tract (L) · Families: AF · **Mode:** Awake mapping (DES) (Secondary: Awake monitoring (resection))
 - **Mapping tasks:** Repetition of words, Reading with phonological odd word out, Object naming (100 drawings)
-- **Monitoring tasks:** Phonological fluency (D, A, T), Phonological sentence judgment
+- **Monitoring tasks:** Phonological fluency (DuLIP: D, A, T; English: F, A, S), Phonological sentence judgment
 - **Execution:** Stimulate the advancing dorsal wall with LF bipolar DES in alternating order using word repetition, phonological odd word out, and naming; monitor auditory phonological judgment during removal.
 - **Error signature:** Phonemic paraphasias, repetition breakdown, or reproducible speech arrest.
 - **Blind spot:** Object naming alone can miss pure phonological/repetition disconnection; asleep MEP/SSEP leaves AF completely blind.
@@ -382,7 +382,7 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 
 - **Kind / side:** tract (R) · Families: AF · **Mode:** Awake mapping (DES) (Secondary: Awake monitoring (resection))
 - **Mapping tasks:** Prosody & emotion recognition, Repetition of words
-- **Monitoring tasks:** Awake double task (motor + language), Phonological fluency (D, A, T)
+- **Monitoring tasks:** Awake double task (motor + language), Phonological fluency (DuLIP: D, A, T; English: F, A, S)
 - **Execution:** Test awake in right-dominant or prosody-at-risk cases with affective prosody, emotion recognition, and repetition checks.
 - **Error signature:** Aprosodia, impaired emotion recognition, or repetition arrest in atypical dominance.
 - **Blind spot:** Assuming left language dominance without checking prosody or atypical right-sided language risk.
@@ -397,8 +397,8 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 - **Kind / side:** tract (L) · Families: IFOF · **Mode:** Awake mapping (DES) (Secondary: Awake monitoring (resection))
 - **Mapping tasks:** Naming with semantic odd picture out, Reading with semantic odd word out, Object naming (100 drawings)
 - **Monitoring tasks:** Semantic association (moved from 4 s DES), Semantic sentence judgment, Semantic fluency (animals and jobs)
-- **Execution:** Map deep insular/temporal stem and frontal opercular floor with <=4 s semantic odd picture/word out and naming; run semantic association and semantic sentence judgment during resection.
-- **Error signature:** Semantic paraphasias or non-verbal semantic selection errors reproduced >=2-3 times.
+- **Execution:** Map deep insular/temporal stem and frontal opercular floor with ≤ 4 s semantic odd picture/word out and naming; run semantic association and semantic sentence judgment during resection.
+- **Error signature:** Semantic paraphasias or non-verbal semantic selection errors reproduced ≥ 2-3 times.
 - **Blind spot:** Using DuLIP semantic association as a 4 s DES test fails due to >4 s normative delays (83.44% accuracy); move it to resection monitoring.
 - **Matching lesson:** ventral-stream
 **Sources:**
@@ -448,11 +448,11 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 - **moritz2013** — Moritz-Gasser S et al., 2013 · Mapping multimodal verbal and non-verbal semantic processing (DOI 10.1016/j.neuropsychologia.2013.06.007) — functional_measurement
 - **duffau2013** — Duffau H, 2013 · Plastic potential of adult cortex vs limited white matter plasticity (DOI 10.1016/j.cortex.2013.08.005) — conceptual_model
 
-### Left frontal aslant tract (FAT / subcallosal)
+### Left frontal aslant tract (FAT)
 
 - **Kind / side:** tract (L) · Families: FAT · **Mode:** Awake mapping (DES) (Secondary: Awake monitoring (resection))
 - **Mapping tasks:** Sentence completion (closed context), Automatic speech (counting), Verb generation
-- **Monitoring tasks:** Phonological fluency (D, A, T), Syntactic fluency (verbs), Sentence completion (broad context), Awake double task (motor + language)
+- **Monitoring tasks:** Phonological fluency (DuLIP: D, A, T; English: F, A, S), Syntactic fluency (verbs), Sentence completion (broad context), Awake double task (motor + language)
 - **Execution:** Test speech initiation with closed sentence completion and counting during DES, and track fluency and broad sentence completion continuously during medial frontal removal.
 - **Error signature:** Stuttering, speech initiation arrest, or loss of spontaneous phrasing with preserved comprehension.
 - **Blind spot:** Asleep TES-MEPs remain completely normal during FAT/SMA injury, and picture naming alone often misses initiation arrest.
@@ -467,7 +467,7 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 
 - **Kind / side:** tract (R) · Families: FAT · **Mode:** Awake monitoring (resection) (Secondary: Awake mapping (DES))
 - **Mapping tasks:** Awake double task (motor + language)
-- **Monitoring tasks:** Awake double task (motor + language), Phonological fluency (D, A, T)
+- **Monitoring tasks:** Awake double task (motor + language), Phonological fluency (DuLIP: D, A, T; English: F, A, S)
 - **Execution:** Monitor bimanual/contralateral motor initiation and executive control with continuous double task during right medial frontal resection.
 - **Error signature:** Slowing of contralateral limb initiation or breakdown under dual-task executive load.
 - **Blind spot:** Preserved asleep MEPs miss right SMA/FAT akinesia and executive initiation deficits.
@@ -495,7 +495,7 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 - **Kind / side:** tract (R) · Families: SLF2 · **Mode:** Awake mapping (DES) (Secondary: Awake monitoring (resection))
 - **Mapping tasks:** Line bisection (spatial attention)
 - **Monitoring tasks:** Awake double task (motor + language)
-- **Execution:** Perform <=4 s DES during repeated line bisection along right middle frontal to angular parietal white matter.
+- **Execution:** Perform ≤ 4 s DES during repeated line bisection along right middle frontal to angular parietal white matter.
 - **Error signature:** Reproducible rightward deviation on horizontal line bisection.
 - **Blind spot:** Treating right hemisphere as non-eloquent under GA risks permanent left hemispatial neglect.
 - **Matching lesson:** attention-networks
@@ -508,7 +508,7 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 
 - **Kind / side:** tract (L) · Families: SLF3 · **Mode:** Awake mapping (DES) (Secondary: Awake monitoring (resection))
 - **Mapping tasks:** Verbal diadochokinesis (DDK), Repetition of words, Automatic speech (counting)
-- **Monitoring tasks:** Phonological fluency (D, A, T), Awake double task (motor + language)
+- **Monitoring tasks:** Phonological fluency (DuLIP: D, A, T; English: F, A, S), Awake double task (motor + language)
 - **Execution:** Map supramarginal to ventral premotor subcortical wall with verbal diadochokinesis, word repetition, and counting.
 - **Error signature:** Dysarthria, anarthria, or articulatory speech arrest.
 - **Blind spot:** Silent pauses without checking tongue/lip movement can confuse articulatory arrest with motor arrest.
@@ -524,8 +524,8 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 - **Mapping tasks:** HF monopolar subcortical threshold, SSEP & central sulcus phase reversal, Verbal diadochokinesis (DDK)
 - **Monitoring tasks:** TES / DCS-MEP monitoring, Awake double task (motor + language)
 - **Execution:** Combine cortical localization (DES or phase reversal) with HF monopolar subcortical threshold probing and continuous TES/DCS-MEP; add DDK/repetition when awake near motor-speech fibers.
-- **Error signature:** Falling subcortical mA threshold into declared stop-band (1-3 mA red zone), sustained >=50% MEP drop/loss, or dysarthria.
-- **Blind spot:** Treating 1 mA = 1 mm as exact, or assuming stable MEPs exclude SMA syndrome and delayed vascular ischemia.
+- **Error signature:** Falling subcortical HF threshold approaching critical limit (≤ 3-5 mA depending on protocol), sustained ≥ 50% MEP drop/loss, or dysarthria.
+- **Blind spot:** Treating 1 mA = 1 mm as exact, or assuming preserved intraoperative MEPs exclude SMA syndrome or delayed postoperative ischemic/edematous deficit.
 - **Matching lesson:** motor-cst
 **Sources:**
 - **seidel2013** — Seidel K et al., 2013 · Subcortical motor mapping thresholds and MEP warning (PMID 23198802) — functional_measurement
@@ -538,7 +538,7 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 
 - **Kind / side:** tract (both) · Families: OR · **Mode:** Awake mapping (DES) (Secondary: Untestable (anatomy only))
 - **Mapping tasks:** Visual field dual-quadrant task
-- **Monitoring tasks:** Awake double task (motor + language)
+- **Monitoring tasks:** None
 - **Execution:** Map awake with dual-quadrant simultaneous visual task when preserving quadrant vision is a surgical priority.
 - **Error signature:** Transient phosphenes, blurring, or shadowing reported in the contralateral visual quadrant.
 - **Blind spot:** Untestable under GA (VEP is unreliable for quadrantanopia); preoperative DTI varies widely on Meyer's loop.
@@ -589,7 +589,7 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 - **Mapping tasks:** Verbal diadochokinesis (DDK), Repetition of words, Verb generation, Action naming (3rd person singular), Object naming (100 drawings)
 - **Monitoring tasks:** Syntactic fluency (verbs), Syntactic sentence judgment
 - **Execution:** Map pars opercularis (44) and triangularis (45) serially with DDK, repetition, verb generation, and action naming; monitor syntax during resection.
-- **Error signature:** Speech arrest, articulatory disruption, grammatical agreement error, or verb/noun anomia reproduced >=2-3 times.
+- **Error signature:** Speech arrest, articulatory disruption, grammatical agreement error, or verb/noun anomia reproduced ≥ 2-3 times.
 - **Blind spot:** Counting alone misses syntactic inflection and lexical selection sites in 45/47l.
 - **Matching lesson:** language-networks
 **Sources:**
@@ -601,7 +601,7 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 
 - **Kind / side:** cortex (L) · Parcels: 55b, IFJa, p9-46v, 8C · **Mode:** Awake mapping (DES) (Secondary: Awake monitoring (resection))
 - **Mapping tasks:** Action naming (3rd person singular), Verb generation, Object naming (100 drawings)
-- **Monitoring tasks:** Phonological fluency (D, A, T), Syntactic fluency (verbs), Awake double task (motor + language)
+- **Monitoring tasks:** Phonological fluency (DuLIP: D, A, T; English: F, A, S), Syntactic fluency (verbs), Awake double task (motor + language)
 - **Execution:** Probe 55b and posterior MFG with action naming (DuLIP Table 3) and verb generation; track phonological/syntactic fluency during resection.
 - **Error signature:** Action-naming block, verb inflection error, or word-finding arrest.
 - **Blind spot:** Preoperative fMRI disagreed with DES in 3 of 4 stimulated DuLIP cases (Roux 2003: 66% correlation); negative fMRI never clears pMFG.
@@ -615,7 +615,7 @@ Guide id: `testing-monitoring-vs-mapping` · Version: 2026-11-25.1 · Review sta
 
 - **Kind / side:** cortex (L) · Parcels: SFL, 6ma, 6mp, SCEF · **Mode:** Awake mapping (DES) (Secondary: Awake monitoring (resection))
 - **Mapping tasks:** Sentence completion (closed context), Automatic speech (counting)
-- **Monitoring tasks:** Sentence completion (broad context), Phonological fluency (D, A, T), Syntactic fluency (verbs), Awake double task (motor + language)
+- **Monitoring tasks:** Sentence completion (broad context), Phonological fluency (DuLIP: D, A, T; English: F, A, S), Syntactic fluency (verbs), Awake double task (motor + language)
 - **Execution:** Map language initiation with closed sentence completion (DuLIP Table 3) and monitor broad completion, verbal fluency, and contralateral movement continuously.
 - **Error signature:** Gradual speech or motor initiation slowdown and dynamic aphasia without primary motor twitches.
 - **Blind spot:** Asleep MEP monitoring misses SMA/pre-SMA initiation deficits completely.
@@ -842,7 +842,7 @@ All 26 anatomical testing cards are projected from HCP S1200/HCP1065 onto intera
 ## Full source list
 
 - **dulip2015** — De Witte E et al., 2015 · The Dutch Linguistic Intraoperative Protocol (DuLIP) (DOI 10.1016/j.bandl.2014.10.011) — functional_measurement
-  - _Scope:_ Standardized on 250 native Dutch-speaking healthy adults (cutoffs at 7th percentile = -1.5 SD clinical and 2nd percentile = -2.0 SD pathological, age 18-54 vs >55 and education <=12 vs >12 y). Norms are Dutch-only; task taxonomy, 4-second DES vs resection-monitoring split, and caveats transfer.
+  - _Scope:_ Standardized on 250 native Dutch-speaking healthy adults (cutoffs at 7th percentile = -1.5 SD clinical and 2nd percentile = -2.0 SD pathological, age 18-54 vs >55 and education ≤ 12 vs >12 y). Norms are Dutch-only; task taxonomy, 4-second DES vs resection-monitoring split, and caveats transfer.
 - **dewitt2012** — De Witt Hamer PC et al., 2012 · Impact of intraoperative stimulation brain mapping on glioma surgery outcome (PMID 22529254) — association
   - _Scope:_ Meta-analysis reporting late severe deficit 3.4% with mapping vs 8.2% without and GTR 75% vs 58%. Observational pooling across cohorts; does not randomize wakefulness against asleep mapping.
 - **sanai2008** — Sanai N et al., 2008 · Functional outcome after language mapping for glioma resection (PMID 18172171) — association

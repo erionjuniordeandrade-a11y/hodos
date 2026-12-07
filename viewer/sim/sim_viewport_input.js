@@ -20,6 +20,7 @@ export function createViewportInput({
     onStimHoldEnd,
     onResectStep,
     onOutsideWindowClick,
+    onMissSurfaceClick,
   } = callbacks;
 
   const ndc = new THREE.Vector2();
@@ -276,6 +277,9 @@ export function createViewportInput({
   function onPointerMove(e) {
     const ctx = getContext();
     if (ctx.disposed) return;
+    if ((stimHoldActive || resectDragActive) && activePointerId != null && e.pointerId != null && activePointerId !== e.pointerId) {
+      return;
+    }
     const hit = hitTestClientXY(e.clientX, e.clientY);
     lastHoverHit = hit;
 
@@ -287,7 +291,13 @@ export function createViewportInput({
       renderer.domElement.style.cursor = ctx.debriefReveal ? 'grab' : 'default';
     }
 
-    if (stimHoldActive && hit && hit.inWindow) {
+    if (outsideDown && (e.pointerId == null || outsideDown.pointerId === e.pointerId)) {
+      outsideDown.maxMoved = Math.max(outsideDown.maxMoved, Math.hypot(e.clientX - outsideDown.x, e.clientY - outsideDown.y));
+    }
+    if (missDown && (e.pointerId == null || missDown.pointerId === e.pointerId)) {
+      missDown.maxMoved = Math.max(missDown.maxMoved, Math.hypot(e.clientX - missDown.x, e.clientY - missDown.y));
+    }
+    if (stimHoldActive && (activePointerId == null || e.pointerId == null || activePointerId === e.pointerId) && hit && hit.inWindow) {
       stimHoldHit = hit;
       ctx.overlays.setFeedbackPoint(hit.point);
     }
@@ -296,13 +306,23 @@ export function createViewportInput({
   }
 
   let outsideDown = null;
+  let missDown = null;
   function onPointerDown(e) {
     const ctx = getContext();
     if (ctx.disposed || e.button !== 0 || e.shiftKey || e.altKey || ctx.debriefReveal) return;
+    // Ignore secondary pointers while a stimulation hold or resection drag is owned by another contact.
+    if ((stimHoldActive || resectDragActive) && activePointerId != null && e.pointerId != null && activePointerId !== e.pointerId) {
+      const secondaryHit = hitTestClientXY(e.clientX, e.clientY);
+      if (secondaryHit && secondaryHit.inWindow && (ctx.activeTool === 'bipolar' || ctx.activeTool === 'monopolar')) {
+        onStimHoldStart?.(secondaryHit);
+      }
+      return;
+    }
     const hit = hitTestClientXY(e.clientX, e.clientY);
     lastHoverHit = hit;
-    // A click (not an orbit drag) on cortex outside the craniotomy says why nothing happened (QA 2026-12-07).
-    outsideDown = hit && !hit.inWindow ? { x: e.clientX, y: e.clientY, hit } : null;
+    // A stationary click (not an orbit drag) outside the craniotomy or off the surface says why nothing happened.
+    outsideDown = hit && !hit.inWindow ? { pointerId: e.pointerId ?? null, x: e.clientX, y: e.clientY, maxMoved: 0, hit } : null;
+    missDown = !hit ? { pointerId: e.pointerId ?? null, x: e.clientX, y: e.clientY, maxMoved: 0 } : null;
     if (!hit || !hit.inWindow) return;
 
     controls.enabled = false;
@@ -338,15 +358,23 @@ export function createViewportInput({
   }
 
   function onPointerUp(e) {
-    releaseCapture();
-    controls.enabled = true;
     const ctx = getContext();
     if (ctx.disposed) return;
-    if (outsideDown) {
-      const moved = Math.hypot(e.clientX - outsideDown.x, e.clientY - outsideDown.y);
+    if (outsideDown && (e.pointerId == null || outsideDown.pointerId === e.pointerId)) {
+      const moved = Math.max(outsideDown.maxMoved, Math.hypot(e.clientX - outsideDown.x, e.clientY - outsideDown.y));
       if (moved < 5) onOutsideWindowClick?.(outsideDown.hit);
       outsideDown = null;
     }
+    if (missDown && (e.pointerId == null || missDown.pointerId === e.pointerId)) {
+      const moved = Math.max(missDown.maxMoved, Math.hypot(e.clientX - missDown.x, e.clientY - missDown.y));
+      if (moved < 5) onMissSurfaceClick?.();
+      missDown = null;
+    }
+
+    // Only the owning pointer may release capture or complete an active stimulation/resection.
+    if (activePointerId != null && e.pointerId != null && activePointerId !== e.pointerId) return;
+    releaseCapture();
+    controls.enabled = true;
 
     if (stimHoldActive) finishStimHold(false);
     if (resectDragActive) {
@@ -371,7 +399,10 @@ export function createViewportInput({
     onSurfaceHover?.(null);
   }
 
-  function onPointerCancel() {
+  function onPointerCancel(e) {
+    if (outsideDown && (!e?.pointerId || outsideDown.pointerId === e.pointerId)) outsideDown = null;
+    if (missDown && (!e?.pointerId || missDown.pointerId === e.pointerId)) missDown = null;
+    if (activePointerId != null && e?.pointerId != null && activePointerId !== e.pointerId) return;
     releaseCapture();
     controls.enabled = true;
     finishStimHold(true);

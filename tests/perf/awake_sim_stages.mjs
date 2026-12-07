@@ -257,12 +257,14 @@ export async function verifyCorticalMapping(page, { report, captureWindowScreens
         if (box && c.x > box.x + 5 && c.x < box.x + box.width - 5 && c.y > box.y + 5 && c.y < box.y + box.height - 5) { pt = c; break; }
       }
     }
-    if (pt) {
-      await page.mouse.click(pt.x, pt.y);
-      const alertText = await page.locator('#simAlertBanner').innerText().catch(() => '');
-      assert.match(alertText, /Outside the craniotomy/, 'A click outside the craniotomy must explain itself');
-      report.checks.push(`outside-window click at ${Math.round(pt.x)},${Math.round(pt.y)}: "${alertText}"`);
-    } else report.checks.push('outside-window click: no projectable point (skipped)');
+    assert(pt, 'Must project at least one outside-craniotomy cortical point for the click feedback gate');
+    const beforeStimCount = await page.evaluate(() => window.__awakeSimTest.getState().stimHistory.length);
+    await page.mouse.click(pt.x, pt.y);
+    const alertText = await page.locator('#simAlertBanner').innerText().catch(() => '');
+    assert.match(alertText, /Outside the craniotomy/, 'A click outside the craniotomy must explain itself');
+    const afterStimCount = await page.evaluate(() => window.__awakeSimTest.getState().stimHistory.length);
+    assert.equal(afterStimCount, beforeStimCount, 'An outside-craniotomy click must not record a stimulation');
+    report.checks.push(`outside-window click at ${Math.round(pt.x)},${Math.round(pt.y)}: "${alertText}"`);
   }
   return { scenario, slf3Site, cstSite };
 }

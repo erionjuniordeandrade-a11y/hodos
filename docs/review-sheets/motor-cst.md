@@ -25,13 +25,13 @@ How can you explain a motor deficit when the area-4 outline is preserved?
 
 ### Step 0: Find the two banks of the central sulcus
 
-**Claim:** Start with a relationship: the precentral gyrus lies anterior to the central sulcus; the postcentral gyrus lies posterior. The atlas labels 4 and 3b help you compare its two banks.
+**Claim:** Start with a relationship: the precentral gyrus lies anterior to the central sulcus; the postcentral gyrus lies posterior. Area 4 occupies the anterior bank, area 3b lies largely inside the posterior sulcal wall, and area 1 caps the exposed postcentral crown.
 
-**Observe:** Use the structure buttons to alternate between 4 and 3b. Rotate slightly toward the vertex and follow their shared central-region relationship; do not try to memorize the parcel outline.
+**Observe:** Use the structure buttons to alternate between 4, 3b and 1. From the lateral view only the upper rim of 3b peeks out of the sulcus while area 1 covers the exposed postcentral crown; switch to the Superior view to look straight down at both sulcal banks together.
 
 **Anatomy:**
   - The central region continues from the lateral gyri onto the medial paracentral lobule.
-  - 6d provides premotor context anterior to the central region. These parcel labels subdivide cortex; they are not names for entire gyri.
+  - 6d provides premotor context anterior to the central region, while area 1 shows the exposed postcentral crown directly behind sulcal-bank area 3b. These parcel labels subdivide cortex; they are not names for entire gyri.
 
 **Surgical:** In a perirolandic discussion, describe both the cortical bank and the white matter beneath it. A gyrus name alone leaves the subcortical relationship unexplained.
 

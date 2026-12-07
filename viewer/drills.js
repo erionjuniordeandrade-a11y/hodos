@@ -6,7 +6,10 @@ import {
 } from './drills/drills_engine.js';
 import { renderQrSvgMarkup } from './drills/drills_qr.js';
 import { puzzleCountdown } from './drills/drills_timer.js';
+import { DULIP_TASKS } from './sim/sim_dulip.js';
 import { buildTractSpatialIndex } from './sim/sim_spatial.js';
+
+const TASK_LABELS = new Map(DULIP_TASKS.map((t) => [t.id, t.shortName || t.name]));
 
 // Display names for the depth bands; the keys stay critical/caution/safe for CSS and tests.
 const RISK_LABELS = { critical: 'Close', caution: 'Intermediate', safe: 'Distant' };
@@ -91,22 +94,36 @@ function renderChoices(puzzle) {
 
 let promptKey = null;
 let promptStartedAt = 0;
+let promptExpiredAnnounced = false;
 function tickTimer() {
-  if (!ui.timer || promptKey === null) return;
+  if (!ui.timer || promptKey === null || state.phase !== 'prompt') return;
   const clock = puzzleCountdown(promptStartedAt, performance.now());
   if (ui.timer.textContent !== clock.text) ui.timer.textContent = clock.text;
   ui.timer.dataset.over = String(clock.over);
+  if (clock.over && !promptExpiredAnnounced) {
+    promptExpiredAnnounced = true;
+    ui.announce.textContent = '90 seconds elapsed.';
+  }
 }
 setInterval(tickTimer, 250);
 
 function renderPrompt(puzzle) {
+  const ready = Boolean(viewport && spatialIndex);
   const key = `${state.mode}:${state.puzzleIndex}`;
-  if (key !== promptKey) { promptKey = key; promptStartedAt = performance.now(); }
+  if (!ready) {
+    promptKey = null;
+    promptExpiredAnnounced = false;
+    if (ui.timer) { ui.timer.textContent = '1:30'; ui.timer.dataset.over = 'false'; }
+  } else if (key !== promptKey) {
+    promptKey = key;
+    promptStartedAt = performance.now();
+    promptExpiredAnnounced = false;
+  }
   tickTimer();
   ui.kicker.textContent = `${state.mode === 'benchmark' ? 'Hodos-Bench · blind' : '90-Second Puzzle'} · ${puzzle.number} of 6`;
   ui.title.textContent = state.mode === 'benchmark' ? puzzle.corridor : puzzle.title;
   ui.stem.textContent = puzzle.clinicalPrompt;
-  ui.task.textContent = puzzle.activeTask.replaceAll('_', ' ');
+  ui.task.textContent = TASK_LABELS.get(puzzle.activeTask) ?? puzzle.activeTask;
   ui.ecog.textContent = puzzle.ecogState === 'AFTERDISCHARGE' ? '3 Hz afterdischarge' : 'No afterdischarge';
   ui.eor.textContent = `${puzzle.eorStartPct}%`;
   ui.utterance.textContent = `Patient: “${puzzle.patientUtterance}”`;

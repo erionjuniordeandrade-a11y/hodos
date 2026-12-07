@@ -4,7 +4,7 @@ export const TESTING_SOURCES = Object.freeze({
     title: 'De Witte E et al., 2015 · The Dutch Linguistic Intraoperative Protocol (DuLIP)',
     url: 'https://doi.org/10.1016/j.bandl.2014.10.011',
     evidenceClass: 'functional_measurement',
-    scope: 'Standardized on 250 native Dutch-speaking healthy adults (cutoffs at 7th percentile = -1.5 SD clinical and 2nd percentile = -2.0 SD pathological, age 18-54 vs >55 and education <=12 vs >12 y). Norms are Dutch-only; task taxonomy, 4-second DES vs resection-monitoring split, and caveats transfer.',
+    scope: 'Standardized on 250 native Dutch-speaking healthy adults (cutoffs at 7th percentile = -1.5 SD clinical and 2nd percentile = -2.0 SD pathological, age 18-54 vs >55 and education ≤ 12 vs >12 y). Norms are Dutch-only; task taxonomy, 4-second DES vs resection-monitoring split, and caveats transfer.',
   }),
   dewitt2012: Object.freeze({
     id: 'dewitt2012',

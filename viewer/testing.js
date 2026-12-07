@@ -230,7 +230,7 @@ function renderComparison() {
 function renderTasks() {
   const columns = [
     {
-      title: 'DuLIP Part A (<=4 s DES)',
+      title: 'DuLIP Part A (≤ 4 s DES)',
       note: 'Timed stimulation trials with carrier phrase and 4 s beep.',
       items: TESTING_TASKS.filter(t => t.group === 'dulip-part-a'),
     },

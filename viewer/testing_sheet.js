@@ -100,7 +100,7 @@ export function renderTestingSheet(
         el(
           'tr',
           {},
-          el('th', {scope: 'col', textContent: 'Map <=4 s DES / HF probe'}),
+          el('th', {scope: 'col', textContent: 'Map ≤ 4 s DES / HF probe'}),
           el('th', {scope: 'col', textContent: 'Monitor continuously'}),
           el('th', {scope: 'col', textContent: thirdColTitle}),
         ),

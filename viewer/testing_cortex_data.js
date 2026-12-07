@@ -11,7 +11,7 @@ export const CORTEX_PROTOCOLS = Object.freeze([
     mappingTasks: Object.freeze(['dulip-ddk', 'dulip-repetition', 'dulip-verb-generation', 'dulip-action-naming', 'dulip-object-naming']),
     monitoringTasks: Object.freeze(['dulip-fluency-syntactic', 'dulip-auditory-syntactic-judgment']),
     execution: 'Map pars opercularis (44) and triangularis (45) serially with DDK, repetition, verb generation, and action naming; monitor syntax during resection.',
-    errorSignature: 'Speech arrest, articulatory disruption, grammatical agreement error, or verb/noun anomia reproduced >=2-3 times.',
+    errorSignature: 'Speech arrest, articulatory disruption, grammatical agreement error, or verb/noun anomia reproduced ≥ 2-3 times.',
     blindSpot: 'Counting alone misses syntactic inflection and lexical selection sites in 45/47l.',
     lessonId: 'language-networks',
     sourceIds: ['dulip2015', 'lubrano2014', 'sanai2008'],
