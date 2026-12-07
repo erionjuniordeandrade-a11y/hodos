@@ -20,6 +20,11 @@ Cloudflare Web Analytics only (cookieless, injected by the host); no other track
   grid, creator and data sections, an inverted closing band, the shared footer.
 - Lesson workspace (app page): Workbench. The atlas is the frame; the lesson panel is the caption
   column. Small functional headings, one phase tab strip (Orient, Compare, Explain), no cards.
+- Atlas library (plain /atlas, no lesson, case or explicit view): opens **lit**, the cinematic direction-colour view of the landing hero. Six
+  bundles (CST_L, CST_R, AF_L, IFOF_L, UF_L, CC) show all three DEC colours at Peel 85, with the legend. Lessons keep their own authored
+  scenes. `view=layers` is the opt-out and is written to the URL when a learner leaves the lit view (an absent `view` means lit); a link that
+  names a layered scene (`slice`, `area`, `deep`, `dissect`, `net`, `art`, `surface`, one hemisphere) stays layered. Animate fibre paths is
+  disabled with a reason while the lit view is on.
 - Library, connections, MIPS: Index-First or Workbench within the same tokens.
 - Practice (/practice): Index-First. One hairline row per practice tool: its canonical name as the link, one line of purpose, a duration only where the tool states one. No cards, no imagery.
 - Sources and use terms (content page): Long Document. Single column, 62ch measure.

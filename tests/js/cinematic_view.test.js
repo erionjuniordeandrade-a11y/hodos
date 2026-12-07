@@ -1,18 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {CINEMATIC_BUNDLES,cinematicEntryBundles,MAX_BUNDLES} from '../../viewer/bundle_picker.js';
+import {CINEMATIC_BUNDLES,DEFAULT_LIT_BUNDLES,cinematicEntryBundles,MAX_BUNDLES} from '../../viewer/bundle_picker.js';
 import {litStreamlineGeometry,litStreamlineIndex,LIT_STREAMLINE_FAST} from '../../viewer/lit_streamlines.js';
 
-test('entry with nothing selected selects the 12 Cinematic Bundles in order',()=>{
-  assert.deepEqual(cinematicEntryBundles([],CINEMATIC_BUNDLES),['CC','CST_L','CST_R','AF_L','AF_R','IFOF_L','IFOF_R','ILF_L','ILF_R','UF_L','UF_R','FAT_L']);
-  assert.equal(CINEMATIC_BUNDLES.length,MAX_BUNDLES);
+test('entry with nothing selected selects the 6 default Bundles, one per direction family or more, in order',()=>{
+  assert.deepEqual(cinematicEntryBundles([],CINEMATIC_BUNDLES),['CST_L','CST_R','AF_L','IFOF_L','UF_L','CC']);
+  assert.equal(CINEMATIC_BUNDLES.length,6);assert(CINEMATIC_BUNDLES.length<=MAX_BUNDLES);
+  assert.deepEqual(DEFAULT_LIT_BUNDLES,CINEMATIC_BUNDLES,'plain /atlas and the Views menu share one entry set');
+});
+test('the default set shows all three Direction colours: left-right, front-back and up-down',()=>{
+  const has=re=>CINEMATIC_BUNDLES.some(id=>re.test(id));
+  assert(has(/^CC$/),'CC runs left-right (red)');assert(has(/^(AF|IFOF|UF)_/),'association bundles run front-back (green)');assert(has(/^CST_/),'CST runs up-down (blue)');
 });
 test('entry leaves an existing selection untouched',()=>{
   const selected=['OR_L'];
   assert.equal(cinematicEntryBundles(selected,CINEMATIC_BUNDLES),selected);
 });
 test('entry drops Bundles the installed atlas does not ship',()=>{
-  assert.deepEqual(cinematicEntryBundles([],['AF_L','CC','NOPE']),['CC','AF_L']);
+  assert.deepEqual(cinematicEntryBundles([],['AF_L','CC','NOPE']),['AF_L','CC']);
 });
 
 // Two straight streamlines of 4 points: one travels left-right (x), one up-down (z).

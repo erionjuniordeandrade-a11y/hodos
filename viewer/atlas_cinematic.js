@@ -15,3 +15,16 @@ export function revealedSurfaceLevel({level,cinematic=false}){
 export function fibreMotion({playing,profile,reducedMotion=false,hidden=false,cinematic=false}){
   return !!playing&&profile==='teaching'&&!reducedMotion&&!hidden&&!cinematic;
 }
+/** The Peel slider's start value (the default in atlas.html). Plain /atlas, view=cinematic, a relight after a lesson and the Views
+ * menu all start there, and a reload of the atlas own URL (which carries cam=) looks like the first visit. */
+export const BOOT_PEEL=85;
+/** State of the "Animate fibre paths" button: enabled only where animation can run, with the reason when it cannot. */
+export function fibreControl({profile,reducedMotion=false,cinematic=false}){
+  if(profile!=='teaching')return {enabled:false,reason:'Present mode shows static reference anatomy.'};
+  if(reducedMotion)return {enabled:false,reason:'Reduced motion keeps fibre paths static.'};
+  if(cinematic)return {enabled:false,reason:'Cinematic view draws static streamlines. Turn Cinematic view off in the Views menu to animate fibre paths.'};
+  return {enabled:true,reason:''};
+}
+/** Whether Explore shows the lit default now. A lesson or a Klingler step owns the scene while it lasts; only the learner's own
+ * opt-out (Views menu off, a slice, view=layers or a layered link) keeps Explore layered once the scene is handed back. */
+export const exploreWantsLit=({optedOut=false,inLesson=false,dissecting=false}={})=>!optedOut&&!inLesson&&!dissecting;

@@ -1,4 +1,4 @@
-// Cinematic view on the built /atlas: entry and exit from the Views menu, the `view=cinematic` URL
+// Cinematic view on the built /atlas: plain /atlas opens lit, the Layers opt-out (`view=layers`), entry and exit from the Views menu, the URL
 // round trip, the entry selection, the slice panel and Lesson Scene exits, hover, Present mode,
 // the Peel slider, the exact cortex restore on exit, the draft notice and credits, and a clean console.
 import assert from 'node:assert/strict';
@@ -7,13 +7,14 @@ import {chromium} from 'playwright';
 import pixelmatch from 'pixelmatch';
 import {PNG} from 'pngjs';
 import {checkFibreMotion} from './cinematic_motion.mjs';
+import {checkLitDefault, watchFirstPaint, assertFirstPaintLit} from './cinematic_default.mjs';
 
 const base = process.argv.find(v => v.startsWith('--url='))?.slice(6);
 if (!base) throw new Error('Pass --url=');
 const out = process.argv.find(v => v.startsWith('--out='))?.slice(6) || 'output/cinematic-view';
 await mkdir(out, {recursive: true});
 const report = {url: base, checks: [], errors: []};
-const ENTRY = ['CC', 'CST_L', 'CST_R', 'AF_L', 'AF_R', 'IFOF_L', 'IFOF_R', 'ILF_L', 'ILF_R', 'UF_L', 'UF_R', 'FAT_L'];
+const ENTRY = ['CST_L', 'CST_R', 'AF_L', 'IFOF_L', 'UF_L', 'CC'];
 
 const browser = await chromium.launch({headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
 async function open(label, size = {width: 1440, height: 900}) {
@@ -52,33 +53,31 @@ const litReady = (page, ids) => page.waitForFunction(w => { const l = window.__a
 const near = (a, b, tol = 0.5) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= tol);
 
 try {
-  // 1. Entry with nothing selected: the 12 entry Bundles, Lit streamlines, legend, URL; then the draft notice, credits, hover, Present mode, exit.
+  // 1. Plain /atlas opens lit: the 6 default Bundles, Lit streamlines, legend, view=cinematic written; then the draft notice, credits, hover, Present mode, exit.
   const a = await open('entry');
+  await watchFirstPaint(a.page);
   await a.page.goto(withTest('/atlas.html'), {waitUntil: 'domcontentloaded'});
   await ready(a.page);
-  const camBefore = await a.page.evaluate(() => window.__atlasTest.camera);
-  assert.deepEqual((await state(a.page)).selected, [], 'boot selects nothing');
-  await menu(a.page, '#atlasCinematic');
   await litReady(a.page, ENTRY);
   await newFrame(a.page);
+  await assertFirstPaintLit(a.page, report);
   let s = await state(a.page);
-  assert.equal(s.on, true, 'Views menu enters Cinematic view');
-  assert.deepEqual(s.selected, ENTRY, 'entry with nothing selected selects the 12 entry Bundles in order');
-  assert.equal(s.view, 'cinematic', 'entry writes view=cinematic');
-  assert.equal(s.tracts, ENTRY.join(','), 'entry writes the entry Bundles to tracts=');
+  assert.equal(s.on, true, 'plain /atlas opens Cinematic view');
+  assert.deepEqual(s.selected, ENTRY, 'plain /atlas selects the 6 default Bundles in order');
+  assert.equal(s.view, 'cinematic', 'the lit default writes view=cinematic');
+  assert.equal(s.tracts, ENTRY.join(','), 'the lit default writes its Bundles to tracts=');
   assert.equal(s.pressed, 'true'); assert.equal(s.legend, true, 'legend shows');
-  assert(near(s.camera, camBefore, 1), `entry keeps the camera: ${camBefore} -> ${s.camera}`);
   assert.match(await a.page.locator('#cinematicLegend').innerText(), /Red: left–right[\s\S]*Green: front–back[\s\S]*Blue: up–down/);
-  report.checks.push('entry: 12 entry Bundles drawn as Lit streamlines, legend shown, view=cinematic written, camera kept');
+  report.checks.push('plain /atlas: 6 default Bundles drawn as Lit streamlines, legend shown, view=cinematic written');
   for (const text of ['Educational draft awaiting independent clinical review.', 'HCP1065 sampled tractography', 'HCP S1200 group surface']) {
     const node = a.page.locator('.source-footer p', {hasText: text}).first();
     assert(await node.isVisible(), `${text} stays visible`);
   }
   await a.page.screenshot({path: `${out}/entry-1440.png`});
   report.checks.push('draft notice and data credits visible in Cinematic view');
-  // Peel: the slider shows only here, starts at 50 with shadows on, and every move applies at once (this
+  // Peel: the slider shows only here, starts at 85 on the lit default with shadows on, and every move applies at once (this
   // context runs with prefers-reduced-motion: reduce). The cortex visibly dissolves; the URL never carries Peel.
-  assert.equal(s.peelShown, true, 'Peel slider shows in Cinematic view'); assert.equal(s.peel, 50, 'entry Peel is 50');
+  assert.equal(s.peelShown, true, 'Peel slider shows in Cinematic view'); assert.equal(s.peel, 85, 'the lit default opens at Peel 85');
   assert.equal(s.shadows, true, 'Cinematic view draws shadows'); assert.equal(s.surfaceDisabled, true, 'the Peel owns the cortex: Layers surface level is disabled');
   const peelInput = a.page.locator('#cinematicPeelRange'), peelAt = async v => {
     await peelInput.fill(String(v));
@@ -98,12 +97,12 @@ try {
   // A pathway chip (togglePathway is the chip's handler) never moves the Layers level the Peel owns. The level is
   // still the boot value (>= 60, the reveal threshold), so outside Cinematic view the same pick would open it to 15.
   const levelBefore = s.surfaceLevel;
-  await a.page.evaluate(() => { window.__atlasTest.togglePathway('FAT_L'); window.__atlasTest.togglePathway('OR_L'); });
-  await litReady(a.page, [...ENTRY.slice(0, 11), 'OR_L']);
+  await a.page.evaluate(() => window.__atlasTest.togglePathway('OR_L'));
+  await litReady(a.page, [...ENTRY, 'OR_L']);
   s = await state(a.page);
   assert.equal(s.surfaceLevel, levelBefore, `a pathway chip in Cinematic view leaves the Layers surface level to the Peel (${levelBefore} -> ${s.surfaceLevel})`);
   assert.equal(s.surfaceDisabled, true); assert.equal(s.peel, 50, 'the Peel is untouched by the chip');
-  await a.page.evaluate(() => { window.__atlasTest.togglePathway('OR_L'); window.__atlasTest.togglePathway('FAT_L'); });
+  await a.page.evaluate(() => window.__atlasTest.togglePathway('OR_L'));
   await litReady(a.page, ENTRY);
   report.checks.push(`a pathway chip in Cinematic view keeps the Layers surface level at ${levelBefore}`);
   // Hover still names the streamline under the pointer.
@@ -130,24 +129,39 @@ try {
   await a.page.selectOption('#lessonProfile', 'presenter');
   await newFrame(a.page);
   s = await state(a.page);
-  assert.equal(s.on, true, 'Present mode keeps Cinematic view'); assert.equal(s.lit.length, 12);
+  assert.equal(s.on, true, 'Present mode keeps Cinematic view'); assert.equal(s.lit.length, ENTRY.length);
   assert.equal(await a.page.evaluate(() => window.__atlasTest.profile), 'presenter');
   await a.page.screenshot({path: `${out}/present-1440.png`});
   await a.page.selectOption('#lessonProfile', 'teaching');
   await newFrame(a.page);
   s = await state(a.page);
-  assert.equal(s.on, true, 'Study mode keeps Cinematic view'); assert.equal(s.lit.length, 12);
+  assert.equal(s.on, true, 'Study mode keeps Cinematic view'); assert.equal(s.lit.length, ENTRY.length);
   report.checks.push('Cinematic view holds through Present and Study modes');
-  // Choosing the item again leaves; the selection stays.
+  // Choosing the item leaves; the selection stays, and the URL records the opt-out (an absent view means Cinematic view).
   await menu(a.page, '#atlasCinematic');
   await newFrame(a.page);
   s = await state(a.page);
-  assert.equal(s.on, false, 'choosing the item again leaves Cinematic view');
-  assert.deepEqual(s.lit, [], 'Lit streamlines removed'); assert.equal(s.view, null, 'exit removes view=');
+  assert.equal(s.on, false, 'choosing the item leaves Cinematic view');
+  assert.deepEqual(s.lit, [], 'Lit streamlines removed'); assert.equal(s.view, 'layers', 'exit writes view=layers');
   assert.equal(s.pressed, 'false'); assert.equal(s.legend, false, 'legend hides');
   assert.equal(s.peelShown, false, 'Peel slider hides'); assert.equal(s.shadows, false, 'shadows off'); assert.equal(s.surfaceDisabled, false);
   assert.deepEqual(s.selected, ENTRY, 'exit keeps the selection');
-  report.checks.push('exit: view= removed, legend hidden, selection kept');
+  assert(Number(s.surfaceLevel) < 60 && s.surfaceOpacity < 1, `leaving the lit default opens the cortex, so the kept Bundles show (level ${s.surfaceLevel}, opacity ${s.surfaceOpacity})`);
+  report.checks.push('exit: view=layers written, legend hidden, selection kept');
+  // A reload after leaving stays layered; entering again from the menu turns it back on.
+  const layersUrl = await a.page.evaluate(() => location.href);
+  await a.page.goto('about:blank', {timeout: 120000});
+  await a.page.goto(layersUrl, {waitUntil: 'domcontentloaded'});
+  await ready(a.page);
+  await a.page.waitForFunction(() => window.__atlasTest.bundles.length === 6);
+  s = await state(a.page);
+  assert.equal(s.on, false, `a reload after leaving Cinematic view stays layered: ${layersUrl}`); assert.deepEqual(s.lit, []);
+  assert.equal(s.view, 'layers'); assert.deepEqual(s.selected, ENTRY, 'the kept selection survives the reload in tracts=');
+  await menu(a.page, '#atlasCinematic');
+  await litReady(a.page, ENTRY);
+  s = await state(a.page);
+  assert.equal(s.on, true, 'the menu turns Cinematic view back on'); assert.equal(s.view, 'cinematic');
+  report.checks.push('opt-out survives a reload; the menu re-enters Cinematic view');
   await a.context.close();
 
   // 2. URL round trip: view=cinematic with tracts= and cam= opens Cinematic view on that selection and camera.
@@ -176,18 +190,20 @@ try {
   await b.page.waitForFunction(() => window.__atlasTest.slicePanel.open);
   s = await state(b.page);
   assert.equal(s.on, false, 'opening the slice panel leaves Cinematic view');
-  assert.equal(s.view, null, 'slice exit removes view='); assert.deepEqual(s.lit, []);
+  assert.equal(s.view, 'layers', 'slice exit writes view=layers'); assert.deepEqual(s.lit, []);
+  // A reload after the slice exit stays layered (the slice link itself also carries slice=).
+  await b.page.waitForFunction(() => new URLSearchParams(location.search).get('view') === 'layers');
   report.checks.push('slice panel exit');
   await b.context.close();
 
-  // 4. Unknown view values are ignored.
+  // 4. Unknown view values are not Cinematic view.
   const u = await open('unknown view');
   await u.page.goto(withTest('/atlas.html?view=peel&tracts=AF_L'), {waitUntil: 'domcontentloaded'});
   await ready(u.page);
   await u.page.waitForFunction(() => window.__atlasTest.bundles.includes('AF_L'));
   s = await state(u.page);
-  assert.equal(s.on, false, 'an unknown view value is ignored'); assert.deepEqual(s.lit, []);
-  report.checks.push('unknown view value ignored');
+  assert.equal(s.on, false, 'an unknown view value is not Cinematic view'); assert.deepEqual(s.lit, []);
+  report.checks.push('unknown view value is not Cinematic view');
   await u.context.close();
 
   // 5. Lesson Scene exit: enter during a lesson, then Restore scene leaves and restores the authored selection.
@@ -205,14 +221,17 @@ try {
   await l.page.locator('#lessonRestore').click();
   await l.page.waitForFunction(() => !window.__atlasTest.cinematic.on);
   s = await state(l.page);
-  assert.deepEqual(s.lit, []); assert.equal(s.view, null, 'Lesson Scene exit removes view=');
+  assert.deepEqual(s.lit, []); assert.equal(s.view, null, 'a lesson owns the URL: no view= once Cinematic view is off');
   assert.deepEqual(s.selected, authored, 'Restore scene brings back the authored selection');
   report.checks.push(`Lesson Scene exit (motor-cst step 0, authored selection ${JSON.stringify(authored)})`);
   await l.context.close();
 
+  // 5b. view=layers (menu entry, same default set) and lesson to Explore (cinematic_default.mjs).
+  await checkLitDefault({open, withTest, ready, menu, litReady, newFrame, state, near, ENTRY, report});
+
   // 6. Leaving restores the cortex exactly: same pixels before entry and after a Peel + ghost round trip.
   const r = await open('restore');
-  await r.page.goto(withTest(`/atlas.html?tracts=AF_L&cam=${cam}`), {waitUntil: 'domcontentloaded'});
+  await r.page.goto(withTest(`/atlas.html?view=layers&tracts=AF_L&cam=${cam}`), {waitUntil: 'domcontentloaded'});
   await ready(r.page);
   await r.page.waitForFunction(() => window.__atlasTest.bundles.includes('AF_L'));
   await r.page.evaluate(() => document.querySelector('.atlas-stage').scrollIntoView({block: 'start'}));
@@ -241,7 +260,6 @@ try {
   const p = await open('phone', {width: 375, height: 812});
   await p.page.goto(withTest('/atlas.html'), {waitUntil: 'domcontentloaded'});
   await ready(p.page);
-  await menu(p.page, '#atlasCinematic');
   await litReady(p.page, ENTRY);
   await newFrame(p.page);
   const fit = await p.page.evaluate(() => {

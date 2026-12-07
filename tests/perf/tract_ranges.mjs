@@ -40,18 +40,21 @@ try{
   report.tractResponses.push(...firstRows);
   report.checks.push('motor-cst first tract-bearing scene loads only its declared CST_L bundle');
 
+  // Leaving the lesson for Explore returns to the lit default: the six default Bundles (CST_L is already loaded by the lesson).
+  const DEFAULT=['CST_L','CST_R','AF_L','IFOF_L','UF_L','CC'];
   await page.locator('#lessonExplore').click();
-  await page.waitForFunction(()=>window.__atlasTest?.lesson?.status==='inactive'&&window.__atlasTest.bundles.length===0);
-  const before=tractResponses.length;
-  await page.locator('#pathwayGroups .bundle-chip[data-bundle="AF_L"]').click();
-  await waitBundles(['AF_L']);
+  await page.waitForFunction(()=>window.__atlasTest?.lesson?.status==='inactive');
+  await waitBundles(DEFAULT);
+  const before=(await responseRows()).length;
+  await page.locator('#pathwayGroups .bundle-chip[data-bundle="OR_L"]').click();
+  await waitBundles([...DEFAULT,'OR_L']);
   const afterRows=await responseRows(),added=afterRows.slice(before);
   assert.equal(added.length,1,'turning on one new Explore bundle makes exactly one additional range request');
   assert.equal(added[0].status,206);
   assert.match(added[0].url,/[?&]v=[a-f0-9]{12}(?:$|&)/);
-  assert.deepEqual((await state()).bundles,['AF_L']);
+  assert.deepEqual((await state()).bundles,[...DEFAULT,'OR_L']);
   report.tractResponses.push(added[0]);
-  report.checks.push('Explore adds AF_L with exactly one additional range request and no full-file fetch');
+  report.checks.push('Explore opens lit with the six default Bundles, then adds OR_L with exactly one additional range request and no full-file fetch');
   assert.deepEqual(report.errors,[],'no console or page errors');
   report.passed=true;
   console.log(JSON.stringify({passed:true,route,firstSceneBytes:firstRows.reduce((sum,row)=>sum+row.bytes,0),tractResponses:report.tractResponses.length,checks:report.checks},null,2));

@@ -74,6 +74,8 @@ try {
         await page.goto(new URL(scenario.path, base).href, {waitUntil: 'domcontentloaded'});
         assert.equal(await page.evaluate(() => innerWidth), size.width, `${label} viewport width applied`);
         await page.waitForFunction(() => document.getElementById('atlasLoading')?.hidden === true, null, {timeout: 30000});
+        // The library opens lit; a lesson keeps its own scene.
+        assert.equal(await page.locator('#atlasCinematic').getAttribute('aria-pressed'), scenario.label === 'library' ? 'true' : 'false', `${label} Cinematic view state on load`);
         // The slice view never opens on load; the Views menu is its only entry point.
         assert.equal(await page.locator('#slicePanel').isHidden(), true, `${label} slice view closed on load`);
 

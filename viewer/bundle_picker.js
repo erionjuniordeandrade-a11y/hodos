@@ -33,8 +33,10 @@ export function selectionCaption(count,max=MAX_BUNDLES){
   return count>=max?`${count} / ${max} · limit reached`:`${count} / ${max}`;
 }
 
-/** Cinematic view's entry set: the prototype's 15 Bundles less C_FP_L, C_FP_R and FAT_R, to fit MAX_BUNDLES. */
-export const CINEMATIC_BUNDLES=Object.freeze(['CC','CST_L','CST_R','AF_L','AF_R','IFOF_L','IFOF_R','ILF_L','ILF_R','UF_L','UF_R','FAT_L']);
+/** The lit default: six Bundles that show all three Direction colours (CST up-down, AF, IFOF and UF front-back,
+ * CC left-right) without crowding. Plain /atlas, `view=cinematic` and the Views menu all enter with this set. */
+export const CINEMATIC_BUNDLES=Object.freeze(['CST_L','CST_R','AF_L','IFOF_L','UF_L','CC']);
+export const DEFAULT_LIT_BUNDLES=CINEMATIC_BUNDLES;
 
 /** Selection on entering Cinematic view: an existing selection stays untouched; an empty one gets the known entry set. */
 export function cinematicEntryBundles(selected,knownIds){

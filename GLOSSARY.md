@@ -169,6 +169,7 @@ _Seen in_: `viewer/atlas.html`
 
 **Cinematic view**:
 An Atlas view that draws the selected Bundles as Lit streamlines under a peelable cortex, for looking rather than for teaching. It combines with either Study mode or Present mode and adds no Claims.
+Plain Atlas opens in Cinematic view; `view=layers` opens the Layers view instead.
 _Avoid_: Cinematic mode, render mode, beauty mode
 _Seen in_: planned on branch `feat/cinematic-mode`
 

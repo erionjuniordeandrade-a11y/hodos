@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {tractsToSearchValue,tractsFromSearch,cameraToSearchValue,cameraFromSearch,viewToSearchValue,viewFromSearch} from '../../viewer/atlas_deeplink.js';
+import {tractsToSearchValue,tractsFromSearch,cameraToSearchValue,cameraFromSearch,viewToSearchValue,viewFromSearch,bootCinematicFromSearch,LIT_DEFAULT_BLOCKERS} from '../../viewer/atlas_deeplink.js';
 import {surfaceToSearchValue,surfaceFromSearch,sliceToSearchValue,sliceFromSearch} from '../../viewer/atlas_deeplink.js';
 const known=['CST_L','CST_R','AF_L','OR_L','UF_R'];
 test('tracts: empty selection writes nothing, picks keep order',()=>{
@@ -31,10 +31,33 @@ test('camera: garbage and degenerate values are null',()=>{
     '1,2,3,4,5,6,0,0,0','5,5,5,5,5,5,0,0,1'])assert.equal(cameraFromSearch(g),null,String(g));
   assert.equal(cameraToSearchValue({camera:[NaN,0,0],target:[0,0,0],up:[0,0,1]}),null);assert.equal(cameraToSearchValue(null),null);
 });
-test('view: only Cinematic view is written, and only view=cinematic is read',()=>{
-  assert.equal(viewToSearchValue(true),'cinematic');assert.equal(viewToSearchValue(false),null);
+test('view: Cinematic view and the Layers opt-out are both written, and both round-trip',()=>{
+  assert.equal(viewToSearchValue(true),'cinematic');
+  assert.equal(viewToSearchValue(false),'layers','leaving Cinematic view must write view=layers, or a reload would light it again');
   assert.equal(viewFromSearch(viewToSearchValue(true)),true);
-  for(const g of [null,undefined,'','Cinematic','cinematic ','slice','peel',42])assert.equal(viewFromSearch(g),false,String(g));
+  assert.equal(viewFromSearch(viewToSearchValue(false)),false);
+});
+test('view: an absent value means Cinematic view; view=layers and any other value do not',()=>{
+  for(const g of [null,undefined,'cinematic'])assert.equal(viewFromSearch(g),true,String(g));
+  for(const g of ['layers','','Cinematic','Layers','cinematic ','slice','peel',42])assert.equal(viewFromSearch(g),false,String(g));
+});
+test('boot: a plain atlas link opens lit; view=layers opts out; an explicit view wins over scene params',()=>{
+  const lit=search=>bootCinematicFromSearch(new URLSearchParams(search));
+  assert.equal(lit(''),true,'plain /atlas');
+  assert.equal(lit('?profile=teaching&hemi=both'),true,'the keys the atlas writes itself do not opt out');
+  assert.equal(lit('?tracts=AF_L'),true,'an explicit tract set keeps its own set, lit');
+  assert.equal(lit('?cam=-414,81,118,-8,-14,12,0,0,1'),true);
+  assert.equal(lit('?view=layers'),false);
+  assert.equal(lit('?view=cinematic'),true);
+  assert.equal(lit('?view=peel'),false,'an unknown value is not the default look');
+  assert.equal(lit('?view=cinematic&slice=axial,10,1'),true,'an explicit view=cinematic keeps winning over a slice, as before');
+  assert.equal(lit('?view=layers&tracts=AF_L'),false);
+});
+test('boot: links that describe a layered scene stay layered when view is absent',()=>{
+  assert.deepEqual([...LIT_DEFAULT_BLOCKERS].sort(),['area','art','deep','dissect','net','slice','surface']);
+  const lit=search=>bootCinematicFromSearch(new URLSearchParams(search));
+  for(const key of LIT_DEFAULT_BLOCKERS)assert.equal(lit(`?${key}=1`),false,`${key}= keeps the layered scene`);
+  assert.equal(lit('?hemi=L'),false);assert.equal(lit('?hemi=R'),false);assert.equal(lit('?hemi=both'),true);
 });
 test('view: a full Cinematic link round-trips with tracts and cam',()=>{
   const c={camera:[-414,81,118],target:[-8,-14,12],up:[0,0,1]},p=new URLSearchParams();
@@ -43,7 +66,7 @@ test('view: a full Cinematic link round-trips with tracts and cam',()=>{
   assert.equal(viewFromSearch(q.get('view')),true);
   assert.deepEqual(tractsFromSearch(q.get('tracts'),['CC','AF_L'],12),['CC','AF_L']);
   assert.deepEqual(cameraFromSearch(q.get('cam')),c);
-  q.set('view','unknown');assert.equal(viewFromSearch(q.get('view')),false,'an unknown view is ignored');
+  q.set('view','unknown');assert.equal(viewFromSearch(q.get('view')),false,'an unknown view is not Cinematic view');
 });
 
 test('surface writes a clamped integer and omits the slider default',()=>{
