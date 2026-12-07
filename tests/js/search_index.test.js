@@ -53,6 +53,8 @@ test('clinical queries resolve to their supported teaching destinations', () => 
   for (const [query, expectedId] of [
     ['weakness', 'CST'],
     ['hemiparesis', 'CST'],
+    ['foot drop', 'CST'],
+    ['pé caído', 'CST'],
     ['paresis', 'CST'],
     ['hemianopia', 'OR'],
     ['akinetic mutism', 'FAT'],

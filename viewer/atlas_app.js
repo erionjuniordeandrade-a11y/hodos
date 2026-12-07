@@ -400,7 +400,10 @@ function paintCortex(){
 function sendCortex(event){const before=cortex;cortex=cortexTransition(cortex,event);if(cortex===before)return;paintCortex();if(cinematic)syncSceneURL({continuous:event.type==='level'});}
 /** Cinematic view: Lit streamlines in Direction colour. Entry with nothing selected selects the entry set; the camera stays. */
 function setCinematic(on){
-  on=!!on;if(!scene||on===cinematic)return;cinematic=on;
+  on=!!on;
+  // Cinematic view and a Klingler step both own the cortex, so turning the lit view on ends the dissection first (QA 2026-12-07).
+  if(on&&scene&&klingler.active)sendKlingler({type:'exit'});
+  if(!scene||on===cinematic)return;cinematic=on;
   if(on&&slicePanel?.open)slicePanel.setOpen(false);
   // The Peel owns the cortex here, so the Layers surface level is neither changed nor used until exit.
   if(on)paintCortex();
@@ -759,7 +762,7 @@ try{
   const bootSlice=bootCinematic?null:sliceFromSearch(bootParams.get('slice'));
   if(bootSlice)slicePanel.applyState(bootSlice,{face:bootExplore&&!bootCam});
   for(const b of document.querySelectorAll('[data-slice-open]'))b.addEventListener('click',()=>{
-    litOptOut=true;setCinematic(false);slicePanel.setAxis(b.dataset.sliceOpen);slicePanel.setOpen(true);b.closest('details').open=false;});
+    litOptOut=true;if(klingler.active)sendKlingler({type:'exit'});setCinematic(false);slicePanel.setAxis(b.dataset.sliceOpen);slicePanel.setOpen(true);b.closest('details').open=false;});
   $('slicePanel').querySelector('[data-slice-close]').addEventListener('click',()=>{slicePanel.setOpen(false);viewMenu.querySelector('summary').focus();});
   player=mountAnatomyLessons($('lessonPanel'),{
     readOnlyProgress:caseReference,

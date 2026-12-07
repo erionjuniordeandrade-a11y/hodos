@@ -19,6 +19,7 @@ export function createViewportInput({
     onStimHoldStart,
     onStimHoldEnd,
     onResectStep,
+    onOutsideWindowClick,
   } = callbacks;
 
   const ndc = new THREE.Vector2();
@@ -294,11 +295,14 @@ export function createViewportInput({
     onSurfaceHover?.(hit);
   }
 
+  let outsideDown = null;
   function onPointerDown(e) {
     const ctx = getContext();
     if (ctx.disposed || e.button !== 0 || e.shiftKey || e.altKey || ctx.debriefReveal) return;
     const hit = hitTestClientXY(e.clientX, e.clientY);
     lastHoverHit = hit;
+    // A click (not an orbit drag) on cortex outside the craniotomy says why nothing happened (QA 2026-12-07).
+    outsideDown = hit && !hit.inWindow ? { x: e.clientX, y: e.clientY, hit } : null;
     if (!hit || !hit.inWindow) return;
 
     controls.enabled = false;
@@ -338,6 +342,11 @@ export function createViewportInput({
     controls.enabled = true;
     const ctx = getContext();
     if (ctx.disposed) return;
+    if (outsideDown) {
+      const moved = Math.hypot(e.clientX - outsideDown.x, e.clientY - outsideDown.y);
+      if (moved < 5) onOutsideWindowClick?.(outsideDown.hit);
+      outsideDown = null;
+    }
 
     if (stimHoldActive) finishStimHold(false);
     if (resectDragActive) {

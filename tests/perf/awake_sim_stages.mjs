@@ -247,5 +247,22 @@ export async function verifyCorticalMapping(page, { report, captureWindowScreens
     const st1 = await page.evaluate(() => window.__awakeSimTest.getState());
     if (st1.simState === 'RESPONSE_WINDOW') await page.evaluate(() => window.__awakeSimTest.dispatch({ type: 'FINISH_RESPONSE_WINDOW' }));
   }
+  // QA 2026-12-07: a real click on cortex outside the craniotomy explains itself instead of doing nothing.
+  {
+    let pt = null;
+    for (const cand of [[-40, -78, 12], [-30, -85, 0], [-45, -60, 30], [-20, 40, 45]]) {
+      const c = await page.evaluate((p3) => window.__awakeSimTest.projectWorldPointToClient(p3), cand);
+      if (c && Number.isFinite(c.x) && Number.isFinite(c.y)) {
+        const box = await page.locator('#simCanvas canvas, canvas').first().boundingBox();
+        if (box && c.x > box.x + 5 && c.x < box.x + box.width - 5 && c.y > box.y + 5 && c.y < box.y + box.height - 5) { pt = c; break; }
+      }
+    }
+    if (pt) {
+      await page.mouse.click(pt.x, pt.y);
+      const alertText = await page.locator('#simAlertBanner').innerText().catch(() => '');
+      assert.match(alertText, /Outside the craniotomy/, 'A click outside the craniotomy must explain itself');
+      report.checks.push(`outside-window click at ${Math.round(pt.x)},${Math.round(pt.y)}: "${alertText}"`);
+    } else report.checks.push('outside-window click: no projectable point (skipped)');
+  }
   return { scenario, slf3Site, cstSite };
 }

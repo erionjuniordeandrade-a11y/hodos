@@ -93,6 +93,7 @@ try {
       assert.doesNotMatch(await page.locator('#promptPanel').innerText(), /4\.5\s*mm/i,
         `Puzzle ${puzzle} prompt unexpectedly includes a 4.5 mm premise`);
     }
+    assert.equal(await page.locator('.drills-choice-detail').count(), 0, `Practice puzzle ${puzzle} must not argue one option before the answer`);
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
       const layout = await page.evaluate(() => ({
