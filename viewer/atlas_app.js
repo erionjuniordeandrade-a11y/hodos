@@ -52,8 +52,8 @@ function syncURL(){clearTimeout(sceneURLTimer);const p=new URLSearchParams(locat
   for(const [key,value] of Object.entries(cinematic?cortexToSearch(cortex):{cortex:null,opacity:null}))if(value!==null)p.set(key,value);else p.delete(key);
   const write=()=>{const url=`${location.pathname}?${p}${location.hash}`;
     if(url!==`${location.pathname}${location.search}${location.hash}`)history.replaceState(history.state,'',url);};
-  // During a lesson these keys retain Explore's settings. The lesson/step/phase
-  // keys own the teaching view, so reload cannot mix two different scenes.
+  // During a lesson the area, deep, surface and wash keys stay as Explore left them, while tracts and cam are dropped (below). The
+  // lesson/step/phase keys own the teaching view, so reload cannot mix two different scenes.
   if(currentLesson){p.delete('tracts');p.delete('cam');write();return;} // the lesson owns its Bundles and camera: its URL carries lesson, step, phase and the Explore keys only
   const surface=cinematic?null:surfaceToSearchValue(Number($('surfaceLevel').value));
   if(surface)p.set('surface',surface);else p.delete('surface');
@@ -583,6 +583,7 @@ $('atlasDirectionColor')?.addEventListener('click',()=>{if(!scene)return;const n
 $('cinematicPeelRange').addEventListener('input',()=>sendCortex({type:'level',value:$('cinematicPeelRange').value}));
 for(const b of document.querySelectorAll('[data-cortex-mode]'))b.addEventListener('click',()=>sendCortex({type:'mode',mode:b.dataset.cortexMode}));
 $('cortexToggle').addEventListener('click',()=>sendCortex({type:'toggle'}));
+$('cinematicPeel').addEventListener('keydown',e=>{if(e.key==='Escape'&&cortex.open){sendCortex({type:'toggle'});$('cortexToggle').focus();}}); // Esc folds the phone disclosure
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{
   if(b.dataset.view==='medial'&&$('atlasHemisphere').value==='both'){
     $('atlasHemisphere').value='L';scene?.setHemisphere('L');if(currentPick)readRegion('L',currentPick.id);syncURL();}

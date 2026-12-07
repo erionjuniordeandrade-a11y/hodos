@@ -1116,18 +1116,17 @@ h1,h1 span{text-wrap:balance}
 @media screen and (max-width:760px){
   .cinematic-peel{left:8px;bottom:92px;padding:0;border:0;background:transparent;gap:4px;font-size:11px}
   .cortex-toggle{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;min-height:var(--control-height);min-width:var(--control-height);padding:0 var(--space-sm);border:1px solid var(--stage-line);border-radius:var(--radius);background:var(--stage);color:var(--stage-ink);font-size:12px}
-  .cortex-toggle output{font-variant-numeric:tabular-nums;opacity:.85}
+  .cortex-toggle #cortexSummary{font-variant-numeric:tabular-nums;opacity:.85}
   .cortex-body{display:none;padding:8px;border:1px solid var(--stage-line);border-radius:var(--radius);background:var(--stage)}
   .cortex-control[data-open=true] .cortex-body{display:flex}
   .cortex-title{display:none}
   .cortex-control[data-open=true]{bottom:8px}
   #atlasWorkspace:has(.cortex-control[data-open=true]) .atlas-orientation{visibility:hidden} /* the open control takes the axes' corner */
   .cortex-level input{width:120px}
-  .cortex-control[data-open=true]{flex-direction:column-reverse}
 }
 /* Five toolbar items (Find, Layers, Dissections, Fit, Views) stay on one row at phone width, still 44 px targets. */
 @media screen and (max-width:760px){.stage-tools>button,.atlas-view-menu>summary{padding:0 var(--space-2xs)}}
-@media screen and (max-width:420px){.stage-tools>button,.atlas-view-menu>summary{font-size:var(--text-xs);padding:0 2px}}
+@media screen and (max-width:420px){.stage-tools>button,.atlas-view-menu>summary{font-size:var(--text-xs);padding:0 2px;justify-content:center}}
 @media(forced-colors:active){.cortex-modes button[aria-pressed=true]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}}
 /* Dissections panel (atlas stage toolbar): a gallery of the Rhoton plates in a dialog, one plate enlarged on top of it. */
 .dissection-gallery{width:min(1200px,calc(100vw - 24px))}

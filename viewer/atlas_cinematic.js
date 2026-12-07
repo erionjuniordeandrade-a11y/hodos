@@ -38,7 +38,7 @@ export const BOOT_GLASS=22;
 export const INITIAL_CORTEX=Object.freeze({mode:'peel',peel:BOOT_PEEL,glass:BOOT_GLASS,open:false});
 const level=(value,min,max)=>{const n=Math.round(Number(value));return Number.isFinite(n)?Math.min(max,Math.max(min,n)):null;};
 /** The one transition function. Events: {type:'mode',mode}, {type:'level',value} (moves the current mode's level; Solid has none),
- * {type:'toggle'} (the phone width disclosure), {type:'load',state} (a link or history entry). Anything else returns the same state. */
+ * {type:'toggle'} (the phone width disclosure), {type:'load',state:{mode,glass}} (a link or history entry; the Peel percent and the disclosure are kept). Anything else returns the same state. */
 export function cortexTransition(state,event){
   switch(event?.type){
     case 'mode':return CORTEX_MODES.includes(event.mode)&&event.mode!==state.mode?{...state,mode:event.mode}:state;
@@ -47,7 +47,7 @@ export function cortexTransition(state,event){
       const range=state.mode==='glass'?GLASS_RANGE:{min:0,max:100},next=level(event.value,range.min,range.max);
       return next===null||next===state[state.mode]?state:{...state,[state.mode]:next};}
     case 'toggle':return {...state,open:!state.open};
-    case 'load':return event.state?{...INITIAL_CORTEX,...event.state,open:state.open}:state;
+    case 'load':return event.state?{...state,mode:CORTEX_MODES.includes(event.state.mode)?event.state.mode:state.mode,glass:level(event.state.glass,GLASS_RANGE.min,GLASS_RANGE.max)??state.glass}:state;
     default:return state;
   }
 }

@@ -22,14 +22,15 @@ export function panelTransition(state,event){
 }
 
 /** For each plate id, where the lessons already cite it: the lesson, the relationship number, the tract ids and the parcels that
- * relationship shows. A `follow` side lists both hemispheres' tracts; a `follow` parcel matches either hemisphere. */
+ * relationship shows. A relationship authored for one side (`scene.side` L or R) links that side's tracts and that side's parcels only;
+ * only a `follow` side (the optic radiation) links both hemispheres. */
 export function dissectionLinks(lessons=LESSONS){
   const links={};
   for(const lesson of lessons)for(const [index,step] of lesson.steps.entries()){
     const id=step.referencePlate;if(id==null)continue;
     const scene=step.scene??{},sides=scene.side==='L'||scene.side==='R'?[scene.side]:['L','R'];
     const tracts=[...new Set((scene.bundles??[]).flatMap(family=>sides.map(side=>resolveBundleId(family,side))))];
-    (links[id]??=[]).push({lessonId:lesson.id,lessonTitle:lesson.title,step:index+1,tracts,regions:(scene.regions??[]).map(r=>({id:r.id,hemi:r.hemi}))});
+    (links[id]??=[]).push({lessonId:lesson.id,lessonTitle:lesson.title,step:index+1,tracts,regions:(scene.regions??[]).map(r=>({id:r.id,hemi:r.hemi==='follow'&&(scene.side==='L'||scene.side==='R')?scene.side:r.hemi}))});
   }
   return links;
 }
@@ -66,7 +67,6 @@ export function mountDissectionPanel({button,getTarget}){
     viewer=node('dialog',{class:'dissection-dialog dissection-viewer','aria-labelledby':'dissectionViewerTitle'});
     // Native modal dialogs trap focus and close on Esc; their close events feed the machine, so Esc steps back one level.
     gallery.addEventListener('close',()=>send({type:'close'}));
-    gallery.addEventListener('cancel',event=>{if(state.state==='viewing')event.preventDefault();});
     viewer.addEventListener('close',()=>send({type:'back'}));
     document.body.append(gallery,viewer);
   }

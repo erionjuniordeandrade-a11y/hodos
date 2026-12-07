@@ -51,7 +51,11 @@ test('links: a tract matches only the plates whose lesson relationship shows it,
 });
 test('links: a parcel matches through the regions of the relationship that cites the plate',()=>{
   assert.deepEqual(panelContent({kind:'parcel',id:129,hemi:'L'}).related,['lateral-association','ifof'],'area 129 is shown by two relationships');
-  assert.deepEqual(panelContent({kind:'parcel',id:172,hemi:'R'}).related,['uncinate'],'a follow hemisphere matches either side');
+  assert.deepEqual(panelContent({kind:'parcel',id:172,hemi:'L'}).related,['uncinate']);
+  assert.deepEqual(panelContent({kind:'parcel',id:172,hemi:'R'}).related,[],'the language relationships are authored for the left side, as for their tracts');
+  assert.deepEqual(panelContent({kind:'parcel',id:129,hemi:'R'}).related,[]);
+  assert.deepEqual(panelContent({kind:'parcel',id:1,hemi:'L'}).related,['optic-radiation','temporal-horn'],'a follow relationship (optic radiation) matches either hemisphere');
+  assert.deepEqual(panelContent({kind:'parcel',id:1,hemi:'R'}).related,['optic-radiation','temporal-horn']);
   assert.deepEqual(panelContent({kind:'parcel',id:129,hemi:'both'}).related,['lateral-association','ifof']);
   assert.deepEqual(panelContent({kind:'parcel',id:3,hemi:'L'}).related,[]);
   assert.deepEqual(citationsFor('ifof',{kind:'parcel',id:75,hemi:'L'}).map(c=>c.step),[3]);

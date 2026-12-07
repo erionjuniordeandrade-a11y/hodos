@@ -41,10 +41,12 @@ test('cortex: levels clamp to their range and bad values leave the state alone',
   assert.equal(cortexTransition(glass,{type:'mode',mode:'glass'}),glass,'the same mode returns the same state');
   assert.equal(cortexTransition(glass,{type:'nope'}),glass);assert.equal(cortexTransition(glass,undefined),glass);
 });
-test('cortex: a load event takes the link state and keeps the disclosure',()=>{
-  const open=send(INITIAL_CORTEX,{type:'toggle'});
+test('cortex: a load event takes the link mode and Glass opacity and keeps the Peel percent and the disclosure',()=>{
+  const open=send(INITIAL_CORTEX,{type:'toggle'},{type:'level',value:40});
   const loaded=cortexTransition(open,{type:'load',state:{mode:'glass',glass:31}});
-  assert.deepEqual({...loaded},{mode:'glass',peel:85,glass:31,open:true});
+  assert.deepEqual({...loaded},{mode:'glass',peel:40,glass:31,open:true});
+  assert.deepEqual({...cortexTransition(loaded,{type:'load',state:{mode:'nope',glass:900}})},{mode:'glass',peel:40,glass:70,open:true},'bad values never leave the closed set');
+  assert.equal(cortexTransition(loaded,{type:'load'}),loaded);
 });
 test('cortex look: what the scene draws and what the slider means in each mode',()=>{
   const peel=cortexLook(INITIAL_CORTEX),glass=cortexLook({...INITIAL_CORTEX,mode:'glass',glass:22}),solid=cortexLook({...INITIAL_CORTEX,mode:'solid'});

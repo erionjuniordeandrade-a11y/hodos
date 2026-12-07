@@ -54,10 +54,10 @@ export function cortexToSearch(state){
   if(state?.mode==='solid')return {cortex:'solid',opacity:null};
   return {cortex:null,opacity:null};
 }
-/** Parse `cortex` and `opacity` from URLSearchParams. Unknown modes fall back to Peel; an unusable or out of range opacity falls back
- * to the default or the nearest end. Only the mode and the Glass opacity come from the link. */
+/** Parse `cortex` and `opacity` from URLSearchParams into {mode, glass}. Unknown modes fall back to Peel; an unusable or out of range
+ * opacity falls back to the default or the nearest end. A link never carries the Peel percent, so a load keeps the one in memory. */
 export function cortexFromSearch(params){
-  const raw=params.get('cortex'),mode=CORTEX_MODES.includes(raw)?raw:'peel',base={...INITIAL_CORTEX,mode};
+  const raw=params.get('cortex'),mode=CORTEX_MODES.includes(raw)?raw:'peel',base={mode,glass:INITIAL_CORTEX.glass};
   const text=params.get('opacity'),n=text!==null&&text.trim()!==''?Number(text):NaN;
   if(mode==='glass'&&Number.isFinite(n))base.glass=Math.min(GLASS_RANGE.max,Math.max(GLASS_RANGE.min,Math.round(n)));
   return base;
