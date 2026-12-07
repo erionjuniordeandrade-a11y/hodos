@@ -91,7 +91,7 @@ export async function checkCortexControl({out, open, withTest, ready, litReady, 
     const visible = sel => { const n = document.querySelector(sel); return n.getBoundingClientRect().height > 0 && getComputedStyle(n).display !== 'none'; };
     return {scroll: document.documentElement.scrollWidth, width: innerWidth, toggle: box('#cortexToggle'), control: box('#cinematicPeel'), canvas: box('#atlasCanvas'),
       legend: box('#cinematicLegend'), bodyShown: visible('#cortexBody'), expanded: document.getElementById('cortexToggle').getAttribute('aria-expanded'),
-      tools: [...document.querySelectorAll('.stage-tools>button')].map(b => [b.id || b.textContent, Math.round(b.getBoundingClientRect().height), Math.round(b.getBoundingClientRect().right)])};
+      tools: [...document.querySelectorAll('.stage-tools>button')].filter(b => b.getBoundingClientRect().height > 0).map(b => [b.id || b.textContent, Math.round(b.getBoundingClientRect().height), Math.round(b.getBoundingClientRect().right)])};
   });
   const overlaps = (x, y) => x[0] < y[2] && y[0] < x[2] && x[1] < y[3] && y[1] < x[3];
   let f = await fit();

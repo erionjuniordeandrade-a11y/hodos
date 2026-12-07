@@ -25,6 +25,15 @@ Cloudflare Web Analytics only (cookieless, injected by the host); no other track
   scenes. `view=layers` is the opt-out and is written to the URL when a learner leaves the lit view (an absent `view` means lit); a link that
   names a layered scene (`slice`, `area`, `deep`, `dissect`, `net`, `art`, `surface`, one hemisphere) stays layered. Animate fibre paths is
   disabled with a reason while the lit view is on.
+  Old shared links (`tracts=`, `cam=` and no `view`) stay layered; tract pages and search results link with `view=cinematic`.
+- Cortex control (lit view only): one compact box at the stage's bottom left. A 3-way segmented choice **Peel | Glass | Solid**
+  (`aria-pressed`, 44 px targets) and one slider whose meaning follows the mode: Peel percent (default 85), Glass opacity (default 22,
+  the translucent cortex with the fibres lit through it), none for Solid. Glass and Solid are written to the URL (`cortex=glass&opacity=22`,
+  `cortex=solid`); Peel is the default and writes nothing. At 760 px and below it folds to one 44 px "Cortex" button that opens the same
+  controls, so the brain stays uncovered. Reduced motion: every change applies at once.
+- Dissections (atlas stage toolbar, beside Find and Layers): a dialog of the Rhoton plates, each an untouched photograph with its caption,
+  limits and the exact credit link. A plate is tied to a tract or parcel only through the lesson relationship that already cites it, never
+  by hand; without a tie the panel says so and lists all five. Esc closes one level; focus is trapped and restored.
 - Library, connections, MIPS: Index-First or Workbench within the same tokens.
 - Practice (/practice): Index-First. One hairline row per practice tool: its canonical name as the link, one line of purpose, a duration only where the tool states one. No cards, no imagery.
 - Sources and use terms (content page): Long Document. Single column, 62ch measure.

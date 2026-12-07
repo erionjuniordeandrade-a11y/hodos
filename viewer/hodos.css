@@ -1121,10 +1121,13 @@ h1,h1 span{text-wrap:balance}
   .cortex-control[data-open=true] .cortex-body{display:flex}
   .cortex-title{display:none}
   .cortex-control[data-open=true]{bottom:8px}
-  .stage-tools>button{padding:0 var(--space-2xs)}
+  #atlasWorkspace:has(.cortex-control[data-open=true]) .atlas-orientation{visibility:hidden} /* the open control takes the axes' corner */
   .cortex-level input{width:120px}
   .cortex-control[data-open=true]{flex-direction:column-reverse}
 }
+/* Five toolbar items (Find, Layers, Dissections, Fit, Views) stay on one row at phone width, still 44 px targets. */
+@media screen and (max-width:760px){.stage-tools>button,.atlas-view-menu>summary{padding:0 var(--space-2xs)}}
+@media screen and (max-width:420px){.stage-tools>button,.atlas-view-menu>summary{font-size:var(--text-xs);padding:0 2px}}
 @media(forced-colors:active){.cortex-modes button[aria-pressed=true]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}}
 /* Dissections panel (atlas stage toolbar): a gallery of the Rhoton plates in a dialog, one plate enlarged on top of it. */
 .dissection-gallery{width:min(1200px,calc(100vw - 24px))}

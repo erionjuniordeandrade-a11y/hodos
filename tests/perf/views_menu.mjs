@@ -22,7 +22,21 @@ const sizes = [
 // being hard-coded here.
 const scenarios = [
   {
-    label: 'library', path: '/atlas',
+    label: 'library', path: '/atlas?view=layers', // the layered slice path; plain /atlas now opens lit, covered by 'library lit' below
+    views: [
+      {key: 'left', expect: 'Both hemispheres, left lateral view'},
+      {key: 'right', expect: 'Both hemispheres, right lateral view'},
+      {key: 'superior', expect: 'Both hemispheres, superior view'},
+      {key: 'anterior', expect: 'Both hemispheres, anterior view'},
+      {key: 'posterior', expect: 'Both hemispheres, posterior view'},
+      {key: 'inferior', expect: 'Both hemispheres, inferior view'},
+      {key: 'medial', expect: 'Left hemisphere, medial view'},
+    ],
+  },
+  {
+    // Plain /atlas opens lit. Views still work, and opening a slice from it leaves Cinematic view cleanly. The slice is not closed here: under software GL
+    // the six selected Bundles make the layered frame after that exit slow enough to starve the click, and the layered close path is covered by 'library'.
+    label: 'library lit', path: '/atlas', leavesLit: true,
     views: [
       {key: 'left', expect: 'Both hemispheres, left lateral view'},
       {key: 'right', expect: 'Both hemispheres, right lateral view'},
@@ -74,8 +88,8 @@ try {
         await page.goto(new URL(scenario.path, base).href, {waitUntil: 'domcontentloaded'});
         assert.equal(await page.evaluate(() => innerWidth), size.width, `${label} viewport width applied`);
         await page.waitForFunction(() => document.getElementById('atlasLoading')?.hidden === true, null, {timeout: 30000});
-        // The library opens lit; a lesson keeps its own scene.
-        assert.equal(await page.locator('#atlasCinematic').getAttribute('aria-pressed'), scenario.label === 'library' ? 'true' : 'false', `${label} Cinematic view state on load`);
+        // Plain /atlas opens lit; view=layers and a lesson keep a layered scene.
+        assert.equal(await page.locator('#atlasCinematic').getAttribute('aria-pressed'), scenario.leavesLit ? 'true' : 'false', `${label} Cinematic view state on load`);
         // The slice view never opens on load; the Views menu is its only entry point.
         assert.equal(await page.locator('#slicePanel').isHidden(), true, `${label} slice view closed on load`);
 
@@ -127,6 +141,13 @@ try {
             })};
         });
         assert.deepEqual(panel, {axis: 'coronal', overflow: 0, menuOpen: false, slice: true, covered: []}, `${label} slice view opens on the chosen plane, syncs the URL, fits its box and stays on top`);
+        if (scenario.leavesLit) {
+          const lit = await page.evaluate(() => ({on: document.getElementById('atlasCinematic').getAttribute('aria-pressed'), peel: !document.getElementById('cinematicPeel').hidden,
+            view: new URLSearchParams(location.search).get('view'), legend: !document.getElementById('cinematicLegend').hidden}));
+          assert.deepEqual(lit, {on: 'false', peel: false, view: 'layers', legend: false}, `${label} opening a slice from the lit default leaves Cinematic view and records the opt-out`);
+          report.checks.push(`${label}: slice view opens from the lit default and leaves Cinematic view cleanly`);
+          continue;
+        }
         await page.locator('#slicePanel [data-slice-close]').click();
         assert.equal(await page.locator('#slicePanel').isHidden(), true, `${label} slice view closes`);
         assert.equal(await page.evaluate(() => new URLSearchParams(location.search).has('slice')), false, `${label} closing slice view removes slice from the URL`);
