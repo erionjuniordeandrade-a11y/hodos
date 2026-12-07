@@ -49,6 +49,7 @@ export function createPatientController({
   let responseRng = createSeededRng(seed + 97);
   let currentTrialIndex = 0;
   let currentTrial = null;
+  let pendingAdvance = null;
   let lastLineBisectionOffsetPct = 0;
   let lastDiagnosticHint = '';
   let feedEntries = [];
@@ -122,6 +123,7 @@ export function createPatientController({
     if (!s) return;
     const taskId = s.activeTaskId || s.selectedTaskIds[0] || DULIP_TASKS[0].id;
     currentTrial = makeTrial(s, taskId, currentTrialIndex);
+    pendingAdvance = null; // a manual Next Item consumes the held advance, so the item moves once
     pacingSec = 0;
     renderStimulusCard(s);
   }
@@ -148,6 +150,7 @@ export function createPatientController({
 
   function handleStimulationResult(res, nextState) {
     if (classifierFeedback) classifierFeedback.hidden = true;
+    advanceTrialIfPending(nextState);
 
     const taskId = res.activeTaskId || nextState.activeTaskId || 'do80_naming';
     const trial = currentTrial || createTrialPrompt(taskId, currentTrialIndex);
@@ -214,12 +217,21 @@ export function createPatientController({
       }
     }
 
+    // Hold the picture until the response is called, so the answer never sits beside the next item (QA 2026-12-07).
+    pendingAdvance = { taskId };
+  }
+
+  function advanceTrialIfPending(state) {
+    if (!pendingAdvance || !state) return;
+    const { taskId } = pendingAdvance;
+    pendingAdvance = null;
     currentTrialIndex += 1;
-    currentTrial = makeTrial(nextState, taskId, currentTrialIndex);
-    renderStimulusCard(nextState);
+    currentTrial = makeTrial(state, taskId, currentTrialIndex);
+    renderStimulusCard(state);
   }
 
   function handleClassificationEvent(nextState, classification) {
+    advanceTrialIfPending(nextState);
     const opt = DEFICIT_OPTION_BY_ID[classification.classifiedDeficit];
     onSuggestTagLabel?.(DEFICIT_TAG_SUGGESTIONS[classification.classifiedDeficit]);
 
@@ -335,7 +347,7 @@ export function createPatientController({
   }
 
   function reset(newSeed = seed) {
-    currentTrialIndex = 0;
+    currentTrialIndex = 0; pendingAdvance = null;
     currentTrial = null;
     lastLineBisectionOffsetPct = 0;
     lastDiagnosticHint = '';
@@ -350,6 +362,7 @@ export function createPatientController({
   }
 
   activeTaskSelect.addEventListener('change', () => {
+    pendingAdvance = null; // a new task starts on its own first item
     dispatch({ type: 'SET_ACTIVE_TASK', taskId: activeTaskSelect.value });
   });
   nextTrialBtn.addEventListener('click', () => {
@@ -389,7 +402,7 @@ export function createPatientController({
     tickPacing,
     reset,
     resetTrial: (state) => {
-      currentTrialIndex = 0;
+      currentTrialIndex = 0; pendingAdvance = null;
       lastLineBisectionOffsetPct = 0;
       lastDiagnosticHint = '';
       if (classifierFeedback) classifierFeedback.hidden = true;

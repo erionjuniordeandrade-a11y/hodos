@@ -8,11 +8,6 @@
 .hero-dec-dots i:nth-child(2){background:var(--color-dec-association)}
 .hero-dec-dots i:nth-child(3){background:var(--color-dec-projection)}
 
-  border:1px solid color-mix(in srgb,var(--color-rule-2) 65%,transparent);border-radius:var(--radius);
-  background:color-mix(in oklab,var(--color-paper-2) 68%,var(--color-plate));
-  color:var(--color-ink);text-decoration:none;
-  transition:border-color var(--dur-micro) var(--ease-out),background var(--dur-micro) var(--ease-out),transform var(--dur-micro) var(--ease-out)}
-@media(max-width:520px){
 /* Dedicated interactive 3D specimen workbench below the hero and facts bar. */
 .atlas-workbench{width:100%;max-width:1480px;margin-inline:auto;box-sizing:border-box;padding:var(--space-2xl) var(--page-gutter);display:flex;flex-direction:column;gap:var(--space-xl);border-bottom:1px solid var(--color-rule)}
 .atlas-workbench-head{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:var(--space-xl);align-items:end}
