@@ -32,7 +32,7 @@ Left whole-face lower motor neuron facial weakness accompanies right limb weakne
 **Anatomy:**
   - The CST is a long projection pathway. In the cerebral crus it is read as a compact peduncular bundle; in the basis pontis it enters a more dispersed pontine fibre context.
   - The atlas does not contain a separate brainstem mesh, crus mesh or pontine nuclei. The tract family is therefore an orientation object, not a complete cross section.
-  - CPT_F and CPT_P are ghosted corticopontine context families. Their presence supports comparison, not a verified pontine origin or endpoint.
+  - The frontal and parietal corticopontine context families (CPT_F and CPT_P) are ghosted for comparison, not as verified pontine origins or endpoints.
   - The displayed lines come from a population averaged tractography atlas, so their shape supports comparison with expected anatomy rather than a patient specific map.
 
 **Surgical:** For a resident, the useful description is level plus neighbour: cerebral crus, basis pontis, and the nearby sensory pathway. Keep that spatial account distinct from any claim about an individual lesion or operative outcome.

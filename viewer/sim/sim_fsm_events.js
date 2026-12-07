@@ -182,9 +182,9 @@ export function handleApplyColdIrrigation(state) {
   const nextElapsedSec = Number((state.elapsedSec + IRRIGATION_OR_TIME_SEC).toFixed(2));
   const nextAwakeRemaining = Math.max(0, Number((state.awakeTimeRemainingSec - IRRIGATION_OR_TIME_SEC).toFixed(2)));
   const message = hadAd
-    ? `Cold Ringer's Irrigation cleared afterdischarges in ${adRecognitionSec}s (irritability -> ${Math.round(nextIrritability)}%).`
+    ? `Cold Ringer's Irrigation cleared afterdischarges in ${adRecognitionSec}s (irritability → ${Math.round(nextIrritability)}%).`
     : hadSeizure
-      ? `Cold Ringer's Irrigation applied during seizure (irritability -> ${Math.round(nextIrritability)}%).`
+      ? `Cold Ringer's Irrigation applied during seizure (irritability → ${Math.round(nextIrritability)}%).`
       : 'Prophylactic cold irrigation (no active AD)';
 
   const nextComp = {
@@ -342,7 +342,7 @@ export function handleTickTime(state, action) {
       stage: state.stage,
       simState: 'SEIZURE',
       action: 'SPONTANEOUS_SEIZURE',
-      summary: 'Un-irrigated ECoG afterdischarges evolved into spontaneous focal seizure after >=25 s (−10 min awake time).',
+      summary: 'Un-irrigated ECoG afterdischarges evolved into spontaneous focal seizure after ≥ 25 s (−10 min awake time).',
       detail: {
         point3: state.lastStimResult?.point3 ?? null,
         seizureTriggered: true,

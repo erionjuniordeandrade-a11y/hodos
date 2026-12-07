@@ -69,6 +69,8 @@ test('clinical queries resolve to their supported teaching destinations', () => 
   ]) {
     assert(search(query).some(hit => hit.id === expectedId), `${query} -> ${expectedId}`);
   }
+  assert.equal(search('foot drop')[0]?.id, 'CST', 'foot drop ranks CST first');
+  assert.equal(search('pé caído')[0]?.id, 'CST', 'pé caído ranks CST first');
   assert.equal(search('Broca')[0].k, 'parcel');
   assert(search('Broca').some(hit => hit.id === 'AF'));
   for (const query of ['speech arrest', 'apathy', 'anomia', 'neglect']) assert.equal(search(query)[0]?.k, 'deficit', query);

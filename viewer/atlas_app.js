@@ -45,6 +45,7 @@ const option=(value,text)=>{const n=document.createElement('option');n.value=val
 function syncURL(){clearTimeout(sceneURLTimer);const p=new URLSearchParams(location.search);p.set('profile',profile);
   // A lesson, a Klingler step or a case link owns the scene, so `view` is left out unless Cinematic view is on; Explore writes cinematic or layers.
   const view=cinematic||!(currentLesson||klingler.active||authoredLink)?viewToSearchValue(cinematic):null;if(view)p.set('view',view);else p.delete('view');
+  if(klingler.active)p.set('dissect',String(klingler.step));else p.delete('dissect');
   const slice=cinematic?null:sliceToSearchValue(slicePanel?.state());
   if(slice)p.set('slice',slice);else p.delete('slice');
   if(cinematic)p.delete('surface');
@@ -476,9 +477,9 @@ function sendKlingler(event){
   klingler=klinglerTransition(klingler,event);
   if(!prev.active&&klingler.active&&scene){
     klinglerReturn={hemi:$('atlasHemisphere').value,surface:Number($('surfaceLevel').value),deep:$('deepStructures').checked,
-      bundles:[...selectedBundles],ghosts:[...currentGhosts],dec:scene.state.cinematic.tractDirectionColor,mode:workspace.mode};
+      bundles:[...selectedBundles],ghosts:[...currentGhosts],dec:scene.state.cinematic.tractDirectionColor,mode:workspace.mode,expanded:workspace.expanded};
     setMode('explore');if(!workspace.expanded)sendWorkspace({type:'expand'});
-    renderKlinglerUI();applyKlinglerScene({orient:true});return;
+    renderKlinglerUI();applyKlinglerScene({orient:true});syncURL();return;
   }
   if(prev.active&&!klingler.active&&scene){
     renderKlinglerUI();
@@ -490,14 +491,17 @@ function sendKlingler(event){
       $('atlasDirectionColor')?.setAttribute('aria-pressed',String(klinglerReturn.dec));
       $('cinematicLegend').hidden=!(cinematic||klinglerReturn.dec);
       applyBundles(klinglerReturn.bundles,klinglerReturn.ghosts);
-      if(workspace.expanded)sendWorkspace({type:'expand'});
+      if(klinglerReturn.mode&&workspace.mode!==klinglerReturn.mode)setMode(klinglerReturn.mode);
+      if(workspace.expanded!==klinglerReturn.expanded)sendWorkspace({type:'expand'});
       klinglerReturn=null;
     }
+    syncURL();
     relightExplore();
     return;
   }
   renderKlinglerUI();
   applyKlinglerScene({orient:event.type==='hemi'});
+  syncURL();
 }
 /** Explore's scene, kept while a Lesson owns the atlas. The scene snapshot has no arterial layer, so the Wash rides along. */
 const exploreSnapshot=()=>({...scene.snapshot(),wash:washOf(scene.state)});
