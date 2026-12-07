@@ -53,7 +53,7 @@ const link=({key,label,href},current,className='')=>
   `<a${className?` class="${className}"`:''} href="${href}" data-site-nav="${key}"${key===current?' aria-current="page"':''}>${label}</a>`;
 
 // Wordmark, draft badge, then (inside one popover so a phone can fold it behind a Menu button) the
-// four modes and Sources. Desktop CSS shows the popover inline; below 700 px it is a menu.
+// four modes and Sources. Desktop CSS shows the popover inline; below 761 px it is a menu.
 export function siteHeaderHTML(current=null){
   return `<header class="studio-header"><a class="brand" href="./index.html" title="Brain networks and white matter tracts for intra-axial surgery">${BRAND_MARK}<span class="brand-name">Hodos</span></a>`+
     `<a class="draft-badge" href="${DRAFT_BADGE.href}">${DRAFT_BADGE.label}</a>`+

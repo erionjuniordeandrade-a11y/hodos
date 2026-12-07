@@ -62,6 +62,10 @@ test('the three "Lesion and testing views" sub-navs and every retired label are 
   }
 });
 
+test('every practice tool has the Practice back link',()=>{
+  for(const {name,href} of PRACTICE_TOOLS)assert.match(pages[href.slice(2)],/<a class="practice-crumb" href="\.\/practice\.html">Practice<\/a>/,`${name} lacks the Practice back link`);
+});
+
 test('the glossary table names the same tools as the Practice index, the footer and the header',()=>{
   const table=glossary.slice(glossary.indexOf('## Canonical interface names'),glossary.indexOf('## Open questions'));
   for(const {label} of SITE_NAV)assert.match(table,new RegExp(`\\| ${label} \\| Mode \\|`),`${label} is a mode in the glossary`);

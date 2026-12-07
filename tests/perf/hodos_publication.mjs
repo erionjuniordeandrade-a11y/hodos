@@ -217,7 +217,7 @@ try{
   await page.screenshot({path:`${out}/sources.png`,fullPage:true});
   await page.goto(new URL('/testing',base).href);
   assert.equal(await page.title(),'Testing Guide · Hodos');
-  assert.equal(await page.locator('h1').innerText(),'How to test it. Monitoring vs mapping.');
+  assert.equal(await page.locator('h1').innerText(),'How to test it. Monitoring or mapping.');
   assert.equal(await page.locator('footer a[href="./labs/drills"]').first().getAttribute('href'),'./labs/drills');
   const drillsPage=await get('/labs/drills');
   assert.equal(drillsPage.status(),200);

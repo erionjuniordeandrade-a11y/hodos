@@ -589,7 +589,7 @@ body[data-profile=presenter]{--muted:var(--legacy-text-faint-cool);--faint:var(-
   --stage-line:var(--color-rule-2);--stage-control:var(--color-control);
   --parcel-focus:var(--color-parcel-focus);--parcel-context:var(--color-parcel-context);
   --display:var(--font-display);--reading:var(--font-display);--mono:var(--font-outlier);
-  --stage-sticky:max(364px,40dvh); /* re-stated here: the older sheet declares a plain 36dvh */
+  --stage-sticky:max(380px,40dvh); /* re-stated here: the older sheet declares a plain 36dvh */
   font-family:var(--font-body);font-size:16px;line-height:var(--lh-body);background:var(--color-paper);color:var(--color-ink);
 }
 [data-surface=dark]{
@@ -647,6 +647,7 @@ input[type=checkbox]{accent-color:var(--color-accent);width:1rem;height:1rem}
 .brand{flex:none}
 .draft-badge{flex:none;display:inline-flex;align-items:center;min-height:1.75rem;padding:0 var(--space-xs);border:1px solid var(--color-rule-2);border-radius:var(--radius);color:var(--color-ink);font:600 var(--text-xs)/1 var(--font-body);letter-spacing:.06em;text-transform:uppercase;text-decoration:none;white-space:nowrap}
 .draft-badge:hover{border-color:var(--color-ink)}
+html{scroll-padding-top:calc(var(--site-header-h) + var(--space-sm))}
 .menu-button{display:none}
 .site-menu nav{display:flex;align-items:center;gap:var(--space-2xs)}
 .site-menu a{display:inline-flex;align-items:center;justify-content:center;min-height:var(--control-height);padding:0 var(--space-sm);color:var(--color-muted);font:500 var(--text-sm)/1 var(--font-body);text-decoration:none;white-space:nowrap;border-radius:0}
@@ -666,6 +667,11 @@ input[type=checkbox]{accent-color:var(--color-accent);width:1rem;height:1rem}
   .site-menu:popover-open nav{flex-direction:column;align-items:stretch;gap:0}
   .site-menu:popover-open a{justify-content:flex-start;padding:0;border-radius:0}
   .site-menu:popover-open a[aria-current=page]{box-shadow:none;text-decoration:underline;text-underline-offset:.35em}
+}
+@media(max-width:420px){
+  /* The badge keeps its full words and stacks them so the Menu button stays inside the viewport at 320 px. */
+  .draft-badge{min-height:0;max-width:5.75rem;padding:.2rem .4rem;white-space:normal;text-align:center;font-size:10px;line-height:1.15;letter-spacing:.03em}
+  .menu-button{padding:0 var(--space-xs)}
 }
 .practice-crumb{display:inline-flex;align-items:center;min-height:var(--control-height);padding-right:var(--space-sm);color:var(--color-muted);font:500 var(--text-sm)/1 var(--font-body);text-decoration:none;white-space:nowrap}
 .practice-crumb:hover{color:var(--color-ink)}
@@ -955,7 +961,7 @@ body.sources main,.sources-page main{max-width:none}
   main{padding:var(--space-sm) var(--page-gutter)}
   .intro{margin:var(--space-md) 0 var(--space-lg)}
   .intro>p{font-size:var(--text-base)}
-  #atlasWorkspace .atlas-stage{height:var(--stage-sticky);min-height:364px;max-height:420px;position:sticky;top:0;z-index:var(--z-sticky);margin:0}
+  #atlasWorkspace .atlas-stage{height:var(--stage-sticky);min-height:380px;max-height:420px;position:sticky;top:0;z-index:var(--z-sticky);margin:0}
   .stage-head{padding:var(--space-xs) var(--space-md);min-height:2.75rem}
   .stage-head{gap:var(--space-xs)}
   .stage-head>div:first-child{flex:1 1 0%;min-width:0;max-width:none}
@@ -983,7 +989,7 @@ body.sources main,.sources-page main{max-width:none}
   #lessonPanel .lesson-controls{position:sticky;bottom:0;z-index:var(--z-sticky);padding:var(--space-xs) 0 max(var(--space-xs),env(safe-area-inset-bottom));background:var(--color-paper)}
   #lessonPanel .lesson-nav button{padding:0 var(--space-sm)}
   .dissection-open,.dissection-reference{scroll-margin-top:calc(var(--stage-sticky) + var(--space-sm))}
-  body[data-mode=library] #atlasWorkspace .atlas-stage{position:relative;height:clamp(300px,44dvh,420px);margin:0}
+  body[data-mode=library] #atlasWorkspace .atlas-stage{position:relative;height:clamp(300px,44dvh,420px);min-height:460px;margin:0}
   body[data-mode=explore] #atlasWorkspace .atlas-stage,body[data-expanded=true] #atlasWorkspace .atlas-stage{height:calc(100dvh - 9rem);max-height:none;min-height:360px;position:relative;margin:0}
   .library-entry{flex-wrap:wrap}
   #lessonPanel .library-entry button{flex:1 1 auto}
@@ -1204,3 +1210,5 @@ h1,h1 span{text-wrap:balance}
   .klingler-steps{grid-template-columns:repeat(3,minmax(0,1fr))}
   .klingler-body{grid-template-columns:1fr}
 }
+body>.practice-crumb{margin:var(--space-2xs) var(--page-gutter) 0}
+.lab-hud-title .practice-crumb{display:flex;min-height:2rem}
