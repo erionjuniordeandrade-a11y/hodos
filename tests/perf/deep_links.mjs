@@ -84,13 +84,22 @@ try {
   assert.deepEqual(gs.sceneBundles, [], 'garbage tracts load nothing');
   report.checks.push('garbage tracts/cam ignored without errors');
   await g.context.close();
-  const gl = await open({width: 1440, height: 900}, 'garbage lit');
-  await gl.page.goto(withTest('/atlas.html?tracts=NOPE,,&cam=1,2,x'), {waitUntil: 'domcontentloaded'});
+  const gl = await open({width: 1440, height: 900}, 'garbage lit'); // an explicit view=cinematic: a bare tracts=/cam= link stays layered
+  await gl.page.goto(withTest('/atlas.html?view=cinematic&tracts=NOPE,,&cam=1,2,x'), {waitUntil: 'domcontentloaded'});
   await ready(gl.page);
   await gl.page.waitForFunction(() => window.__atlasTest.cinematic.litStreamlines.length === 6);
   assert.deepEqual((await snap(gl.page)).bundles, ['CST_L', 'CST_R', 'AF_L', 'IFOF_L', 'UF_L', 'CC'], 'garbage tracts on the lit default fall back to the six default Bundles');
   report.checks.push('garbage tracts on the lit default: six default Bundles');
   await gl.context.close();
+
+  // An old shared link (profile, hemi, cam, tracts and no view) stays layered with its own Bundle, as before the lit default.
+  const old = await open({width: 1440, height: 900}, 'old shared link');
+  await old.page.goto(withTest('/atlas.html?profile=teaching&hemi=both&cam=-273.9,-77.7,51.3,-1.4,-17.7,2.3,0,0,1&tracts=AF_L'), {waitUntil: 'domcontentloaded'});
+  await ready(old.page);
+  assert.equal(await old.page.evaluate(() => window.__atlasTest.cinematic.on), false, 'an old shared link opens layered');
+  assert.deepEqual((await snap(old.page)).bundles, ['AF_L'], 'an old shared link keeps its own Bundle');
+  report.checks.push('old shared link (tracts=AF_L, no view): layered, AF_L only');
+  await old.context.close();
 
   // 3. lesson wins over tracts/cam.
   const l = await open({width: 1440, height: 900}, 'lesson');

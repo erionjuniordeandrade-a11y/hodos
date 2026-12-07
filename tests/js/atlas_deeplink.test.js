@@ -45,8 +45,10 @@ test('boot: a plain atlas link opens lit; view=layers opts out; an explicit view
   const lit=search=>bootCinematicFromSearch(new URLSearchParams(search));
   assert.equal(lit(''),true,'plain /atlas');
   assert.equal(lit('?profile=teaching&hemi=both'),true,'the keys the atlas writes itself do not opt out');
-  assert.equal(lit('?tracts=AF_L'),true,'an explicit tract set keeps its own set, lit');
-  assert.equal(lit('?cam=-414,81,118,-8,-14,12,0,0,1'),true);
+  assert.equal(lit('?tracts=AF_L'),false,'an old shared link with a tract set stays layered, as on main');
+  assert.equal(lit('?cam=-414,81,118,-8,-14,12,0,0,1'),false,'an old shared camera link stays layered');
+  assert.equal(lit('?profile=teaching&hemi=both&cam=-414,81,118,-8,-14,12,0,0,1&tracts=AF_L'),false,'an old Copy link URL has no view and stays layered');
+  assert.equal(lit('?tracts=AF_L&view=cinematic'),true,'tract pages and search results link with an explicit view=cinematic and stay lit');
   assert.equal(lit('?view=layers'),false);
   assert.equal(lit('?view=cinematic'),true);
   assert.equal(lit('?view=peel'),false,'an unknown value is not the default look');
@@ -54,7 +56,7 @@ test('boot: a plain atlas link opens lit; view=layers opts out; an explicit view
   assert.equal(lit('?view=layers&tracts=AF_L'),false);
 });
 test('boot: links that describe a layered scene stay layered when view is absent',()=>{
-  assert.deepEqual([...LIT_DEFAULT_BLOCKERS].sort(),['area','art','deep','dissect','net','slice','surface']);
+  assert.deepEqual([...LIT_DEFAULT_BLOCKERS].sort(),['area','art','cam','deep','dissect','net','slice','surface','tracts']);
   const lit=search=>bootCinematicFromSearch(new URLSearchParams(search));
   for(const key of LIT_DEFAULT_BLOCKERS)assert.equal(lit(`?${key}=1`),false,`${key}= keeps the layered scene`);
   assert.equal(lit('?hemi=L'),false);assert.equal(lit('?hemi=R'),false);assert.equal(lit('?hemi=both'),true);

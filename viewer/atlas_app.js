@@ -37,7 +37,7 @@ let currentPick=null; // {hemi:'L'|'R'|'both',id} once a parcel has actually bee
 let currentDeep=null,currentTract=null,catalog=[],cinematic=false;
 // Explore opens lit. Only the learner's own choice (Views menu off, a slice, view=layers or a layered link) opts out; a lesson,
 // a case or a dissection turns the look off while it owns the scene, and leaving it brings the lit default back.
-let litOptOut=false,authoredLink=false;
+let litOptOut=false,authoredLink=bootParams.has('case')&&!bootParams.has('lesson'); // a case link owns its scene from the first write, so no `view` is ever put in its URL
 let sceneURLTimer=0;
 // Cortex look in Cinematic view (atlas_cinematic.js cortexTransition): Peel, Glass or Solid and the level of the current mode.
 let cortex=INITIAL_CORTEX,dissectionPanel=null;
@@ -54,7 +54,7 @@ function syncURL(){clearTimeout(sceneURLTimer);const p=new URLSearchParams(locat
     if(url!==`${location.pathname}${location.search}${location.hash}`)history.replaceState(history.state,'',url);};
   // During a lesson these keys retain Explore's settings. The lesson/step/phase
   // keys own the teaching view, so reload cannot mix two different scenes.
-  if(currentLesson){write();return;}
+  if(currentLesson){p.delete('tracts');p.delete('cam');write();return;} // the lesson owns its Bundles and camera: its URL carries lesson, step, phase and the Explore keys only
   const surface=cinematic?null:surfaceToSearchValue(Number($('surfaceLevel').value));
   if(surface)p.set('surface',surface);else p.delete('surface');
   p.set('hemi',$('atlasHemisphere').value);

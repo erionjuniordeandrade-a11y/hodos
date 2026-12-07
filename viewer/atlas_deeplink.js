@@ -33,9 +33,10 @@ export function cameraFromSearch(value){
 export function viewToSearchValue(cinematic){return cinematic?'cinematic':'layers';}
 /** Absent or `cinematic` is Cinematic view (the atlas opens lit); `layers`, or any other value, is not. */
 export function viewFromSearch(value){return value==null||value==='cinematic';}
-/** Keys that describe a layered scene (a slice, a parcel, a deep structure, a Klingler step, a wash, a surface level).
- * When one is present and `view` is absent, the link keeps its own layered scene instead of lighting it. */
-export const LIT_DEFAULT_BLOCKERS=Object.freeze(['slice','area','deep','dissect','net','art','surface']);
+/** Keys that describe a layered scene (a slice, a parcel, a deep structure, a Klingler step, a wash, a surface level, a tract set,
+ * a camera). When one is present and `view` is absent, the link keeps its own layered scene instead of lighting it: every link
+ * shared before the lit default has `tracts=` and `cam=` and no `view`. Only a bare /atlas or an explicit view=cinematic lights. */
+export const LIT_DEFAULT_BLOCKERS=Object.freeze(['slice','area','deep','dissect','net','art','surface','tracts','cam']);
 /** Whether a boot in Explore opens Cinematic view. An explicit `view` always decides; with none, the atlas opens lit
  * unless the link names a layered scene or a single hemisphere. `params` is a URLSearchParams. */
 export function bootCinematicFromSearch(params){

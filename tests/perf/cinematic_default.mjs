@@ -38,6 +38,25 @@ export async function checkLitDefault({open, withTest, ready, menu, litReady, ne
   assert.deepEqual((await state(x.page)).selected, ENTRY, 'a lesson that opened with no Explore selection returns to the 6 default Bundles');
   report.checks.push(`lesson to Explore returns to the lit default (selection ${JSON.stringify(s.selected)})`);
   await x.context.close();
+  // Starting a lesson from the lit Explore leaves a clean lesson URL: no tracts=, cam= or view=.
+  const z = await open('lesson start from lit');
+  await z.page.goto(withTest('/atlas.html'), {waitUntil: 'domcontentloaded'});
+  await ready(z.page); await litReady(z.page, ENTRY);
+  await z.page.locator('#lessonStart').click();
+  await z.page.waitForFunction(() => window.__atlasTest.lesson.lessonId);
+  await newFrame(z.page);
+  const lessonKeys = await z.page.evaluate(() => [...new URLSearchParams(location.search).keys()].filter(k => ['tracts', 'cam', 'view'].includes(k)));
+  assert.deepEqual(lessonKeys, [], 'a lesson started from the lit Explore carries no tracts=, cam= or view=');
+  report.checks.push('lesson start from lit Explore: URL has no tracts=, cam= or view=');
+  await z.context.close();
+  // A case link owns its scene: it never writes view=.
+  const k = await open('case link');
+  await k.page.goto(withTest('/atlas.html?case=medial-frontal'), {waitUntil: 'domcontentloaded'});
+  await ready(k.page); await newFrame(k.page);
+  assert.equal(await k.page.evaluate(() => new URLSearchParams(location.search).has('view')), false, 'a case link carries no view=');
+  assert.equal((await state(k.page)).on, false, 'a case link opens its own scene, not lit');
+  report.checks.push('case link: no view= in the URL, scene not lit');
+  await k.context.close();
   const y = await open('lesson to explore, opted out');
   await y.page.goto(withTest('/atlas.html?view=layers'), {waitUntil: 'domcontentloaded'});
   await ready(y.page);
