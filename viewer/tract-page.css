@@ -10,7 +10,10 @@
   margin: 0 0 var(--space-sm);
   font-size: clamp(2.1rem, 2.8vw + 1rem, 3.6rem);
   line-height: 1.02;
+  text-wrap: balance;
 }
+.tract-page h2 { text-wrap: balance; }
+.tract-page p { text-wrap: pretty; }
 .tract-page a { color: var(--color-accent); }
 .tract-kicker {
   margin: 0 0 var(--space-xs);
@@ -152,9 +155,11 @@
   background: var(--color-paper-2);
   transition: background var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
 }
-.tract-links a:hover {
-  background: var(--color-control-hover);
-  border-color: var(--color-ink);
+@media (hover: hover) {
+  .tract-links a:hover {
+    background: var(--color-control-hover);
+    border-color: var(--color-ink);
+  }
 }
 .tract-links a:active { transform: scale(0.97); }
 .tract-links a.lesson-primary-link {
@@ -163,7 +168,9 @@
   border-color: var(--color-ink);
   font-weight: 600;
 }
-.tract-links a.lesson-primary-link:hover { background: var(--color-accent-strong); }
+@media (hover: hover) {
+  .tract-links a.lesson-primary-link:hover { background: var(--color-accent-strong); }
+}
 .tract-cat-nav a[data-dec]::before {
   content: '';
   width: 0.5rem;
@@ -252,10 +259,12 @@
   background: linear-gradient(180deg, var(--color-paper-2) 0%, color-mix(in oklab, var(--color-paper-2) 82%, var(--color-plate)) 100%);
   transition: border-color var(--dur-micro) var(--ease-out), transform var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
 }
-.tract-grid > li:hover {
-  border-color: var(--color-rule-2);
-  transform: translateY(-2px);
-  box-shadow: 0 10px 24px oklch(5% 0.01 248 / .35);
+@media (hover: hover) {
+  .tract-grid > li:hover {
+    border-color: var(--color-rule-2);
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px oklch(5% 0.01 248 / .35);
+  }
 }
 .tract-card-head {
   display: flex;
@@ -268,7 +277,9 @@
   font: 600 var(--text-md)/1.25 var(--font-display);
 }
 .tract-grid h3 a { text-decoration: none; }
-.tract-grid h3 a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+@media (hover: hover) {
+  .tract-grid h3 a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+}
 .tract-page .tract-tags {
   display: flex;
   flex-wrap: wrap;

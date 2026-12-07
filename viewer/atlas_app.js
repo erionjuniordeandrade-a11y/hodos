@@ -629,7 +629,7 @@ try{
           :{kind:'parcel',id:pick.id,label:regionIdentity(scene.surfaceMeta,pick.hemi,pick.id).code});}
       else{pick.bundle?inspectTract(pick.bundle):pick.deep?showDeep(pick.deep):readRegion(pick.hemi,pick.id,pick.vertex);}
     },onInteraction:()=>{playing=false;motionUI();},
-    onView:({hemisphere,view})=>{$('sceneOrientation').textContent=`${hemisphere==='both'?'Both hemispheres':hemisphere==='L'?'Left hemisphere':'Right hemisphere'}, ${viewName(hemisphere,view)}`;}});
+    onView:({hemisphere,view})=>{const label=`${hemisphere==='both'?'Both hemispheres':hemisphere==='L'?'Left hemisphere':'Right hemisphere'}, ${viewName(hemisphere,view)}`;const el=$('sceneOrientation');if(el){el.textContent=label;el.title=label;}}});
   $('atlasLoading').hidden=true;
   const area=$('atlasArea');area.replaceChildren(option('','Choose an area…'));
   const paired=option('','Both hemispheres');paired.id='atlasPairedArea';paired.hidden=true;area.append(paired);
