@@ -28,3 +28,35 @@ export function fibreControl({profile,reducedMotion=false,cinematic=false}){
 /** Whether Explore shows the lit default now. A lesson or a Klingler step owns the scene while it lasts; only the learner's own
  * opt-out (Views menu off, a slice, view=layers or a layered link) keeps Explore layered once the scene is handed back. */
 export const exploreWantsLit=({optedOut=false,inLesson=false,dissecting=false}={})=>!optedOut&&!inLesson&&!dissecting;
+
+/** Cortex look in Cinematic view: one of three modes and one slider whose meaning follows the mode.
+ * Peel dissolves the cortex with a noisy sweep (the slider is the peel percent), Glass keeps a translucent whole cortex over
+ * the fibres (the slider is the cortex opacity percent), Solid draws the opaque cortex and has no slider. */
+export const CORTEX_MODES=Object.freeze(['peel','glass','solid']);
+export const GLASS_RANGE=Object.freeze({min:4,max:70});
+export const BOOT_GLASS=22;
+export const INITIAL_CORTEX=Object.freeze({mode:'peel',peel:BOOT_PEEL,glass:BOOT_GLASS,open:false});
+const level=(value,min,max)=>{const n=Math.round(Number(value));return Number.isFinite(n)?Math.min(max,Math.max(min,n)):null;};
+/** The one transition function. Events: {type:'mode',mode}, {type:'level',value} (moves the current mode's level; Solid has none),
+ * {type:'toggle'} (the phone width disclosure), {type:'load',state} (a link or history entry). Anything else returns the same state. */
+export function cortexTransition(state,event){
+  switch(event?.type){
+    case 'mode':return CORTEX_MODES.includes(event.mode)&&event.mode!==state.mode?{...state,mode:event.mode}:state;
+    case 'level':{
+      if(state.mode==='solid')return state;
+      const range=state.mode==='glass'?GLASS_RANGE:{min:0,max:100},next=level(event.value,range.min,range.max);
+      return next===null||next===state[state.mode]?state:{...state,[state.mode]:next};}
+    case 'toggle':return {...state,open:!state.open};
+    case 'load':return event.state?{...INITIAL_CORTEX,...event.state,open:state.open}:state;
+    default:return state;
+  }
+}
+/** What the scene draws for a state: the Peel amount, the ghost cortex opacity (0..1) and the slider description. */
+export function cortexLook(state){
+  const {mode}=state;
+  if(mode==='glass')return {peel:100,ghost:state.glass/100,slider:{enabled:true,label:'Opacity',min:GLASS_RANGE.min,max:GLASS_RANGE.max,value:state.glass,text:`${state.glass}%`,hint:'Sets how opaque the translucent cortex is. The fibres stay visible through it.'}};
+  if(mode==='solid')return {peel:0,ghost:0,slider:{enabled:false,label:'Opacity',min:0,max:100,value:100,text:'100%',hint:'The cortex is opaque. Choose Peel or Glass to see the pathways beneath it.'}};
+  return {peel:state.peel,ghost:0,slider:{enabled:true,label:'Peel',min:0,max:100,value:state.peel,text:`${state.peel}%`,hint:'Dissolves the cortical surface to show the pathways beneath it.'}};
+}
+/** The collapsed phone button's text. */
+export const cortexSummary=state=>state.mode==='peel'?`Peel ${state.peel}%`:state.mode==='glass'?`Glass ${state.glass}%`:'Solid';

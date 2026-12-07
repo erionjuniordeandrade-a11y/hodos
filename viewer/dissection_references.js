@@ -34,19 +34,22 @@ export const DISSECTION_PLATES=Object.freeze({
     limits:'Hippocampus and temporal horn are different structures. The horn appears only in this photograph; no ventricular mesh or patient-specific loop distance is supplied.',
   },
 });
+export const DISSECTION_ORIENTATION='Left hemisphere · lateral dissection, anterior at image left';
+export const DISSECTION_INDEPENDENCE='Left hemisphere · anterior at image left. Independent reference photograph; atlas camera and colours are separate.';
+export const DISSECTION_BYLINE='K. Yagmurlu. ';
 const node=(tag,attrs={},text='')=>{const el=document.createElement(tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));el.textContent=text;return el;};
-const photo=(id,plate)=>node('img',{src:`./reference-plates/${id}.webp?v=${plate.sha}`,alt:plate.alt,width:plate.width,height:1080,loading:'lazy',decoding:'async'});
-const credit=()=>{const p=node('p',{class:'dissection-credit'},'K. Yagmurlu. ');p.append(node('a',{href:RHOTON_URL,target:'_blank',rel:'noopener noreferrer'},RHOTON_CREDIT));return p;};
+export const dissectionPhoto=(id,plate)=>node('img',{src:`./reference-plates/${id}.webp?v=${plate.sha}`,alt:plate.alt,width:plate.width,height:1080,loading:'lazy',decoding:'async'});
+export const dissectionCredit=()=>{const p=node('p',{class:'dissection-credit'},DISSECTION_BYLINE);p.append(node('a',{href:RHOTON_URL,target:'_blank',rel:'noopener noreferrer'},RHOTON_CREDIT));return p;};
 
 export function createDissectionReference(id){
   const plate=DISSECTION_PLATES[id];if(!plate)return null;
   const figure=node('figure',{'data-dissection':id,class:'dissection-reference'});
-  figure.append(node('h3',{},'Compare with dissection'),node('p',{class:'dissection-orientation'},'Left hemisphere · lateral dissection, anterior at image left'));
+  figure.append(node('h3',{},'Compare with dissection'),node('p',{class:'dissection-orientation'},DISSECTION_ORIENTATION));
   const open=node('button',{type:'button',class:'dissection-open','aria-haspopup':'dialog','aria-label':`Enlarge ${plate.title}`});
-  const image=photo(id,plate);open.append(image,node('span',{},'Enlarge reference'));
+  const image=dissectionPhoto(id,plate);open.append(image,node('span',{},'Enlarge reference'));
   const status=node('p',{class:'dissection-status',role:'status',hidden:''},'Reference image unavailable. Continue with the atlas and the written comparison.');
   image.addEventListener('error',()=>{image.hidden=true;open.disabled=true;status.hidden=false;});
-  const caption=node('figcaption');caption.append(node('p',{},plate.observe),node('p',{class:'dissection-limit'},plate.limits),credit());
+  const caption=node('figcaption');caption.append(node('p',{},plate.observe),node('p',{class:'dissection-limit'},plate.limits),dissectionCredit());
   const dialog=node('dialog',{class:'dissection-dialog','aria-labelledby':'dissectionDialogTitle'});
   const close=node('button',{type:'button',id:'dissectionClose',autofocus:''},'Close reference');
   close.addEventListener('click',()=>dialog.close());
@@ -54,7 +57,7 @@ export function createDissectionReference(id){
   // Create the large image only when requested. Removing the relationship also
   // removes its dialog; no global handler, scene callback or modal state survives.
   open.addEventListener('click',()=>{
-    if(!dialog.childElementCount){const large=photo(id,plate);large.loading='eager';dialog.append(header,large,node('p',{},'Left hemisphere · anterior at image left. Independent reference photograph; atlas camera and colours are separate.'),node('p',{},plate.limits),credit());}
+    if(!dialog.childElementCount){const large=dissectionPhoto(id,plate);large.loading='eager';dialog.append(header,large,node('p',{},DISSECTION_INDEPENDENCE),node('p',{},plate.limits),dissectionCredit());}
     dialog.showModal();
   });
   figure.append(open,status,caption,dialog);return figure;

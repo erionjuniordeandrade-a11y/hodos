@@ -8,6 +8,7 @@ import pixelmatch from 'pixelmatch';
 import {PNG} from 'pngjs';
 import {checkFibreMotion} from './cinematic_motion.mjs';
 import {checkLitDefault, watchFirstPaint, assertFirstPaintLit} from './cinematic_default.mjs';
+import {checkCortexControl} from './cinematic_cortex.mjs';
 
 const base = process.argv.find(v => v.startsWith('--url='))?.slice(6);
 if (!base) throw new Error('Pass --url=');
@@ -75,8 +76,7 @@ try {
   }
   await a.page.screenshot({path: `${out}/entry-1440.png`});
   report.checks.push('draft notice and data credits visible in Cinematic view');
-  // Peel: the slider shows only here, starts at 85 on the lit default with shadows on, and every move applies at once (this
-  // context runs with prefers-reduced-motion: reduce). The cortex visibly dissolves; the URL never carries Peel.
+  // Peel: starts at 85 with shadows on; every move applies at once (reduced motion). The cortex dissolves; the URL never carries the Peel percent.
   assert.equal(s.peelShown, true, 'Peel slider shows in Cinematic view'); assert.equal(s.peel, 85, 'the lit default opens at Peel 85');
   assert.equal(s.shadows, true, 'Cinematic view draws shadows'); assert.equal(s.surfaceDisabled, true, 'the Peel owns the cortex: Layers surface level is disabled');
   const peelInput = a.page.locator('#cinematicPeelRange'), peelAt = async v => {
@@ -255,6 +255,8 @@ try {
   assert.equal(restoreDiff, 0, `leaving restores the cortex pixel-exactly (${restoreDiff} pixels differ)`);
   report.checks.push(`exit restores the canvas exactly: 0 of ${beforePixels.width * beforePixels.height} pixels differ (inside Cinematic view: ${insideDiff}); surface level ${after.surfaceLevel} kept`);
   await r.context.close();
+
+  await checkCortexControl({out, open, withTest, ready, litReady, newFrame, canvasPixels, changedPixels, ENTRY, report});
 
   // 7. Phone width: the legend and the menu item fit without horizontal scroll.
   const p = await open('phone', {width: 375, height: 812});

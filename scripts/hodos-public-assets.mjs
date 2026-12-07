@@ -20,7 +20,7 @@ export const modules=[
   'case_content.js','case_state.js','case_audio.js','case_conference.js','case_reference.js','case_lesions.js',
   'atlas_app.js','atlas_scene.js','tract_ranges.js','atlas_data.js','atlas_catalog.js','atlas_parcel_names.js','atlas_glossary.js',
   'atlas_networks.js','atlas_arterial.js','cortex_wash.js','atlas_workspace.js','atlas_camera_frame.js','atlas_cinematic.js','klingler_dissection.js','atlas_labels.js','atlas_deeplink.js','atlas_slice.js','atlas_slice_panel.js','anatomy_lesson_player.js','anatomy_learning.js','lesson_briefings.js','teachback.js',
-  'dissection_references.js','landing.js','lesson_previews.js','quick_search.js','quick_search_match.js',
+  'dissection_references.js','dissection_panel.js','landing.js','lesson_previews.js','quick_search.js','quick_search_match.js',
   'landing_hero.js','hero_atlas.js','hero_atlas_layers.js','hero_atlas_state.js','hero_map_probe.js',
   'drills.js','drills/drills_data.js','drills/drills_data_b.js','drills/drills_model.js','drills/drills_eval.js','drills/drills_engine.js','drills/drills_qr.js','drills/drills_viewport.js','drills/drills_viewport_tracts.js','drills/drills_viewport_props.js',
   'sim/pomdp_generator.js','sim/pomdp_oracle.js','sim/pomdp_metrics.js',

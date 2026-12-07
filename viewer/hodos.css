@@ -1098,13 +1098,53 @@ h1,h1 span{text-wrap:balance}
 .cinematic-legend .dir-x{background:var(--color-dec-commissural)}.cinematic-legend .dir-y{background:var(--color-dec-association)}.cinematic-legend .dir-z{background:var(--color-dec-projection)}
 @media screen and (max-width:760px){.cinematic-legend{right:8px;top:8px;padding:6px 8px;font-size:11px}}
 #atlasCinematic[aria-pressed=true]{border-color:var(--accent);color:var(--accent-strong);font-weight:650}
-/* Cinematic view: the Peel slider sits bottom-left over the canvas, above the orientation axes (80px, bottom centre). */
-.cinematic-peel{position:absolute;left:12px;bottom:96px;z-index:3;display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--stage-line);border-radius:var(--radius);background:var(--stage);color:var(--stage-ink);font-size:12px;max-width:calc(100% - 24px)}
+/* Cinematic view: the Cortex control (Peel | Glass | Solid and one slider) sits bottom-left over the canvas, above the orientation axes
+ * (80px, bottom centre). At phone width it folds to one 44 px button that opens the same body above it. */
+.cinematic-peel{position:absolute;left:12px;bottom:96px;z-index:3;display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:8px 10px;border:1px solid var(--stage-line);border-radius:var(--radius);background:var(--stage);color:var(--stage-ink);font-size:12px;max-width:calc(100% - 24px)}
 .cinematic-peel[hidden]{display:none}
-.cinematic-peel label{font-weight:600}
-.cinematic-peel input{width:160px;min-width:0;accent-color:var(--accent)}
-.cinematic-peel output{min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
-@media screen and (max-width:760px){.cinematic-peel{left:8px;bottom:92px;padding:4px 8px;font-size:11px}.cinematic-peel input{width:120px}}
+.cortex-toggle{display:none}
+.cortex-body{display:flex;flex-direction:column;gap:6px}
+.cortex-title{font-weight:600}
+.cortex-modes{display:flex;gap:var(--space-3xs)}
+.cortex-modes button{flex:1 1 0;min-height:var(--control-height);min-width:var(--control-height);padding:0 var(--space-sm);font-size:12px;border:1px solid var(--stage-line);background:transparent;color:var(--stage-ink);border-radius:var(--radius)}
+.cortex-modes button[aria-pressed=true]{background:var(--color-ink);color:var(--color-accent-ink);border-color:var(--color-ink);font-weight:650}
+.cortex-level[hidden]{display:none}
+.cortex-level{display:flex;align-items:center;gap:8px;min-height:var(--control-height)}
+.cortex-level label{font-weight:600;min-width:4.5ch}
+.cortex-level input{width:150px;min-width:0;accent-color:var(--accent);min-height:var(--control-height)}
+.cortex-level output{min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
+@media screen and (max-width:760px){
+  .cinematic-peel{left:8px;bottom:92px;padding:0;border:0;background:transparent;gap:4px;font-size:11px}
+  .cortex-toggle{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;min-height:var(--control-height);min-width:var(--control-height);padding:0 var(--space-sm);border:1px solid var(--stage-line);border-radius:var(--radius);background:var(--stage);color:var(--stage-ink);font-size:12px}
+  .cortex-toggle output{font-variant-numeric:tabular-nums;opacity:.85}
+  .cortex-body{display:none;padding:8px;border:1px solid var(--stage-line);border-radius:var(--radius);background:var(--stage)}
+  .cortex-control[data-open=true] .cortex-body{display:flex}
+  .cortex-title{display:none}
+  .cortex-control[data-open=true]{bottom:8px}
+  .stage-tools>button{padding:0 var(--space-2xs)}
+  .cortex-level input{width:120px}
+  .cortex-control[data-open=true]{flex-direction:column-reverse}
+}
+@media(forced-colors:active){.cortex-modes button[aria-pressed=true]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}}
+/* Dissections panel (atlas stage toolbar): a gallery of the Rhoton plates in a dialog, one plate enlarged on top of it. */
+.dissection-gallery{width:min(1200px,calc(100vw - 24px))}
+.dissection-gallery .dissection-dialog-head{top:-16px}
+.dissection-dialog h2{font:400 24px/1.2 var(--reading);margin:0;min-width:0}
+.dissection-panel-close{flex:none;min-height:var(--control-height);min-width:var(--control-height);padding:0 var(--space-sm);font-size:14px}
+.dissection-dialog .dissection-intro,.dissection-dialog .dissection-note{font-size:14px;line-height:1.5;margin:8px 0}
+.dissection-dialog .dissection-note{font-weight:600}
+.dissection-section-title{font-size:13px;letter-spacing:.04em;text-transform:uppercase;margin:var(--space-md) 0 var(--space-xs);color:var(--muted)}
+.dissection-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:var(--space-md)}
+.dissection-card{margin:0;border-top:1px solid var(--line);padding-top:var(--space-xs)}
+.dissection-card .dissection-open{display:block;width:100%;padding:0;border:1px solid var(--line);background:var(--stage);color:var(--stage-ink);border-radius:var(--radius);overflow:hidden;cursor:zoom-in}
+.dissection-card .dissection-open img{display:block;width:100%;height:auto;object-fit:contain}
+.dissection-card figcaption h3{font-size:16px;margin:var(--space-xs) 0 2px}
+.dissection-card figcaption p{font-size:13px;line-height:1.5;margin:6px 0}
+.dissection-card .dissection-link{font-weight:600}
+.dissection-card .dissection-limit,.dissection-card .dissection-orientation{color:var(--muted)}
+.dissection-card .dissection-credit,.dissection-dialog .dissection-credit{font:12px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+.dissection-viewer>p{font-size:14px;line-height:1.5;margin:12px 0}
+@media(max-width:600px){.dissection-gallery .dissection-dialog-head,.dissection-viewer .dissection-dialog-head{flex-wrap:wrap;gap:8px}.dissection-dialog h2{flex-basis:100%;font-size:22px}.dissection-panel-close{margin-left:auto}}
 
 /* ---- Flagship Workstation Pass (2026-12-05): full-viewport 3D stage at >=761px, corner gizmo, real Expand ---- */
 .atlas-orientation{left:var(--space-md);bottom:var(--space-md);transform:none;width:68px;height:68px;opacity:.85}

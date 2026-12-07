@@ -16,11 +16,12 @@ import {caseReference} from './case_reference.js';
 import {CASE_LESIONS,lesionScene,LESION_NOTE} from './case_lesions.js';
 import {mountSlicePanel} from './atlas_slice_panel.js';
 import {tractsToSearchValue,tractsFromSearch,cameraToSearchValue,cameraFromSearch,viewToSearchValue,bootCinematicFromSearch} from './atlas_deeplink.js';
-import {surfaceToSearchValue,surfaceFromSearch,sliceToSearchValue,sliceFromSearch} from './atlas_deeplink.js';
+import {surfaceToSearchValue,surfaceFromSearch,sliceToSearchValue,sliceFromSearch,cortexToSearch,cortexFromSearch} from './atlas_deeplink.js';
 import {arterialSelection,arterialToSearchValue,arterialLabel} from './atlas_arterial.js';
 import {networkWash,arterialWash,washOf,washLayers,washFromSearch,washReadout} from './cortex_wash.js';
 import {INITIAL_WORKSPACE,workspaceTransition,drawerOf} from './atlas_workspace.js';
-import {revealedSurfaceLevel,fibreControl,exploreWantsLit} from './atlas_cinematic.js';
+import {revealedSurfaceLevel,fibreControl,exploreWantsLit,INITIAL_CORTEX,cortexTransition,cortexLook,cortexSummary} from './atlas_cinematic.js';
+import {mountDissectionPanel} from './dissection_panel.js';
 import {KLINGLER_STRATA,INITIAL_KLINGLER,klinglerLayer,klinglerTransition} from './klingler_dissection.js';
 
 const $=id=>document.getElementById(id),initial=atlasSelectionFromSearch(location.search);
@@ -38,6 +39,8 @@ let currentDeep=null,currentTract=null,catalog=[],cinematic=false;
 // a case or a dissection turns the look off while it owns the scene, and leaving it brings the lit default back.
 let litOptOut=false,authoredLink=false;
 let sceneURLTimer=0;
+// Cortex look in Cinematic view (atlas_cinematic.js cortexTransition): Peel, Glass or Solid and the level of the current mode.
+let cortex=INITIAL_CORTEX,dissectionPanel=null;
 const option=(value,text)=>{const n=document.createElement('option');n.value=value;n.textContent=text;return n;};
 function syncURL(){clearTimeout(sceneURLTimer);const p=new URLSearchParams(location.search);p.set('profile',profile);
   // A lesson, a Klingler step or a case link owns the scene, so `view` is left out unless Cinematic view is on; Explore writes cinematic or layers.
@@ -45,6 +48,8 @@ function syncURL(){clearTimeout(sceneURLTimer);const p=new URLSearchParams(locat
   const slice=cinematic?null:sliceToSearchValue(slicePanel?.state());
   if(slice)p.set('slice',slice);else p.delete('slice');
   if(cinematic)p.delete('surface');
+  // `cortex` and `opacity` belong to the lit view only; a layered or lesson scene never carries them.
+  for(const [key,value] of Object.entries(cinematic?cortexToSearch(cortex):{cortex:null,opacity:null}))if(value!==null)p.set(key,value);else p.delete(key);
   const write=()=>{const url=`${location.pathname}?${p}${location.hash}`;
     if(url!==`${location.pathname}${location.search}${location.hash}`)history.replaceState(history.state,'',url);};
   // During a lesson these keys retain Explore's settings. The lesson/step/phase
@@ -382,12 +387,23 @@ function compareLecture(comparison,option){
   $('pickedClass').textContent='Lecture comparison';$('pickedName').textContent=option.label;$('pickedDescription').textContent=comparison.note;
   $('explorationStatus').hidden=true;$('lessonSceneStatus').hidden=false;$('lessonSceneStatus').textContent=`Lecture comparison · ${option.label}. Restore returns to this relationship.`;
 }
+/** Render the Cortex state: the control's DOM and the scene's Peel and ghost cortex. The scene keeps both until Cinematic view draws them. */
+function paintCortex(){
+  const look=cortexLook(cortex),{slider}=look,box=$('cinematicPeel'),range=$('cinematicPeelRange');
+  box.dataset.cortex=cortex.mode;box.dataset.open=String(cortex.open);
+  for(const b of box.querySelectorAll('[data-cortex-mode]'))b.setAttribute('aria-pressed',String(b.dataset.cortexMode===cortex.mode));
+  range.min=slider.min;range.max=slider.max;range.value=slider.value;range.disabled=!slider.enabled;range.closest('.cortex-level').hidden=!slider.enabled;
+  $('cinematicPeelLabel').textContent=slider.label;$('cinematicPeelValue').textContent=slider.text;$('cinematicPeelHint').textContent=slider.hint;
+  $('cortexToggle').setAttribute('aria-expanded',String(cortex.open));$('cortexSummary').textContent=cortexSummary(cortex);
+  scene?.setPeel(look.peel);scene?.setGhost(look.ghost);
+}
+function sendCortex(event){const before=cortex;cortex=cortexTransition(cortex,event);if(cortex===before)return;paintCortex();if(cinematic)syncSceneURL({continuous:event.type==='level'});}
 /** Cinematic view: Lit streamlines in Direction colour. Entry with nothing selected selects the entry set; the camera stays. */
 function setCinematic(on){
   on=!!on;if(!scene||on===cinematic)return;cinematic=on;
   if(on&&slicePanel?.open)slicePanel.setOpen(false);
   // The Peel owns the cortex here, so the Layers surface level is neither changed nor used until exit.
-  if(on)scene.setPeel(Number($('cinematicPeelRange').value));
+  if(on)paintCortex();
   scene.setCinematic(on);
   if(on){const ids=cinematicEntryBundles(selectedBundles,scene.tractMeta.bundles.map(b=>b.id));
     if(ids!==selectedBundles)applyBundles(ids,currentGhosts);}
@@ -563,8 +579,10 @@ $('atlasFit').addEventListener('click',()=>{scene?.setView(scene.state.view);});
 $('atlasCinematic').addEventListener('click',()=>{litOptOut=cinematic;setCinematic(!cinematic);$('atlasCinematic').closest('details').open=false;});
 $('atlasKlingler')?.addEventListener('click',()=>{sendKlingler({type:klingler.active?'exit':'enter',step:klingler.active?klingler.step:1});$('atlasKlingler').closest('details').open=false;});
 $('atlasDirectionColor')?.addEventListener('click',()=>{if(!scene)return;const next=$('atlasDirectionColor').getAttribute('aria-pressed')!=='true';$('atlasDirectionColor').setAttribute('aria-pressed',String(next));scene.setTractDirectionColor(next);$('cinematicLegend').hidden=!(cinematic||next);$('atlasDirectionColor').closest('details').open=false;});
-// Peel applies on every input, with no easing, so prefers-reduced-motion needs no separate path. Not written to the URL.
-$('cinematicPeelRange').addEventListener('input',()=>{const v=Number($('cinematicPeelRange').value);$('cinematicPeelValue').textContent=`${v}%`;scene?.setPeel(v);});
+// The level applies on every input, with no easing, so prefers-reduced-motion needs no separate path. Glass and Solid are written to the URL, the Peel percent is not.
+$('cinematicPeelRange').addEventListener('input',()=>sendCortex({type:'level',value:$('cinematicPeelRange').value}));
+for(const b of document.querySelectorAll('[data-cortex-mode]'))b.addEventListener('click',()=>sendCortex({type:'mode',mode:b.dataset.cortexMode}));
+$('cortexToggle').addEventListener('click',()=>sendCortex({type:'toggle'}));
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{
   if(b.dataset.view==='medial'&&$('atlasHemisphere').value==='both'){
     $('atlasHemisphere').value='L';scene?.setHemisphere('L');if(currentPick)readRegion('L',currentPick.id);syncURL();}
@@ -748,6 +766,7 @@ try{
   scene.setProfile(profile);motionUI();
   // Explore opens lit: view absent or `cinematic`. The Peel slider starts at BOOT_PEEL (the atlas.html default). Lessons and cases keep their own scene.
   if(bootCinematic){
+    cortex=cortexTransition(cortex,{type:'load',state:cortexFromSearch(bootParams)}); // `cortex=glass&opacity=22`; setCinematic paints it before the first lit frame
     revealInterior(); // as in relightExplore: leaving the lit view must not leave an opaque cortex over the selected Bundles
     setCinematic(true);
   }
@@ -782,15 +801,18 @@ try{
     applyWash(washFromSearch(search,scene.arterialRows));
     if(readingChanged){player.restore(search);player.refresh({restoreView:true});}
     // Back to an Explore entry: its own `view` decides, as at boot (a lesson entry turned the look off).
-    if(readingChanged&&!then.lessonId){litOptOut=!bootCinematicFromSearch(q);setCinematic(!litOptOut);}
+    if(readingChanged&&!then.lessonId){litOptOut=!bootCinematicFromSearch(q);if(!litOptOut){cortex=cortexTransition(cortex,{type:'load',state:cortexFromSearch(q)});paintCortex();}setCinematic(!litOptOut);}
     syncMedialLabel();motionUI();});
+  // Dissections: the Rhoton plates linked to the inspected tract or parcel come first (dissection_panel.js); nothing selected lists them all.
+  dissectionPanel=mountDissectionPanel({button:$('openDissections'),getTarget:()=>currentTract?{kind:'tract',id:currentTract,label:bundleLabel(currentTract)}
+    :currentPick?{kind:'parcel',id:currentPick.id,hemi:currentPick.hemi,label:$('pickedName').textContent}:null});
   if(new URLSearchParams(location.search).has('test'))Object.defineProperty(window,'__atlasTest',{get:()=>({...scene.state,lesson:player.controller.state,
     // Test-only: inject a v2 declarative scene directly, bypassing lesson content, so Playwright
     // can exercise SCENE GRAMMAR v2 (bundles/ghost/regions/camera/deepRegions) in isolation.
     applyScene:sceneInput=>applySceneEffects(resolveScene({scene:{...DEFAULT_SCENE,...sceneInput}},currentHemisphere()),{authored:true}),
     togglePathway,projectBundleVertex:scene.projectBundleVertex,setGhost:scene.setGhost,slicePanel:slicePanel.state(),selectedBundles:[...selectedBundles],learningPhase:player.phase,
-    workspace:{...workspace,drawer:drawerOf(workspace,drawerOverlay())}})});
-  window.addEventListener('pagehide',()=>{clearTimeout(wheelHintTimer);clearTimeout(sceneURLTimer);clearTimeout(camTimer);slicePanel.dispose();scene.dispose();player.dispose();},{once:true});
+    workspace:{...workspace,drawer:drawerOf(workspace,drawerOverlay())},cortex:{...cortex,look:cortexLook(cortex)},dissectionPanel:{...dissectionPanel.state()}})});
+  window.addEventListener('pagehide',()=>{dissectionPanel.dispose();clearTimeout(wheelHintTimer);clearTimeout(sceneURLTimer);clearTimeout(camTimer);slicePanel.dispose();scene.dispose();player.dispose();},{once:true});
 }catch(error){
   $('atlasLoading').hidden=false;$('atlasLoading').textContent=`Reference atlas unavailable: ${String(error.message).replace(/\.$/,'')}. Reload to retry.`;
   $('tracePlay').disabled=true;console.error(error);

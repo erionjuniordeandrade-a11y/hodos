@@ -1,5 +1,6 @@
 // Pure URL grammar for atlas scene links. No DOM or Three.js.
 import {SLICE_AXES} from './atlas_slice.js';
+import {CORTEX_MODES,GLASS_RANGE,INITIAL_CORTEX} from './atlas_cinematic.js';
 
 // Slice drawing field in MNI millimetres, ordered x, y, z.
 export const SLICE_FIELD=[[-76,76],[-112,78],[-74,86]];
@@ -43,6 +44,22 @@ export function bootCinematicFromSearch(params){
   if(LIT_DEFAULT_BLOCKERS.some(key=>params.has(key)))return false;
   const hemi=params.get('hemi');
   return hemi!=='L'&&hemi!=='R';
+}
+
+/** The Cortex look in Cinematic view: `cortex=glass&opacity=22` or `cortex=solid`. Peel is the default, so it writes nothing, and its
+ * percent is not carried (it opens at the same Peel as a first visit). Returns the keys to set, null to delete. */
+export function cortexToSearch(state){
+  if(state?.mode==='glass')return {cortex:'glass',opacity:String(Math.min(GLASS_RANGE.max,Math.max(GLASS_RANGE.min,Math.round(state.glass))))};
+  if(state?.mode==='solid')return {cortex:'solid',opacity:null};
+  return {cortex:null,opacity:null};
+}
+/** Parse `cortex` and `opacity` from URLSearchParams. Unknown modes fall back to Peel; an unusable or out of range opacity falls back
+ * to the default or the nearest end. Only the mode and the Glass opacity come from the link. */
+export function cortexFromSearch(params){
+  const raw=params.get('cortex'),mode=CORTEX_MODES.includes(raw)?raw:'peel',base={...INITIAL_CORTEX,mode};
+  const text=params.get('opacity'),n=text!==null&&text.trim()!==''?Number(text):NaN;
+  if(mode==='glass'&&Number.isFinite(n))base.glass=Math.min(GLASS_RANGE.max,Math.max(GLASS_RANGE.min,Math.round(n)));
+  return base;
 }
 
 /** Cortical surface slider percent. The default keeps the query clean. */

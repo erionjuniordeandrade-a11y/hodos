@@ -57,3 +57,11 @@ test('cinematic: Explore wants the lit default unless the learner opted out or a
   assert.equal(exploreWantsLit({dissecting:true}),false,'a Klingler step keeps its own scene');
   assert.equal(exploreWantsLit({optedOut:false,inLesson:false,dissecting:false}),true,'leaving a lesson brings it back');
 });
+
+test('cinematic: the Cortex control starts as Peel 85, keeps the Peel ids the gates read and offers three pressed-state modes',()=>{
+  const html=readFileSync(new URL('../../viewer/atlas.html',import.meta.url),'utf8');
+  for(const mode of ['peel','glass','solid'])assert.match(html,new RegExp(`<button type="button" data-cortex-mode="${mode}" aria-pressed="${mode==='peel'}">`));
+  assert.match(html,/id="cinematicPeel" class="cinematic-peel cortex-control" data-cortex="peel" role="group" aria-label="Cortex" hidden/);
+  assert.match(html,/id="cortexToggle"[^>]*aria-expanded="false"/);
+  assert.match(html,/id="openDissections" type="button" aria-haspopup="dialog">Dissections<\/button>/);
+});

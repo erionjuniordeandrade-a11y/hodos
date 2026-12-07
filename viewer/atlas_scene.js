@@ -804,7 +804,7 @@ export async function createAtlasScene(mount,{onPick=()=>{},onHover=()=>{},onSta
     const look=ensurePeelLook();
     look.uniforms.uPeelThr.value=peelThreshold(peel,look.range);
     look.uniforms.uPeelActive.value=peel>0&&peel<100?1:0;
-    look.ghost.opacity=ghost;
+    configContextMaterial(look.ghost,{THREE,opacity:ghost}); // Glass is the Layers context path (atlas_cinematic.js cortexLook): translucent, no depth write
     for(const host of Object.values(hemis)){host.shell.visible=peel<100;host.ghost.visible=ghost>.001;}
     annotationStamp='';shadowsDirty();requestDraw();sceneChanged();
   }
@@ -825,7 +825,7 @@ export async function createAtlasScene(mount,{onPick=()=>{},onHover=()=>{},onSta
   }
   /** Peel 0..100: how far the cortex is dissolved in Cinematic view. Applied at once, never animated. */
   function setPeel(value){peel=clampPeel(value);applyPeel();}
-  /** Ghost cortex 0..1: a faint whole cortex drawn over the Peel, for Shots. */
+  /** Ghost cortex 0..1: a translucent whole cortex over the fibres. Glass in the Cortex control is Peel 100 plus this opacity. */
   function setGhost(value){ghost=clampGhost(value);applyPeel();}
   const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();ray.firstHitOnly=true;ray.params.Line2={threshold:2};let down,hoverFrame=0;
   function clearBundleHover(){
@@ -844,7 +844,7 @@ export async function createAtlasScene(mount,{onPick=()=>{},onHover=()=>{},onSta
   function pickAt(e,includeBundles=false){
     const rect=renderer.domElement.getBoundingClientRect();ndc.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);
     ray.setFromCamera(ndc,camera);
-    const candidates=Object.values(hemis).filter(h=>h.group.visible&&h.shell.visible).map(h=>h.shell);
+    const candidates=Object.values(hemis).filter(h=>h.group.visible&&(h.shell.visible||(cinematic&&ghost>.001))).map(h=>h.shell); // Glass hides the shell but its translucent twin stays pickable
     // In Cinematic view the Peel owns the cortex: whole (Peel 0) it occludes like an opaque surface.
     const opaque=cinematic?peel===0:surface>=.6;
     const deepHit=ray.intersectObjects(deep.filter(x=>x.visible),false)[0],cortexHit=ray.intersectObjects(candidates,false)[0];
