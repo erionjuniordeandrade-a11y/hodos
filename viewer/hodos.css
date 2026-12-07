@@ -1113,7 +1113,7 @@ h1,h1 span{text-wrap:balance}
 .cortex-level label{font-weight:600;min-width:4.5ch}
 .cortex-level input{width:150px;min-width:0;accent-color:var(--accent);min-height:var(--control-height)}
 .cortex-level output{min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
-@media screen and (max-width:760px){
+@media screen and (max-width:1024px){
   .cinematic-peel{left:8px;bottom:92px;padding:0;border:0;background:transparent;gap:4px;font-size:11px}
   .cortex-toggle{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;min-height:var(--control-height);min-width:var(--control-height);padding:0 var(--space-sm);border:1px solid var(--stage-line);border-radius:var(--radius);background:var(--stage);color:var(--stage-ink);font-size:12px}
   .cortex-toggle #cortexSummary{font-variant-numeric:tabular-nums;opacity:.85}
@@ -1250,7 +1250,14 @@ h1,h1 span{text-wrap:balance}
 @media(max-width:760px){
   .klingler-hud{left:var(--space-xs);right:var(--space-xs);bottom:var(--space-xs);width:auto}
   .klingler-steps{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .klingler-body{grid-template-columns:1fr}
+  .klingler-body{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+  .klingler-kicker{display:none}
+  .klingler-hud{padding:var(--space-xs) var(--space-sm);gap:6px}
+  .klingler-hud h3{font-size:var(--text-sm);margin:0}
+  .klingler-hud:not([data-expanded=true]) :is(.klingler-steps,.klingler-depth,.klingler-note){display:none}
+  .klingler-hud[data-expanded=true] .klingler-body{grid-template-columns:1fr}
 }
+.klingler-more{display:none}
+@media(max-width:760px){.klingler-actions>.klingler-more{display:inline-flex;align-items:center}}
 body>.practice-crumb{margin:var(--space-2xs) var(--page-gutter) 0}
 .lab-hud-title .practice-crumb{display:flex;min-height:2rem}

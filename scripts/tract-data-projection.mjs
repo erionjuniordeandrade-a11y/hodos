@@ -157,5 +157,5 @@ export function projectTracts(atlas) {
 }
 
 export function tractAtlasURL(bundleIds) {
-  return '/atlas?tracts=' + bundleIds.join(',') + '&view=cinematic';
+  return '/atlas?tracts=' + bundleIds.join(',') + '&view=cinematic&cortex=glass';
 }

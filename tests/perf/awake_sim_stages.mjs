@@ -228,5 +228,24 @@ export async function verifyCorticalMapping(page, { report, captureWindowScreens
     `Stage 2 Cortical Mapping: five-value HUD, 6.0 mA LF-DES cap, Pseudowords, Calibration (${calState.workingThresholdMa} mA), Blind Classification, AD Tag Block, Post-AD Step-Down, and Seizure (-600s) verified`,
   );
 
+  // QA 2026-12-07: the item stays on screen until the response is called, so an answer never sits beside the next item.
+  {
+    const st0 = await page.evaluate(() => window.__awakeSimTest.getState());
+    if (st0.simState === 'RESPONSE_WINDOW') await page.evaluate(() => window.__awakeSimTest.dispatch({ type: 'FINISH_RESPONSE_WINDOW' }));
+    await page.locator('#activeTaskSelect').selectOption('repetition_phonological');
+    await setRangeValue(page, '#stimAmplitude', 1.5);
+    const before = await page.locator('#stimulusVisual').innerText();
+    await page.evaluate(
+      (pt) => window.__awakeSimTest.simulateClickAtWorldPoint(pt, { durationSec: 3.0, surface: 'cortical' }),
+      cstSite.point,
+    );
+    assert.equal(await page.locator('#stimulusVisual').innerText(), before, 'The item must stay until the response is called');
+    assert.notEqual(await page.evaluate(() => window.__awakeSimTest.getState().simState), 'AFTERDISCHARGE', 'A 1.5 mA trial is callable');
+    await page.locator('#simMain').focus();
+    await page.keyboard.press('n');
+    assert.notEqual(await page.locator('#stimulusVisual').innerText(), before, 'Calling the response presents the next item');
+    const st1 = await page.evaluate(() => window.__awakeSimTest.getState());
+    if (st1.simState === 'RESPONSE_WINDOW') await page.evaluate(() => window.__awakeSimTest.dispatch({ type: 'FINISH_RESPONSE_WINDOW' }));
+  }
   return { scenario, slf3Site, cstSite };
 }

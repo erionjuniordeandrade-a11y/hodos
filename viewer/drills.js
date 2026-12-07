@@ -138,6 +138,13 @@ function renderReveal(puzzle) {
   ui.legend.hidden = false;
 }
 
+/** Geometric readout measured from the drawn sphere's wall, never from its centre (QA 2026-12-07). */
+function describeProximity(t, radiusMm) {
+  const wall = Math.round((t.minDistanceMm - radiusMm) * 10) / 10;
+  if (wall <= 0) return `${t.tractId} streamlines reach ${Math.abs(wall).toFixed(1)} mm inside the drawn sphere`;
+  return `${t.tractId} streamlines ${wall.toFixed(1)} mm outside the drawn sphere wall`;
+}
+
 function updateSculptor(puzzle, result = evaluateSculptedDepth(puzzle, Number(ui.sculpt.value), spatialIndex)) {
   setOutput(ui.sculptValue, `${result.extraDepthMm > 0 ? '+' : ''}${result.extraDepthMm} mm`);
   ui.sculptRisk.textContent = `Synthetic outcome curve · ${RISK_LABELS[result.riskLevel]||result.riskLevel} · ${result.livedSpeechOrVisionSample}`;
@@ -150,10 +157,11 @@ function updateSculptor(puzzle, result = evaluateSculptedDepth(puzzle, Number(ui
     ? `Authored risk boundary · ${result.threatenedTracts.map((t) => `${t.tractId} ${t.status}`).join(', ')}`
     : 'Authored risk curve remains below its boundary';
   const nearby = view?.threatenedTracts ?? [];
+  const radius = Number(view?.cavityRadiusMm) || 0;
   const proximity = nearby.length
-    ? nearby.map((t) => `${t.tractId} ${t.status} (${t.minDistanceMm} mm from sampled streamline)`).join(', ')
+    ? nearby.map((t) => describeProximity(t, radius)).join(', ')
     : 'no loaded bundle within the rendered cavity margin';
-  ui.sculptThreatened.textContent = `${outcomeBoundary}. Sampled HCP1065 tract proximity · ${proximity}.`;
+  ui.sculptThreatened.textContent = `${outcomeBoundary}. Schematic sphere against group-atlas HCP1065 streamlines · ${proximity}.`;
 }
 
 function renderBenchmark() {

@@ -85,7 +85,7 @@ test('Hodos publishes a complete atlas with working public navigation and attrib
     indexedTracts.map(tract=>'https://hodosatlas.com/tracts/'+tract.slug).sort());
   const tractPage=await readFile(path.join(out,'tracts/ifof.html'),'utf8');
   assert.match(tractPage,/href="\/tract-page\.css\?v=[a-f0-9]{12}"/);
-  assert.match(tractPage,/href="\/atlas\?tracts=IFOF_L,IFOF_R&amp;view=cinematic"/);
+  assert.match(tractPage,/href="\/atlas\?tracts=IFOF_L,IFOF_R&amp;view=cinematic&amp;cortex=glass"/);
   assert.doesNotMatch(tractPage,/\sstyle=|<script type="(?:importmap|module)"/);
   for(const html of [home,atlas]){
     assert.match(html,/href="\.\/tracts"/);
