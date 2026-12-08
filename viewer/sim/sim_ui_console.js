@@ -1,4 +1,5 @@
 import { createEcogStrip, createMepMonitor } from './sim_ecog.js';
+import { normalizeHfIsiMs, STIM_CURRENT_LIMITS_MA } from './sim_neurophys_core.js';
 import { createHudRenderer } from './sim_ui_hud.js';
 
 const $ = (id) => document.getElementById(id);
@@ -49,6 +50,7 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
   const stimPulseWidth = $('stimPulseWidth');
   const stimModePenfield = $('stimModePenfield');
   const stimModeTaniguchi = $('stimModeTaniguchi');
+  const stimIsi = $('stimIsi');
   const stimPolarityRow = $('stimPolarityRow');
   const stimPolarityAnodal = $('stimPolarityAnodal');
   const stimPolarityCathodal = $('stimPolarityCathodal');
@@ -124,7 +126,7 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
   }
 
   function adjustAmplitude(deltaMa) {
-    const minMa = Number(stimAmplitude.min) || 1.0;
+    const minMa = Number(stimAmplitude.min);
     const maxMa = Number(stimAmplitude.max) || 6.0;
     const nextMa = Math.max(minMa, Math.min(maxMa, latestState.stimulator.amplitudeMa + deltaMa));
     dispatch({ type: 'SET_STIMULATOR', amplitudeMa: nextMa });
@@ -219,20 +221,22 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
     lockThresholdBtn.disabled = state.stage === 'DEBRIEF';
 
     const isHf = state.stimulator.mode === 'taniguchi_hf';
-    const maxMa = isHf ? 15.0 : 6.0;
-    const amp = Math.min(maxMa, state.stimulator.amplitudeMa);
-    stimAmplitude.max = String(maxMa);
+    const { min, max } = STIM_CURRENT_LIMITS_MA[state.stimulator.mode];
+    const amp = Math.min(max, state.stimulator.amplitudeMa);
+    stimAmplitude.min = String(min);
+    stimAmplitude.max = String(max);
     stimAmplitude.value = String(amp);
     stimAmplitudeVal.textContent = `${amp.toFixed(1)} mA`;
     if (stimRangeTicks) {
       const spans = stimRangeTicks.querySelectorAll('span');
       if (spans.length === 3) {
         spans[0].textContent = '1.0 mA';
-        spans[1].textContent = isHf ? '8.0 mA' : '3.5 mA';
-        spans[2].textContent = isHf ? '15.0 mA' : '6.0 mA';
+        spans[1].textContent = isHf ? '10.0 mA' : '3.5 mA';
+        spans[2].textContent = `${max.toFixed(1)} mA`;
       }
     }
     stimPulseWidth.value = String(state.stimulator.pulseWidthUs);
+    stimPulseWidth.disabled = isHf;
 
     stimModePenfield.setAttribute('aria-pressed', String(!isHf));
     stimModeTaniguchi.setAttribute('aria-pressed', String(isHf));
@@ -241,9 +245,11 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
     stimPolarityAnodal?.setAttribute('aria-pressed', String(polarity === 'anodal'));
     stimPolarityCathodal?.setAttribute('aria-pressed', String(polarity === 'cathodal'));
 
+    const isi = normalizeHfIsiMs(state.stimulator.isiMs);
+    stimIsi.value = String(isi);
     stimModeHint.textContent = isHf
-      ? `HF To5 · ${polarity} · 0.5 ms · ISI ${state.stimulator.isiMs ?? 4} ms. Cathodal proximity is CST-specific and varies with edema/CSF.`
-      : '60 Hz Bipolar (1.0 ms biphasic, soft cap 6.0 mA; awake thresholds 1.5–4.0 mA) · Train ≤ 4.0 s';
+      ? `HF To5 · ${polarity} · ${state.stimulator.pulseWidthUs / 1000} ms · ISI ${isi} ms (${1000 / isi} Hz) · 1–20 mA (0 mA off). Cathodal subcortical / Anodal cortical. CST proximity is approximate. Use LF-DES for language mapping.`
+      : '60 Hz Bipolar (1.0 ms biphasic, zero-to-peak; Ojemann p-p = 2× · awake 1.5–4.0 mA, cap 6.0 mA) · Train ≤ 4.0 s';
 
     const showStepDown = Boolean(cal.postAdStepDownPending && state.simState !== 'AFTERDISCHARGE' && state.simState !== 'SEIZURE');
     if (adStepDownBanner) {
@@ -332,10 +338,13 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
   }
 
   function renderEcogFrame(state, dt) {
+    const stim = state.pendingStimulation ?? state.stimulator;
     ecogStrip.render({
       simState: state.simState,
-      stimMode: state.stimulator.mode,
-      amplitudeMa: state.stimulator.amplitudeMa,
+      stimMode: stim.mode,
+      amplitudeMa: stim.amplitudeMa,
+      isiMs: stim.isiMs,
+      pulseWidthUs: stim.pulseWidthUs,
       irritability: state.corticalIrritability / 100,
       dt,
     });
@@ -359,7 +368,8 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
   stimAmplitudeUp?.addEventListener('click', () => adjustAmplitude(0.5));
   stimPulseWidth.addEventListener('change', () => dispatch({ type: 'SET_STIMULATOR', pulseWidthUs: Number(stimPulseWidth.value) }));
   stimModePenfield.addEventListener('click', () => dispatch({ type: 'SET_STIMULATOR', mode: 'penfield_60hz', pulseWidthUs: 1000, polarity: 'biphasic' }));
-  stimModeTaniguchi.addEventListener('click', () => dispatch({ type: 'SET_STIMULATOR', mode: 'taniguchi_hf', pulseWidthUs: 500, isiMs: 4 }));
+  stimModeTaniguchi.addEventListener('click', () => dispatch({ type: 'SET_STIMULATOR', mode: 'taniguchi_hf', pulseWidthUs: 500 }));
+  stimIsi.addEventListener('change', () => dispatch({ type: 'SET_STIMULATOR', isiMs: Number(stimIsi.value) }));
   stimPolarityAnodal?.addEventListener('click', () => dispatch({ type: 'SET_STIMULATOR', polarity: 'anodal' }));
   stimPolarityCathodal?.addEventListener('click', () => dispatch({ type: 'SET_STIMULATOR', polarity: 'cathodal' }));
   stepDownBtn?.addEventListener('click', () => {

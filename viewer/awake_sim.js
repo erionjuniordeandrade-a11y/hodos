@@ -175,7 +175,7 @@ function loadCase(scenarioId, { mode = state.mode, seed = explicitSeed } = {}) {
     viewport.setGradedMode?.(state.mode === 'graded');
     viewport.loadScenario(sc);
     viewport.setTool(state.tool);
-    viewport.setAmplitudeMa(state.stimulator.amplitudeMa);
+    viewport.setAmplitudeMa(state.stimulator.amplitudeMa, state.stimulator.pulseWidthUs);
     viewport.setXrayVisible(false);
     viewport.updateResectedVoxels([]);
     viewport.syncTags([]);
@@ -278,7 +278,7 @@ async function initViewport() {
         viewport.setGradedMode?.(state.mode === 'graded');
         viewport.loadScenario(state.scenario);
         viewport.setTool(state.tool);
-        viewport.setAmplitudeMa(state.stimulator.amplitudeMa);
+        viewport.setAmplitudeMa(state.stimulator.amplitudeMa, state.stimulator.pulseWidthUs);
         viewport.setXrayVisible(state.xrayVisible);
         viewport.setBrainShift(state.brainShift?.vectorMm || [0, 0, 0]);
         viewport.setTutorialHintPoint?.(tutorialUi.getHintPoint());

@@ -7,6 +7,7 @@ import {
   normalizeSeed,
   computeDebriefScore,
 } from './sim_neurophys.js';
+import { STIM_CURRENT_LIMITS_MA } from './sim_neurophys_core.js';
 
 export { DEFICIT_TYPES };
 
@@ -55,9 +56,9 @@ export function clamp(v, lo, hi) {
 
 export function snapAmplitudeMa(raw, mode = 'penfield_60hz') {
   const num = Number(raw);
-  const maxMa = mode === 'taniguchi_hf' ? 15.0 : 6.0;
+  const { min, max } = STIM_CURRENT_LIMITS_MA[mode] ?? STIM_CURRENT_LIMITS_MA.penfield_60hz;
   if (!Number.isFinite(num)) return 1.5;
-  const clamped = clamp(num, 1.0, maxMa);
+  const clamped = clamp(num, min, max);
   return Math.round(clamped * 2) / 2;
 }
 

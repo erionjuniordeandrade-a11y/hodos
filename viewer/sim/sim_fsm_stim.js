@@ -1,5 +1,6 @@
 // FSM handlers for stimulation delivery and response window completion. Zero DOM deps.
 
+import { normalizeHfIsiMs } from './sim_neurophys_core.js';
 import { normalizePoint3 } from './sim_spatial.js';
 import {
   DEFICIT_TYPES,
@@ -57,19 +58,23 @@ export function handleStartStimulation(state, action) {
     state.simState === 'AFTERDISCHARGE' || state.complications.activeAdStartedAtSec != null;
 
   const pendingMode = action.mode ?? state.stimulator.mode;
+  const isHf = pendingMode === 'taniguchi_hf';
+  const settings = pendingMode === state.stimulator.mode ? state.stimulator : null;
+  const amplitudeMa = snapAmplitudeMa(action.amplitudeMa ?? state.stimulator.amplitudeMa, pendingMode);
+  if (startedFromAfterdischarge && amplitudeMa === 0) {
+    return reject(state, 'STIMULATION_REJECTED', 'blocked_during_afterdischarge', { simState: state.simState });
+  }
   const pendingStimulation = {
     point3,
     durationSec,
     surface,
     gyrusId: action.gyrusId ?? null,
     mode: pendingMode,
-    pulseWidthUs: action.pulseWidthUs ?? state.stimulator.pulseWidthUs,
-    polarity: action.polarity ?? state.stimulator.polarity ??
-      (pendingMode === 'taniguchi_hf' ? (surface === 'subcortical' ? 'cathodal' : 'anodal') : 'biphasic'),
-    isiMs: action.isiMs ?? state.stimulator.isiMs ?? (pendingMode === 'taniguchi_hf' ? 4 : null),
-    amplitudeMa: action.amplitudeMa !== undefined
-      ? snapAmplitudeMa(action.amplitudeMa, pendingMode)
-      : state.stimulator.amplitudeMa,
+    pulseWidthUs: action.pulseWidthUs ?? settings?.pulseWidthUs ?? (isHf ? 500 : 1000),
+    polarity: action.polarity ?? settings?.polarity ??
+      (isHf ? (surface === 'subcortical' ? 'cathodal' : 'anodal') : 'biphasic'),
+    isiMs: isHf ? normalizeHfIsiMs(action.isiMs ?? settings?.isiMs) : null,
+    amplitudeMa,
     activeTaskId: action.activeTaskId !== undefined ? action.activeTaskId : state.activeTaskId,
     startedFromAfterdischarge,
     startedAtSec: state.elapsedSec,
@@ -96,6 +101,7 @@ export function handleStartStimulation(state, action) {
       surface,
       amplitudeMa: pendingStimulation.amplitudeMa,
       mode: pendingStimulation.mode,
+      isiMs: pendingStimulation.isiMs,
       startedFromAfterdischarge,
     },
   };
@@ -142,6 +148,7 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
       point3: result.point3,
       surface: result.surface,
       mode: result.mode,
+      isiMs: result.isiMs,
       amplitudeMa: result.amplitudeMa,
       durationSec: result.durationSec,
       activeTaskId: result.activeTaskId,
@@ -308,6 +315,7 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
       point3: result.point3,
       tool: stimTool,
       mode: result.mode,
+      isiMs: result.isiMs,
       amplitudeMa: result.amplitudeMa,
       durationSec: result.durationSec,
       deficitTriggered: result.deficitTriggered,
@@ -410,7 +418,7 @@ export function handlePlaceTag(state, action) {
   }
   if (state.simState === 'AFTERDISCHARGE' || state.lastStimulation?.afterdischargeTriggered === true) {
     return reject(state, 'TAG_BLOCKED_AD', 'invalid_during_afterdischarge', {
-      message: 'Deficits during ECoG afterdischarges reflect current spread (>5 mm) and cannot be logged as sterile tags.',
+      message: 'Afterdischarges can spread beyond the stimulation site. This response cannot be logged as a sterile tag.',
     });
   }
   let point3;

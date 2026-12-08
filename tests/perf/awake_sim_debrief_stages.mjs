@@ -20,17 +20,34 @@ export async function verifySubcorticalAndDebrief(page, { scenario, slf3Site, cs
     assert.equal(await page.evaluate(() => window.__awakeSimTest.getState().tool), tool);
   }
 
-  // 4a. Monopolar HF CST current-distance rule (1 mA ≈ 1 mm, cathodal subcortical, 1.0–15.0 mA range)
+  // 4a. Monopolar HF CST current-distance rule (1 mA ≈ 1 mm, cathodal subcortical, 0–20.0 mA range)
   await page.locator('.sim-tool-btn[data-tool="monopolar"]').click();
   await page.locator('#stimModeTaniguchi').click();
-  assert.equal(await page.locator('#stimAmplitude').getAttribute('max'), '15', 'HF Train-of-5 must allow up to 15.0 mA');
+  assert.equal(await page.locator('#stimAmplitude').getAttribute('max'), '20', 'HF Train-of-5 must allow up to 20.0 mA');
   assert.equal(await page.locator('#stimPulseWidth').inputValue(), '500', 'HF Train-of-5 must auto-set 0.5 ms (500 µs)');
+  assert(await page.locator('#stimPulseWidth').isDisabled(), 'HF pulse width is fixed at 0.5 ms in the console');
   assert.equal(
     await page.locator('#stimPolarityCathodal').getAttribute('aria-pressed'),
     'true',
     'Subcortical HF Train-of-5 must auto-select Cathodal (−) polarity',
   );
   assert.match(await page.locator('#stimModeHint').innerText(), /cathodal.*CST|PLIC/i);
+  const isiSelect = page.locator('#stimIsi');
+  assert.equal(await isiSelect.inputValue(), '4');
+  await isiSelect.selectOption('2');
+  assert.match(await page.locator('#stimModeHint').innerText(), /ISI 2 ms \(500 Hz\)/);
+  const viewport = page.viewportSize();
+  for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    await nextFrames(page);
+    const fits = await isiSelect.evaluate((select) => {
+      const control = select.getBoundingClientRect();
+      const row = select.parentElement.getBoundingClientRect();
+      return control.width > 0 && control.right <= row.right + 1 && control.right <= innerWidth + 1;
+    });
+    assert(fits, `HF ISI control must fit at ${size.width} × ${size.height}`);
+  }
+  await page.setViewportSize(viewport);
   await page.locator('#activeTaskSelect').selectOption('double_task');
 
   const cstProbePoint = [cstSite.point[0] - 4.5, cstSite.point[1], cstSite.point[2]];
@@ -69,7 +86,7 @@ export async function verifySubcorticalAndDebrief(page, { scenario, slf3Site, cs
     `HF Monopolar AD risk must stay <=0.04 (Raabe/Szelenyi), got ${highMepState.lastStimResult.adProbability}`,
   );
   const topMepMeta = await page.locator('#responseFeed .sim-feed-item .sim-feed-meta').first().innerText();
-  assert.match(topMepMeta, /MEP \+/, `Expected MEP + readout in feed meta, got: ${topMepMeta}`);
+  assert.match(topMepMeta, /MEP \+.*\d+\.\d ms, \d+ µV/, `Expected MEP + readout in feed meta, got: ${topMepMeta}`);
   assert.doesNotMatch(
     topMepMeta,
     new RegExp(`\\(${distToCst.toFixed(1)} mm\\)`),

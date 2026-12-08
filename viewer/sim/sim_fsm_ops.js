@@ -1,6 +1,7 @@
 // FSM handlers for battery selection, clinical stage transitions, tool/stimulator
 // configuration, sterile tag placement, voxel resection, X-ray gates, and closure.
 
+import { normalizeHfIsiMs } from './sim_neurophys_core.js';
 import { normalizePoint3 } from './sim_spatial.js';
 import {
   computeEffectiveBatteryCost,
@@ -302,7 +303,7 @@ export function handleSetStimulator(state, action) {
     return reject(state, 'STIMULATOR_REJECTED', 'invalid_polarity', { polarity: nextPolarity });
   }
   const nextIsiMs = nextMode === 'taniguchi_hf'
-    ? Number(clamp(Number(action.isiMs ?? (modeChanged ? 4 : state.stimulator.isiMs ?? 4)) || 4, 2, 4).toFixed(1))
+    ? normalizeHfIsiMs(action.isiMs ?? (modeChanged ? 4 : state.stimulator.isiMs))
     : null;
 
   const stimulator = {

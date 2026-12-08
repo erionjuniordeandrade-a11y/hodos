@@ -8,11 +8,15 @@ import { DULIP_TASKS } from './sim_dulip.js';
 const TASK_DISPLAY_NAMES = new Map(DULIP_TASKS.map((t) => [t.id, t.shortName || t.name]));
 const taskLabel = (id) => (id ? (TASK_DISPLAY_NAMES.get(id) ?? id) : 'none');
 import {
-  BIPOLAR_SPHERE_RADIUS_MM,
   SEIZURE_TIME_PENALTY_SEC,
   SEIZURE_FATIGUE_JUMP,
   CONFIRMATION_POSITIVE_TRIALS,
   DEFICIT_TYPES,
+  bipolarSpreadMm,
+  normalizeHfIsiMs,
+  buildHfMep,
+  findHfLanguageMiss,
+  queryHfMotor,
   normalizeSeed,
   nextRandom,
   dist3,
@@ -42,17 +46,19 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
     ? applyBrainShiftToQueryPoint(point3, state.brainShift)
     : point3;
   const mode = stimEvent.mode ?? state.stimulator?.mode ?? 'penfield_60hz';
-  const polarity = stimEvent.polarity ?? state.stimulator?.polarity ??
-    (mode === 'taniguchi_hf' ? (surface === 'subcortical' ? 'cathodal' : 'anodal') : 'biphasic');
-  const defaultPw = mode === 'taniguchi_hf' ? 500 : 1000;
-  const pulseWidthUs = Number.isFinite(Number(stimEvent.pulseWidthUs ?? state.stimulator?.pulseWidthUs))
-    ? Number(stimEvent.pulseWidthUs ?? state.stimulator?.pulseWidthUs)
-    : defaultPw;
+  const settings = state.stimulator?.mode === mode ? state.stimulator : null;
+  const isHf = mode === 'taniguchi_hf';
+  const polarity = stimEvent.polarity ?? settings?.polarity ??
+    (isHf ? (surface === 'subcortical' ? 'cathodal' : 'anodal') : 'biphasic');
+  const isiMs = isHf ? normalizeHfIsiMs(stimEvent.isiMs ?? settings?.isiMs) : null;
+  const defaultPw = isHf ? 500 : 1000;
+  const requestedPw = Number(stimEvent.pulseWidthUs ?? settings?.pulseWidthUs);
+  const pulseWidthUs = Number.isFinite(requestedPw) ? requestedPw : defaultPw;
   const chargeFactor = pulseWidthUs / defaultPw;
   const amplitudeMa = Number.isFinite(Number(stimEvent.amplitudeMa))
     ? Number(stimEvent.amplitudeMa)
     : Number(state.stimulator?.amplitudeMa ?? 1.5);
-  const effectiveAmpMa = mode === 'taniguchi_hf'
+  const effectiveAmpMa = isHf
     ? amplitudeMa * (0.6 + 0.4 * chargeFactor)
     : amplitudeMa * (0.5 + 0.5 * chargeFactor);
   const activeTaskId = stimEvent.activeTaskId !== undefined ? stimEvent.activeTaskId : state.activeTaskId;
@@ -73,6 +79,8 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
       durationSec,
       surface,
       mode,
+      polarity,
+      isiMs,
       amplitudeMa,
       activeTaskId,
       gyrusId,
@@ -124,78 +132,32 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
   let reproducibilityProb = 0;
   let matchedTractThresholdMa = null;
 
-  // 2a. Monopolar High-Frequency (Taniguchi train-of-5) CST Current-Distance Rule: 1 mA ≈ 1 mm
-  if (mode === 'taniguchi_hf') {
-    const motorIds = Object.entries(tractThresholds)
-      .filter(([id, cfg]) => isMotorCstTract(id, cfg))
-      .map(([id]) => id);
-    if (motorIds.length === 0) {
-      const fallbackCst = scenario.hemisphere === 'R' ? 'CST_R' : 'CST_L';
-      if (spatialIndex?.hasTract?.(fallbackCst)) motorIds.push(fallbackCst);
-    }
+  const effectiveSpreadRadiusMm = isHf ? null : bipolarSpreadMm(amplitudeMa, pulseWidthUs);
 
-    let bestMotor = null;
-    if (spatialIndex && motorIds.length > 0) {
-      for (const cstId of motorIds) {
-        const res = spatialIndex.queryNearestTract(spatialQueryPoint, cstId, Infinity);
-        spatialElapsedMs += res.elapsedMs ?? 0;
-        if (!bestMotor || res.minDistanceMm < bestMotor.minDistanceMm) {
-          bestMotor = { tractId: cstId, ...res };
-        }
-      }
-    }
+  if (isHf) {
+    const { hit, elapsedMs } = queryHfMotor(spatialIndex, spatialQueryPoint, scenario);
+    spatialElapsedMs = elapsedMs;
+    if (hit) {
+      const cfg = tractThresholds[hit.tractId] ?? {};
+      mepReadout = buildHfMep(hit, cfg, { point3, surface, polarity, amplitudeMa, effectiveAmpMa });
+      intersectedTracts[hit.tractId] = hit;
 
-    if (bestMotor && Number.isFinite(bestMotor.minDistanceMm)) {
-      const minDistanceMm = bestMotor.minDistanceMm;
-      const subcorticalAnodalPenalty = surface === 'subcortical' && polarity === 'anodal' ? 2.0 : 0;
-      const effectiveThresholdMa = minDistanceMm + subcorticalAnodalPenalty;
-      const estimatedThresholdMa = Math.max(0.5, Number(effectiveThresholdMa.toFixed(1)));
-      const mepTriggered = effectiveThresholdMa <= effectiveAmpMa;
-      const cfg = tractThresholds[bestMotor.tractId] ?? {};
-      matchedTractThresholdMa = estimatedThresholdMa;
-      const polarityCaution = subcorticalAnodalPenalty > 0
-        ? 'Anodal (+) polarity subcortically raises CST threshold (+2 mA); use Cathodal (−) for 1 mA ≈ 1 mm subcortical PLIC mapping.'
-        : null;
-      const gradedSummary = mepTriggered
-        ? `dMEP/MEP + at ${amplitudeMa.toFixed(1)} mA (est. <= ${amplitudeMa.toFixed(1)} mm to PLIC)`
-        : `No MEP at ${amplitudeMa.toFixed(1)} mA`;
-
-      mepReadout = {
-        tractId: bestMotor.tractId,
-        label: cfg.label ?? bestMotor.tractId,
-        minDistanceMm: Number(minDistanceMm.toFixed(2)),
-        estimatedThresholdMa,
-        amplitudeMa,
-        polarity,
-        polarityCaution,
-        gradedSummary,
-        mepTriggered,
-        safetyMarginMm: Number(minDistanceMm.toFixed(2)),
-        rule: '1 mA ≈ 1 mm (cathodal subcortical CST)',
-      };
-      intersectedTracts = {
-        [bestMotor.tractId]: {
-          hitStreamlines: bestMotor.hitStreamlines,
-          totalStreamlines: bestMotor.totalStreamlines,
-          fraction: bestMotor.fraction,
-          minDistanceMm,
-        },
-      };
-
-      if (mepTriggered) {
-        hitTractId = bestMotor.tractId;
-        hitFraction = bestMotor.fraction;
-        hitMinDistanceMm = minDistanceMm;
+      if (mepReadout.mepTriggered) {
+        hitTractId = hit.tractId;
+        hitFraction = hit.fraction;
+        hitMinDistanceMm = hit.minDistanceMm;
         deficitTriggered = true;
-        deficitType = cfg.deficitType ?? 'mep_twitch';
-        symptom = cfg.symptom ?? `Positive MEP response at ${amplitudeMa.toFixed(1)} mA (~${minDistanceMm.toFixed(1)} mm to ${bestMotor.tractId})`;
+        deficitType = 'mep_twitch';
+        symptom = mepReadout.gradedSummary;
         responseStatus = 'mep_twitch';
       }
     }
+    falseNegative = findHfLanguageMiss(spatialIndex, tractThresholds, spatialQueryPoint, {
+      timeSec: currentTimeSec, point3, surface, amplitudeMa, activeTaskId,
+    });
   } else {
-    // 2b. Bipolar Ojemann DES (5 mm sphere of functional disruption, >=15% streamline intersection)
     if (spatialIndex) {
-      const q = spatialIndex.querySphere(spatialQueryPoint, BIPOLAR_SPHERE_RADIUS_MM);
+      const q = spatialIndex.querySphere(spatialQueryPoint, effectiveSpreadRadiusMm);
       spatialElapsedMs = q.elapsedMs ?? 0;
       intersectedTracts = q.tracts ?? {};
     }
@@ -301,11 +263,11 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
   let irritabilityDelta = 0;
   let adProbability = 0;
 
-  if (mode === 'taniguchi_hf') {
-    // Raabe 2014 / Szelenyi 2007: HF Train-of-5 (~10-20 ms) has ~1.5% AD risk; no >4 s duration penalty
+  if (isHf) {
+    // Lower modeled AD risk for HF motor mapping. LF duration penalties do not apply.
     if (amplitudeMa > 12) irritabilityDelta = 2 * chargeFactor;
-    else if (chargeFactor > 1.2) irritabilityDelta = 2 * (chargeFactor - 1);
-    const baseHfAd = amplitudeMa > 12 ? 0.035 : amplitudeMa > 8 ? 0.012 : 0.005;
+    else if (amplitudeMa > 0 && chargeFactor > 1.2) irritabilityDelta = 2 * (chargeFactor - 1);
+    const baseHfAd = amplitudeMa <= 0 ? 0 : amplitudeMa > 12 ? 0.035 : amplitudeMa > 8 ? 0.012 : 0.005;
     const capHfAd = amplitudeMa > 12 ? 0.04 : 0.015;
     adProbability = clamp(baseHfAd * chargeFactor, 0, chargeFactor > 1.0 ? capHfAd * chargeFactor : capHfAd);
   } else {
@@ -364,14 +326,16 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
   const siteKey = findMatchingSiteKey(state.siteTrials, point3);
   const prevSite = state.siteTrials?.[siteKey];
   const prevRecent = Array.isArray(prevSite?.recentOutcomes) ? prevSite.recentOutcomes : [];
-  const nextRecent = invalidatedByAd ? prevRecent : [...prevRecent, Boolean(deficitTriggered)].slice(-3);
+  // A wrong-modality trial or zero-current check cannot validate a site.
+  const skipSiteTrial = invalidatedByAd || (isHf && (amplitudeMa <= 0 || Boolean(falseNegative)));
+  const nextRecent = skipSiteTrial ? prevRecent : [...prevRecent, Boolean(deficitTriggered)].slice(-3);
   const recentPositives = nextRecent.filter(Boolean).length;
-  const totalTrials = (prevSite?.totalTrials ?? 0) + (invalidatedByAd ? 0 : 1);
-  const positiveTrials = (prevSite?.positiveTrials ?? 0) + (!invalidatedByAd && deficitTriggered ? 1 : 0);
+  const totalTrials = (prevSite?.totalTrials ?? 0) + (skipSiteTrial ? 0 : 1);
+  const positiveTrials = (prevSite?.positiveTrials ?? 0) + (!skipSiteTrial && deficitTriggered ? 1 : 0);
   const confirmed = nextRecent.length >= CONFIRMATION_POSITIVE_TRIALS &&
     recentPositives >= CONFIRMATION_POSITIVE_TRIALS &&
     (recentPositives / nextRecent.length) >= (2 / 3);
-  const siteTrialUpdate = invalidatedByAd
+  const siteTrialUpdate = skipSiteTrial
     ? null
     : {
         siteKey,
@@ -405,7 +369,7 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
   const inSurgicalCorridor = tumorCenter
     ? dist3(normalizePoint3(tumorCenter), point3) <= tumorRadius + 18
     : true;
-  const meaningfulNegative = !deficitTriggered && !falseNegative && inSurgicalCorridor && totalTrials <= 2;
+  const meaningfulNegative = amplitudeMa > 0 && !deficitTriggered && !falseNegative && inSurgicalCorridor && totalTrials <= 2;
 
   const nextSimState = afterdischargeTriggered ? 'AFTERDISCHARGE' : 'RESPONSE_WINDOW';
   const trueDeficit = deficitTriggered && DEFICIT_TYPES.includes(deficitType)
@@ -421,7 +385,9 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
     surface,
     mode,
     polarity,
+    isiMs,
     amplitudeMa,
+    effectiveSpreadRadiusMm,
     activeTaskId,
     gyrusId,
     rngState,

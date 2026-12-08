@@ -1,5 +1,5 @@
 /* Hodos Awake Craniotomy Simulator — Core Shell, Mode Bar, HUD, Left Console & 3D Viewport.
- * Visual language: scanner graphite (#1E2227), film white (#E4E6E3), DEC functional colours only. */
+ * Visual language: scanner graphite, film white, DEC functional colours only. */
 
 .sim-page{background:var(--color-paper);color:var(--color-ink);min-height:100svh;display:flex;flex-direction:column}
 .sim-page [hidden]{display:none!important}

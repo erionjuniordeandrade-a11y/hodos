@@ -138,7 +138,7 @@ describe('sim_fsm.js — explicit state machine, determinism, calibration, class
     assert.equal(s.stimulator.amplitudeMa, 6.0);
     assert.equal(s.stimulator.pulseWidthUs, 1000);
 
-    // HF Train-of-5: anodal in cortical, up to 15.0 mA, auto-cathodal on SUBCORTICAL_RESECTION
+    // HF Train-of-5: anodal in cortical, up to 20.0 mA, auto-cathodal on SUBCORTICAL_RESECTION
     let hf = simTransition(s, { type: 'SET_TOOL', tool: 'monopolar' }).state;
     assert.equal(hf.stimulator.mode, 'taniguchi_hf');
     assert.equal(hf.stimulator.pulseWidthUs, 500);

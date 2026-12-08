@@ -249,7 +249,7 @@ export function computeDebriefScore(state) {
   }
   if (falseNegatives.length > 0) {
     summaryBullets.push(
-      `Detected ${falseNegatives.length} false negative mapping event${falseNegatives.length > 1 ? 's' : ''}: negative mapping is only valid when paired with the anatomically matched DuLIP task.`
+      `Detected ${falseNegatives.length} false negative mapping event${falseNegatives.length > 1 ? 's' : ''}. Match the stimulation mode and DuLIP task to the pathway being tested.`
     );
   }
   if (seizures.length > 0) {

@@ -76,7 +76,7 @@ describe('Wave 4 — Adversarial Audit Engine, Clinical & Scoring Fixes', () => 
     );
     assert.ok(hf10.adProbability <= 0.015, `Expected HF 10mA AD <= 0.015, got ${hf10.adProbability}`);
     assert.equal(hf10.irritabilityDelta, 0);
-    assert.match(hf10.mepReadout.gradedSummary, /dMEP\/MEP \+ at 10\.0 mA \(est\. <= 10\.0 mm to PLIC\)/);
+    assert.match(hf10.mepReadout.gradedSummary, /MEP \+ at 10\.0 mA · .+ \d+\.\d ms, \d+ µV \(est\. ≤ 10\.0 mm to CST\)/);
 
     const hf15 = evaluateStimulation(
       { ...s, stimulator: { amplitudeMa: 15.0, pulseWidthUs: 500, mode: 'taniguchi_hf', polarity: 'cathodal', isiMs: 4 } },

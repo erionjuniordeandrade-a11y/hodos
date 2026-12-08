@@ -7,7 +7,6 @@ import {
 } from '../../viewer/sim/sim_fsm.js';
 import {
   SEIZURE_TIME_PENALTY_SEC,
-  computeBrainShift,
   evaluateStimulation,
   computeDebriefScore,
 } from '../../viewer/sim/sim_neurophys.js';
@@ -18,7 +17,7 @@ import {
   makeScenario,
 } from './awake_sim_test_helpers.js';
 
-describe('sim_neurophys.js — neurophysiological rules, brain shift, continuous monitoring & debrief scoring', () => {
+describe('sim_neurophys.js — stimulation neurophysiology', () => {
   test('Current-Distance Rule: monopolar HF (taniguchi_hf) triggers MEP when minDistanceMm <= amplitudeMa', () => {
     const scenario = makeScenario();
     let s = createInitialState(scenario, { seed: 99, mode: 'practice' });
@@ -57,6 +56,142 @@ describe('sim_neurophys.js — neurophysiological rules, brain shift, continuous
     const anodalRes = simTransition(s, { type: 'COMPLETE_STIMULATION' }, insularSpatialIndex);
     assert.equal(anodalRes.event.result.mepReadout.mepTriggered, false);
     assert.ok(anodalRes.event.result.mepReadout.polarityCaution);
+  });
+
+  test('Cortical HF cathodal polarity adds 2.5 mA to the anodal M1 threshold', () => {
+    const state = createInitialState(makeScenario());
+    const index = { queryNearestTract: () => ({ minDistanceMm: 3, fraction: 1 }) };
+    const stim = { mode: 'taniguchi_hf', surface: 'cortical', point3: [0, 0, 45], amplitudeMa: 4 };
+    const anodal = evaluateStimulation(state, { ...stim, polarity: 'anodal' }, index).mepReadout;
+    const cathodal = evaluateStimulation(state, { ...stim, polarity: 'cathodal' }, index).mepReadout;
+    assert.equal(cathodal.estimatedThresholdMa - anodal.estimatedThresholdMa, 2.5);
+    assert.equal(anodal.mepTriggered, true);
+    assert.equal(cathodal.mepTriggered, false);
+    assert.equal(anodal.polarityCaution, null);
+    assert.match(cathodal.polarityCaution, /M1 threshold \(\+2\.5 mA\)/);
+  });
+
+  test('HF MEP latency follows probe Z and amplitude recruits with suprathreshold current', () => {
+    const state = createInitialState(makeScenario());
+    const index = { queryNearestTract: () => ({ minDistanceMm: 3, fraction: 1 }) };
+    for (const [z, expectedMs, muscle] of [
+      [35.9, 15.2, 'Orbicularis oris / Face'],
+      [36, 21.4, 'APB / FDI (Hand)'],
+      [58, 21.4, 'APB / FDI (Hand)'],
+      [58.1, 38.6, 'Tibialis anterior (Leg)'],
+    ]) {
+      const fire = (amplitudeMa) => evaluateStimulation(state, {
+        point3: [0, 0, z], mode: 'taniguchi_hf', surface: 'subcortical',
+        pulseWidthUs: 500, polarity: 'cathodal', amplitudeMa,
+      }, index).mepReadout;
+      assert.equal(fire(2.5).latencyMs, undefined);
+      const threshold = fire(3);
+      assert.equal(threshold.muscle, muscle);
+      assert.ok(Math.abs(threshold.latencyMs - expectedMs) < 0.41);
+      assert.equal(threshold.latencyMs, fire(3).latencyMs);
+      assert.ok(threshold.amplitudeUv >= 60 && threshold.amplitudeUv <= 80);
+      assert.ok(fire(6).amplitudeUv > threshold.amplitudeUv);
+      assert.ok(fire(20).amplitudeUv > fire(6).amplitudeUv && fire(20).amplitudeUv <= 1200);
+      assert.match(threshold.gradedSummary, /ms, \d+ µV .*≤ 3\.0 mm to CST/);
+    }
+    const zero = evaluateStimulation(state, {
+      point3: [0, 0, 45], mode: 'taniguchi_hf', amplitudeMa: 0, pulseWidthUs: 1000,
+    }, { queryNearestTract: () => ({ minDistanceMm: 0 }) });
+    assert.equal(zero.mepReadout.mepTriggered, false);
+    assert.equal(zero.adProbability, 0);
+    assert.equal(zero.irritabilityDelta, 0);
+  });
+
+  test('A single HF train near a language tract stays silent and logs a false negative in debrief', () => {
+    let state = createInitialState(makeScenario());
+    state = simTransition(state, { type: 'SELECT_BATTERY', taskIds: ['pptt_semantic'] }).state;
+    state = simTransition(state, { type: 'SET_STIMULATOR', mode: 'taniguchi_hf', amplitudeMa: 3 }).state;
+    state = simTransition(state, { type: 'START_STIMULATION', point3: IFOF_DENSE.point }).state;
+    const index = {
+      queryNearestTract: () => ({ minDistanceMm: 30, fraction: 0 }),
+      queryAllDistances: () => [{ tractId: 'IFOF_L', minDistanceMm: 5, fraction: 0.2 }],
+    };
+    const out = simTransition(state, { type: 'COMPLETE_STIMULATION' }, index);
+    const { result } = out.event;
+    assert.equal(result.responseStatus, 'normal');
+    assert.equal(result.deficitTriggered, false);
+    assert.equal(result.meaningfulNegative, false);
+    assert.equal(result.siteTrialUpdate, null);
+    assert.equal(result.falseNegative.reason, 'hf_mode_misses_language');
+    assert.equal(result.falseNegative.tractId, 'IFOF_L');
+    assert.match(result.falseNegative.clinicalNote, /60 Hz LF bipolar DES/);
+    assert.deepEqual(out.state.falseNegatives, [result.falseNegative]);
+    assert.deepEqual(
+      computeDebriefScore(out.state).taskAppropriateness.breakdown.falseNegatives,
+      [result.falseNegative]
+    );
+    assert.equal(evaluateStimulation(state, { ...state.pendingStimulation, amplitudeMa: 0 }, index).falseNegative, null);
+    const mixed = evaluateStimulation(state, state.pendingStimulation, {
+      ...index,
+      queryNearestTract: () => ({ minDistanceMm: 2, fraction: 0.2 }),
+    });
+    assert.equal(mixed.mepReadout.mepTriggered, true);
+    assert.equal(mixed.trueDeficit, 'mep_twitch');
+    assert.equal(mixed.falseNegative.reason, 'hf_mode_misses_language');
+    assert.equal(mixed.siteTrialUpdate, null);
+    assert.equal(evaluateStimulation(state, { ...state.pendingStimulation, activeTaskId: 'finger_tapping' }, index).falseNegative, null);
+  });
+
+  test('LF spread widens with current, and an overlong train adds afterdischarge risk', () => {
+    const state = createInitialState(makeScenario());
+    const fire = (amplitudeMa, durationSec = 4) => evaluateStimulation(state, {
+      point3: IFOF_DENSE.point, amplitudeMa, durationSec, activeTaskId: 'pptt_semantic',
+    }, {
+      querySphere: (_point, radius) => ({
+        tracts: radius >= 4.8 ? {
+          IFOF_L: { minDistanceMm: 4.8, fraction: 0.5 },
+        } : {},
+      }),
+      queryAllDistances: () => [],
+    });
+    const low = fire(1.5);
+    const moderate = fire(3.3);
+    const high = fire(6);
+    assert.equal(low.effectiveSpreadRadiusMm.toFixed(2), '3.83');
+    assert.equal(moderate.effectiveSpreadRadiusMm.toFixed(2), '5.00');
+    assert.equal(high.effectiveSpreadRadiusMm.toFixed(2), '6.75');
+    assert.equal(low.hitTractId, null);
+    assert.equal(moderate.hitTractId, 'IFOF_L');
+    const overlong = fire(3.3, 5.5);
+    assert.ok(overlong.adProbability > moderate.adProbability);
+    assert.ok(overlong.irritabilityDelta > moderate.irritabilityDelta);
+  });
+
+  test('HF stimulator snaps to 0–20 mA and delivers selectable 2 or 4 ms ISI', () => {
+    let state = createInitialState(makeScenario());
+    assert.equal(state.stimulator.amplitudeMa, 1.5);
+    const configure = (action) => {
+      state = simTransition(state, { type: 'SET_STIMULATOR', ...action }).state;
+    };
+    state = simTransition(state, { type: 'SELECT_BATTERY', taskIds: ['do80_naming'] }).state;
+    configure({ mode: 'taniguchi_hf', amplitudeMa: 22 });
+    assert.equal(state.stimulator.amplitudeMa, 20);
+    assert.equal(state.stimulator.isiMs, 4);
+    configure({ isiMs: '2', amplitudeMa: -1 });
+    assert.equal(state.stimulator.amplitudeMa, 0);
+    assert.equal(state.stimulator.isiMs, 2);
+    const activeAd = simTransition({ ...state, simState: 'AFTERDISCHARGE' }, {
+      type: 'START_STIMULATION', point3: [0, 0, 45],
+    });
+    assert.equal(activeAd.event.reason, 'blocked_during_afterdischarge');
+    assert.equal(activeAd.state.simState, 'AFTERDISCHARGE');
+    configure({ amplitudeMa: 19.6 });
+    const started = simTransition(state, { type: 'START_STIMULATION', point3: [0, 0, 45] });
+    assert.equal(started.state.pendingStimulation.isiMs, 2);
+    assert.equal(started.state.pendingStimulation.amplitudeMa, 19.5);
+    const completed = simTransition(started.state, { type: 'COMPLETE_STIMULATION' });
+    assert.equal(completed.event.result.isiMs, 2);
+    assert.equal(completed.state.stimHistory[0].isiMs, 2);
+    configure({ mode: 'penfield_60hz' });
+    assert.equal(state.stimulator.amplitudeMa, 6);
+    assert.equal(state.stimulator.isiMs, null);
+    configure({ mode: 'taniguchi_hf' });
+    assert.equal(state.stimulator.isiMs, 4);
   });
 
   test('Bipolar Ojemann DES: 5 mm sphere >=15% fraction gives 80-90% reproducibility and 2/3 site confirmation', () => {
@@ -231,119 +366,4 @@ describe('sim_neurophys.js — neurophysiological rules, brain shift, continuous
     assert.ok(debrief.oncoFunctionalBalance.score < res2.state.eorPercent - 30);
   });
 
-  test('Progressive brain shift (0 -> 3.5 mm) drifts subcortical spatial queries & continuous MEP/speech monitoring updates on resection', () => {
-    const scenario = makeScenario();
-    const fullShiftL = computeBrainShift(scenario, 1.0);
-    assert.ok(Math.abs(fullShiftL.magnitudeMm - 3.5) < 1e-3);
-    assert.ok(fullShiftL.vectorMm[0] > 0);
-    assert.ok(fullShiftL.vectorMm[1] < 0);
-    assert.ok(fullShiftL.vectorMm[2] < 0);
-
-    const rightShift = computeBrainShift({ hemisphere: 'R', tumor_mesh: { center: [32, -32, 22] } }, 1.0);
-    assert.ok(rightShift.vectorMm[0] < 0);
-
-    let s = createInitialState(scenario, { seed: 505, mode: 'practice' });
-    s = simTransition(s, { type: 'SELECT_BATTERY', taskIds: ['finger_tapping', 'pptt_semantic'] }).state;
-    s = simTransition(s, { type: 'ADVANCE_STAGE', stage: 'SUBCORTICAL_RESECTION' }).state;
-
-    assert.equal(s.brainShift.magnitudeMm, 0);
-    assert.equal(s.monitoring.mepAmplitudePct, 100);
-    assert.equal(s.monitoring.mepStatus, 'stable');
-
-    const warningCstIndex = {
-      querySphere: () => ({ tracts: {}, elapsedMs: 0.05 }),
-      queryAllDistances: () => [{ tractId: 'IFOF_L', minDistanceMm: 3.2, fraction: 0.1 }],
-      queryNearestTract: (pt, id) => {
-        if (id === 'CST_L') return { tractId: id, found: true, minDistanceMm: 4.0, hitStreamlines: 0, totalStreamlines: 220, fraction: 0 };
-        return { tractId: id, found: false, minDistanceMm: 30, hitStreamlines: 0, totalStreamlines: 220, fraction: 0 };
-      },
-    };
-    const rWarn = simTransition(s, { type: 'RESECT_VOXELS', point3: scenario.tumor_mesh.center, radiusMm: 8 }, warningCstIndex);
-    s = rWarn.state;
-    assert.ok(s.brainShift.magnitudeMm > 0 && s.brainShift.magnitudeMm <= 3.5);
-    assert.equal(rWarn.state.monitoring.modality, 'dMEP_strip');
-    assert.equal(rWarn.state.monitoring.ischemiaAlarm, false);
-    assert.equal(s.monitoring.mepStatus, 'warning');
-    assert.ok(s.monitoring.mepAmplitudePct >= 58 && s.monitoring.mepAmplitudePct <= 78);
-    assert.equal(s.monitoring.continuousSpeechStatus, 'hesitant');
-    assert.equal(s.monitoring.mepHistory.length, 2);
-
-    let queriedPt = null;
-    const spyIndex = {
-      queryNearestTract: (pt, id) => {
-        queriedPt = pt;
-        return { tractId: id, found: true, minDistanceMm: 5.0, hitStreamlines: 0, totalStreamlines: 220, fraction: 0 };
-      },
-      querySphere: () => ({ tracts: {}, elapsedMs: 0.01 }),
-      queryAllDistances: () => [],
-    };
-    s = simTransition(s, { type: 'SET_TOOL', tool: 'monopolar' }).state;
-    s = simTransition(s, { type: 'START_STIMULATION', point3: [-30, 0, 10], durationSec: 2.0, surface: 'subcortical' }).state;
-    s = simTransition(s, { type: 'COMPLETE_STIMULATION' }, spyIndex).state;
-    s = simTransition(s, { type: 'FINISH_RESPONSE_WINDOW' }).state;
-    assert.ok(queriedPt);
-    assert.ok(Math.abs(queriedPt[0] - (-30 - s.brainShift.vectorMm[0])) < 1e-3);
-    assert.ok(Math.abs(queriedPt[2] - (10 - s.brainShift.vectorMm[2])) < 1e-3);
-
-    const criticalCstIndex = {
-      querySphere: () => ({ tracts: {}, elapsedMs: 0.05 }),
-      queryAllDistances: () => [{ tractId: 'CST_L', minDistanceMm: 2.0, fraction: 0.2 }],
-      queryNearestTract: (pt, id) => ({ tractId: id, found: true, minDistanceMm: 2.0, hitStreamlines: 20, totalStreamlines: 220, fraction: 0.09 }),
-    };
-    const remaining = s.voxels.find((v) => !s.resectedVoxelIds.includes(v.id));
-    const rCrit = simTransition(s, { type: 'RESECT_VOXELS', point3: [remaining.x, remaining.y, remaining.z], radiusMm: 5 }, criticalCstIndex);
-    assert.equal(rCrit.event.removedCount > 0, true);
-    assert.equal(rCrit.state.monitoring.mepStatus, 'critical');
-    assert.equal(rCrit.state.monitoring.modality, 'dMEP_strip');
-    assert.equal(rCrit.state.monitoring.ischemiaAlarm, true);
-    assert.ok(rCrit.state.monitoring.mepAmplitudePct >= 25 && rCrit.state.monitoring.mepAmplitudePct <= 48);
-  });
-
-  test('computeDebriefScore returns all 4 dimensions (0-100) and penalizes carpet-bombing & seizures', () => {
-    const scenario = makeScenario();
-    let s = createInitialState(scenario, { seed: 404, mode: 'graded' });
-    s = simTransition(s, { type: 'SELECT_BATTERY', taskIds: ['do80_naming', 'pptt_semantic', 'counting'] }).state;
-    s = simTransition(s, { type: 'SET_STIMULATOR', amplitudeMa: 2.5, mode: 'penfield_60hz' }).state;
-
-    const safeTumorCenter = scenario.tumor_mesh.center;
-    const cleanIndex = {
-      querySphere: () => ({ tracts: {}, elapsedMs: 0.05 }),
-      queryAllDistances: () => [],
-      queryNearestTract: () => ({ found: false, minDistanceMm: 30, hitStreamlines: 0, totalStreamlines: 220, fraction: 0 }),
-    };
-    for (let i = 0; i < 3; i++) {
-      const pt = [safeTumorCenter[0] + i * 4, safeTumorCenter[1], safeTumorCenter[2]];
-      s = simTransition(s, { type: 'START_STIMULATION', point3: pt, durationSec: 2.5, surface: 'cortical' }).state;
-      s = simTransition(s, { type: 'COMPLETE_STIMULATION' }, cleanIndex).state;
-      s = simTransition(s, { type: 'FINISH_RESPONSE_WINDOW' }).state;
-    }
-    s = simTransition(s, { type: 'PLACE_TAG', point3: safeTumorCenter, label: 'Negative margin' }).state;
-    s = { ...s, calibration: { ...s.calibration, calibrated: true, workingThresholdMa: 2.5 } };
-    s = simTransition(s, { type: 'ADVANCE_STAGE', stage: 'SUBCORTICAL_RESECTION' }).state;
-    for (const v of s.voxels) {
-      s = simTransition(s, { type: 'RESECT_VOXELS', point3: [v.x, v.y, v.z], radiusMm: 5 }, cleanIndex).state;
-    }
-    const cleanDebrief = simTransition(s, { type: 'CLOSE_CAVITY' }).state.debrief;
-
-    assert.equal(cleanDebrief.oncoFunctionalBalance.score, 100);
-    assert.ok(cleanDebrief.mappingEfficiency.score >= 70);
-    assert.equal(cleanDebrief.taskAppropriateness.score, 100);
-    assert.equal(cleanDebrief.complicationManagement.score, 100);
-    assert.ok(cleanDebrief.overall >= 90);
-
-    let sloppy = createInitialState(scenario, { seed: 404, mode: 'graded' });
-    sloppy = simTransition(sloppy, { type: 'SELECT_BATTERY', taskIds: ['do80_naming'] }).state;
-    for (let i = 0; i < 35; i++) {
-      sloppy = simTransition(sloppy, { type: 'START_STIMULATION', point3: safeTumorCenter, durationSec: 2.0 }).state;
-      sloppy = simTransition(sloppy, { type: 'COMPLETE_STIMULATION' }, cleanIndex).state;
-      if (sloppy.simState === 'AFTERDISCHARGE') {
-        sloppy = simTransition(sloppy, { type: 'APPLY_COLD_IRRIGATION' }).state;
-        sloppy = simTransition(sloppy, { type: 'TICK_TIME', deltaSec: 10 }).state;
-      } else {
-        sloppy = simTransition(sloppy, { type: 'FINISH_RESPONSE_WINDOW' }).state;
-      }
-    }
-    const sloppyDebrief = computeDebriefScore(sloppy);
-    assert.ok(sloppyDebrief.mappingEfficiency.score < cleanDebrief.mappingEfficiency.score - 30);
-  });
 });

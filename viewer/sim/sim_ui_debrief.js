@@ -232,7 +232,7 @@ export function createDebriefController({
     debriefFnList.replaceChildren();
     for (const fn of fns) {
       const li = document.createElement('li');
-      li.textContent = fn.reason;
+      li.textContent = fn.clinicalNote ?? fn.reason;
       debriefFnList.appendChild(li);
     }
 

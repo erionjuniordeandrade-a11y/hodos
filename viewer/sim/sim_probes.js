@@ -398,6 +398,7 @@ export function createSurgicalProbes() {
 
   let activeTool = 'bipolar';
   let amplitudeMa = 3.0;
+  let bipolarScale = 1;
   let nextTagNumber = 1;
   let isActive = false;
   let currentSimState = 'IDLE';
@@ -415,7 +416,8 @@ export function createSurgicalProbes() {
   }
 
   function applyAmplitude() {
-    const r = Math.max(1.0, Math.min(12.0, Number(amplitudeMa) || 1.0));
+    const r = amplitudeMa;
+    monopolar.haloSphere.visible = monopolar.haloWire.visible = monopolar.haloRing.visible = r > 0;
     monopolar.haloSphere.scale.setScalar(r);
     monopolar.haloWire.scale.setScalar(r);
     monopolar.haloRing.scale.setScalar(r);
@@ -437,10 +439,13 @@ export function createSurgicalProbes() {
     applyToolVisibility();
   }
 
-  function setAmplitudeMa(ma) {
+  function setAmplitudeMa(ma, spreadMm) {
     const val = Number(ma);
     if (!Number.isFinite(val)) return;
-    amplitudeMa = Math.max(0.5, Math.min(12.0, val));
+    const simSpread = Number.isFinite(spreadMm);
+    amplitudeMa = simSpread ? val : Math.max(1.0, Math.min(12.0, val));
+    bipolarScale = simSpread ? spreadMm / BIPOLAR_SPHERE_RADIUS_MM : 1;
+    bipolar.footprintRing.scale.setScalar(bipolarScale);
     applyAmplitude();
   }
 
@@ -524,7 +529,7 @@ export function createSurgicalProbes() {
       bipolar.sphereMat.opacity = activeStim ? 0.24 + fastPulse * 0.18 : 0.13 + gentlePulse * 0.04;
       bipolar.ringMat.opacity = activeStim ? 0.95 : 0.72;
       const scale = activeStim ? 1.0 + fastPulse * 0.06 : 1.0;
-      bipolar.disruptionSphere.scale.setScalar(scale);
+      bipolar.disruptionSphere.scale.setScalar(scale * bipolarScale);
     } else if (activeTool === 'monopolar') {
       const activeStim = isActive || currentSimState === 'STIMULATING';
       monopolar.tipMat.emissiveIntensity = activeStim ? 0.6 + fastPulse * 0.7 : 0.2;

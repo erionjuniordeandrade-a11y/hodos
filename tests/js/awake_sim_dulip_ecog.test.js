@@ -369,6 +369,23 @@ test('generateEcogSamples produces realistic physiological amplitude hierarchy a
   assert.ok(rmsSeizure > rmsAd, `SEIZURE (${rmsSeizure.toFixed(1)}) must exceed AFTERDISCHARGE (${rmsAd.toFixed(1)})`);
 });
 
+test('ECoG HF artifact uses one five-pulse train at either selectable ISI', () => {
+  const baseline = generateEcogSamples();
+  for (const isiMs of [2, 4]) {
+    const sample = (stimTimeSec, options = {}) => generateEcogSamples({
+      simState: 'STIMULATING', stimMode: 'taniguchi_hf', amplitudeMa: 20, isiMs,
+      stimTimeSec, ...options,
+    });
+    for (let pulse = 0; pulse < 5; pulse++) {
+      assert.ok(sample((pulse * isiMs + 0.25) / 1000)[1] > baseline[1] + 400);
+      assert.deepEqual(sample((pulse * isiMs + 1) / 1000), baseline);
+    }
+    assert.deepEqual(sample(0.501), baseline);
+    assert.deepEqual(sample(0, { amplitudeMa: 0 }), baseline);
+    assert.ok(sample(0.001, { sampleWindowSec: 0.001 })[1] > baseline[1] + 400);
+  }
+});
+
 test('createEcogStrip renders cleanly onto a 2D canvas context across state transitions', () => {
   let strokes = 0;
   let fills = 0;

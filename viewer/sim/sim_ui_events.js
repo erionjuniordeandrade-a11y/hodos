@@ -30,7 +30,7 @@ export function createEventHandlers({
     } else if (event.reason === 'not_in_active_surgical_stage') {
       consoleUi.showAlert('Complete Pre-Op Battery selection before stimulating or resecting.', 'info', 3000);
     } else if (event.type === 'TAG_BLOCKED_AD' || event.reason === 'invalid_during_afterdischarge') {
-      const msg = event.message || 'Deficits during ECoG afterdischarges reflect current spread (>5 mm) and cannot be logged as sterile tags.';
+      const msg = event.message || 'Afterdischarges can spread beyond the stimulation site. This response cannot be logged as a sterile tag.';
       consoleUi.showAlert(msg, 'warn', 5000);
       announce(msg);
     }
@@ -41,7 +41,7 @@ export function createEventHandlers({
     switch (event.type) {
       case 'BATTERY_SELECTED':
         patientUi.resetTrial(nextState);
-        viewport?.setAmplitudeMa(nextState.stimulator.amplitudeMa);
+        viewport?.setAmplitudeMa(nextState.stimulator.amplitudeMa, nextState.stimulator.pulseWidthUs);
         patientUi.appendFeedEntry(nextState, {
           kind: 'event',
           meta: `Battery confirmed (${event.totalCostSec}s / ${event.budgetSec}s)`,
@@ -53,7 +53,7 @@ export function createEventHandlers({
         break;
 
       case 'THRESHOLD_LOCKED':
-        viewport?.setAmplitudeMa(nextState.stimulator.amplitudeMa);
+        viewport?.setAmplitudeMa(nextState.stimulator.amplitudeMa, nextState.stimulator.pulseWidthUs);
         patientUi.appendFeedEntry(nextState, {
           kind: 'event',
           meta: 'Threshold Calibration',
@@ -119,12 +119,9 @@ export function createEventHandlers({
         break;
 
       case 'TOOL_CHANGED':
-        viewport?.setTool(nextState.tool);
-        viewport?.setAmplitudeMa(nextState.stimulator.amplitudeMa);
-        break;
-
       case 'STIMULATOR_UPDATED':
-        viewport?.setAmplitudeMa(nextState.stimulator.amplitudeMa);
+        viewport?.setTool(nextState.tool);
+        viewport?.setAmplitudeMa(nextState.stimulator.amplitudeMa, nextState.stimulator.pulseWidthUs);
         break;
 
       case 'TASK_CHANGED':
