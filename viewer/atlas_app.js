@@ -38,27 +38,29 @@ let selectedBundles=[],currentGhosts=[];
 const currentHemisphere=()=>{const v=$('atlasHemisphere').value;return v==='L'||v==='R'?v:null;};
 let currentPick=null; // {hemi:'L'|'R'|'both',id} once a parcel has actually been picked
 let currentDeep=null,currentTract=null,catalog=[],cinematic=false;
-// Explore opens lit. Only the learner's own choice (Views menu off, a slice, view=layers or a layered link) opts out; a lesson,
-// a case or a dissection turns the look off while it owns the scene, and leaving it brings the lit default back.
-let litOptOut=false,authoredLink=bootParams.has('case')&&!bootParams.has('lesson'); // a case link owns its scene from the first write, so no `view` is ever put in its URL
+// Keep the opt-out on a lesson's history entry so a reload preserves it with a clean URL.
+const lessonLayersOptOut=(params,state)=>params.get('view')==='layers'||(!params.has('view')&&state?.hodosLessonLayers===true);
+let litOptOut=bootParams.has('lesson')&&lessonLayersOptOut(bootParams,history.state);
+let authoredLink=bootParams.has('case')&&!bootParams.has('lesson');
 let sceneURLTimer=0;
 // Cortex look in Cinematic view (atlas_cinematic.js cortexTransition): Peel, Glass or Solid and the level of the current mode.
 let cortex=INITIAL_CORTEX,dissectionPanel=null,selectionPanel=INITIAL_SELECTION_PANEL,touchLock=INITIAL_TOUCH_LOCK,compareView=INITIAL_COMPARE_VIEW,currentPhase='library',renderedCompareKey='';
 const option=(value,text)=>{const n=document.createElement('option');n.value=value;n.textContent=text;return n;};
 function syncURL(){clearTimeout(sceneURLTimer);const p=new URLSearchParams(location.search);p.set('profile',profile);
-  // A lesson, a Klingler step or a case link owns the scene, so `view` is left out unless Cinematic view is on; Explore writes cinematic or layers.
-  const view=cinematic||!(currentLesson||klingler.active||authoredLink)?viewToSearchValue(cinematic):null;if(view)p.set('view',view);else p.delete('view');
+  const lessonURL=!!currentLesson||p.has('lesson');
+  const view=!lessonURL&&(cinematic||!(klingler.active||authoredLink))?viewToSearchValue(cinematic):null;if(view)p.set('view',view);else p.delete('view');
   if(klingler.active)p.set('dissect',String(klingler.step));else p.delete('dissect');
   const slice=cinematic?null:sliceToSearchValue(slicePanel?.state());
   if(slice)p.set('slice',slice);else p.delete('slice');
-  if(cinematic)p.delete('surface');
+  if(cinematic&&!lessonURL)p.delete('surface');
   // `cortex` and `opacity` belong to the lit view only; a layered or lesson scene never carries them.
-  for(const [key,value] of Object.entries(cinematic?cortexToSearch(cortex):{cortex:null,opacity:null}))if(value!==null)p.set(key,value);else p.delete(key);
+  for(const [key,value] of Object.entries(cinematic&&!lessonURL?cortexToSearch(cortex):{cortex:null,opacity:null}))if(value!==null)p.set(key,value);else p.delete(key);
   const write=()=>{const url=`${location.pathname}?${p}${location.hash}`;
-    if(url!==`${location.pathname}${location.search}${location.hash}`)history.replaceState(history.state,'',url);};
-  // During a lesson the area, deep, surface and wash keys stay as Explore left them, while tracts and cam are dropped (below). The
-  // lesson/step/phase keys own the teaching view, so reload cannot mix two different scenes.
-  if(currentLesson){p.delete('tracts');p.delete('cam');write();return;} // the lesson owns its Bundles and camera: its URL carries lesson, step, phase and the Explore keys only
+    const state=history.state,keepOptOut=lessonURL&&litOptOut;
+    if(keepOptOut!==!!state?.hodosLessonLayers)history.replaceState({...state,hodosLessonLayers:keepOptOut},'',url);
+    else if(url!==`${location.pathname}${location.search}${location.hash}`)history.replaceState(state,'',url);};
+  // The lesson owns its bundles and camera. Keep the reading and any Explore keys already present.
+  if(lessonURL){p.delete('tracts');p.delete('cam');write();return;}
   const surface=cinematic?null:surfaceToSearchValue(Number($('surfaceLevel').value));
   if(surface)p.set('surface',surface);else p.delete('surface');
   p.set('hemi',$('atlasHemisphere').value);
@@ -400,7 +402,7 @@ function applyBundles(ids,ghostIds=[]){
   }
   // Ghost-only steps (no primary bundle) must not open with a dangling separator.
   $('pathwaySummary').textContent=summary
-    ? summary+(ghostNote?` · ${ghostNote}`:'')
+    ? summary+(ghostNote?`, ${ghostNote}`:'')
     : `Cortical reference · ${ghostNote}`;
 }
 function showBundle(id){applyBundles(id?[id]:[]);if(id)revealInterior();}
@@ -515,6 +517,7 @@ function applyStep(lesson,step,{authored=false}={}){
   const resolved=resolveTeachingScene(lesson,step);
   const hemisphere=resolved.side??'both';$('atlasHemisphere').value=hemisphere;scene.setHemisphere(hemisphere);syncMedialLabel();
   applySceneEffects(resolved,{authored});
+  if(exploreWantsLit({optedOut:litOptOut,lessonId:lesson.id,dissecting:klingler.active}))setCinematic(true);
   if(!resolved.regions.length&&resolved.bundleIds.length&&resolved.network.mode==='off'){
     $('pickedClass').textContent='Pathway reference';
     $('pickedName').textContent=resolved.bundleIds.length===1?bundleLabel(resolved.bundleIds[0]):`${resolved.bundleIds.length} pathways in comparison`;
@@ -668,7 +671,7 @@ function setCinematic(on){
   motionUI();syncURL();
 }
 /** Explore's default look. Brought back when a lesson, a case or a dissection hands the scene back, unless the learner opted out. */
-function relightExplore(){if(!exploreWantsLit({optedOut:litOptOut,inLesson:!!currentLesson,dissecting:klingler.active}))return;
+function relightExplore(){if(currentLesson||!exploreWantsLit({optedOut:litOptOut,dissecting:klingler.active}))return;
   revealInterior(); // the Layers level under the lit view must show the interior, or leaving it later would hide the selected Bundles under an opaque cortex
   setCinematic(true);}
 let klingler=INITIAL_KLINGLER,klinglerReturn=null;
@@ -898,7 +901,7 @@ try{
       const r=regionIdentity(scene.surfaceMeta,h,Number(id));
       const groupName=parcelRegionGroup(r.code);
       const name=parcelDisplayName(r.code);
-      buckets.get(groupName).push({id,label:name?`${h} · ${r.code} · ${name}`:`${h} · ${r.code}`});
+      buckets.get(groupName).push({id,label:`${h} · ${r.code}${name?`, ${name}`:''}`});
     }
     for(const [groupName,items] of buckets){
       if(!items.length)continue;
@@ -1005,7 +1008,7 @@ try{
   applyBundles([]);setProfile(profile);
   let camTimer=0;scene.onCameraRest(()=>{clearTimeout(camTimer);camTimer=setTimeout(syncURL,300);}); // never per frame
   const bootExplore=!bootParams.has('lesson')&&!bootParams.has('case'),bootCinematic=bootExplore&&bootCinematicFromSearch(bootParams);
-  litOptOut=bootExplore&&!bootCinematic; // view=layers, or a link that describes a layered scene
+  if(bootExplore)litOptOut=!bootCinematic; // view=layers, or a link that describes a layered scene
   const deepFromUrl=scene.subMeta.structures.find(d=>d.id===bootParams.get('deep'));if(deepFromUrl)showDeep(deepFromUrl,{reveal:false});
   // Deep link (Explore only): lesson/case own the scene, so they win. Bad values are ignored silently.
   const bootCam=bootExplore?cameraFromSearch(bootParams.get('cam')):null;
@@ -1052,7 +1055,7 @@ try{
   phoneMQ.addEventListener?.('change',renderCompareAndTouch);
   renderCompareAndTouch();
   scene.setProfile(profile);motionUI();
-  // Explore opens lit: view absent or `cinematic`. The Peel slider starts at BOOT_PEEL (the atlas.html default). Lessons and cases keep their own scene.
+  // Explore loads its linked look here. Lessons apply their scene in applyStep.
   if(bootCinematic){
     cortex=cortexTransition(cortex,{type:'load',state:cortexFromSearch(bootParams)}); // `cortex=glass&opacity=22`; setCinematic paints it before the first lit frame
     revealInterior(); // as in relightExplore: leaving the lit view must not leave an opaque cortex over the selected Bundles
@@ -1073,7 +1076,7 @@ try{
     $('lessonSceneStatus').hidden=false;$('lessonSceneStatus').textContent=`Fictional lesion marker · ${caseLesion.label}. ${LESION_NOTE}`;
   }
   syncURL();
-  window.addEventListener('popstate',()=>{const search=location.search,s=atlasSelectionFromSearch(search),q=new URLSearchParams(search),ah=q.get('areaHemi');
+  window.addEventListener('popstate',event=>{const search=location.search,s=atlasSelectionFromSearch(search),q=new URLSearchParams(search),ah=q.get('areaHemi');
     const now=player.controller.state,then=lessonStateFromSearch(search);
     const readingChanged=now.lessonId!==then.lessonId||now.step!==then.step||now.phase!==then.phase;
     profile=s.profile;document.body.dataset.profile=profile;$('lessonProfile').value=profile;scene.setProfile(profile);
@@ -1082,13 +1085,14 @@ try{
     $('atlasHemisphere').value=s.hemi;scene.setHemisphere(s.hemi);
     // Clear the current lesson before rebuilding the Explore snapshot from the URL.
     currentLesson=null;currentStep=null;exploration=null;
+    if(then.lessonId)litOptOut=lessonLayersOptOut(q,event.state);
     if(q.has('area')&&['L','R','both'].includes(ah)){
       readRegion(ah,s.area);
     }else clearPick();
     const d=scene.subMeta.structures.find(d=>d.id===q.get('deep'));if(d)showDeep(d);
     applyWash(washFromSearch(search,scene.arterialRows));
     if(readingChanged){player.restore(search);player.refresh({restoreView:true});}
-    // Back to an Explore entry: its own `view` decides, as at boot (a lesson entry turned the look off).
+    // Back to an Explore entry: its own `view` decides, as at boot.
     if(readingChanged&&!then.lessonId){litOptOut=!bootCinematicFromSearch(q);if(!litOptOut){cortex=cortexTransition(cortex,{type:'load',state:cortexFromSearch(q)});paintCortex();}setCinematic(!litOptOut);}
     syncMedialLabel();motionUI();});
   // Dissections: the Rhoton plates linked to the inspected tract or parcel come first (dissection_panel.js); nothing selected lists them all.

@@ -43,8 +43,8 @@ main.landing{max-width:none;margin:0;padding:0}
 .hero .studio-header{grid-column:1 / -1;grid-row:1;position:relative;top:auto;background:transparent;border-bottom:0}
 .hero-copy{grid-column:1;grid-row:2;align-self:center;min-width:0;max-width:900px;padding:var(--space-lg) var(--page-gutter) var(--space-lg);display:flex;flex-direction:column;gap:var(--space-md)}
 .hero-copy .lede{font-size:var(--text-md);line-height:1.45;color:var(--color-muted);max-width:34ch}
-.hero-actions{display:flex;flex-wrap:wrap;gap:var(--space-sm);padding-top:var(--space-xs)}
-.hero .hero-foot{grid-column:1 / -1;grid-row:3;justify-self:stretch;display:flex;align-items:flex-end;justify-content:flex-end;gap:var(--space-md);min-width:0;padding:0 var(--page-gutter) var(--space-lg)}
+.hero-actions{display:flex;flex-wrap:wrap;gap:var(--space-sm)}
+.hero .hero-foot{grid-column:1 / -1;grid-row:3;justify-self:stretch;display:flex;align-items:center;justify-content:flex-end;gap:var(--space-sm);min-width:0;padding:0 var(--page-gutter) var(--space-lg)}
 .hero .hero-caption{margin:0;max-width:36ch;text-align:right;font-size:var(--text-xs);color:var(--color-muted);background:var(--color-plate);padding:var(--space-xs) var(--space-sm);border-radius:var(--radius)}
 
 /* Facts: four numbers under the hero, the draft wording kept in the fourth. */
@@ -198,7 +198,7 @@ footer.source-footer>div{min-width:0}
 @media (max-width:700px){
   /* Phones keep the lesson-demo still. The loop's poster is the wide plate, so the element stays out of the frame. */
   .demo-loop{display:none}
-  .hero{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto;height:auto}
+  .hero{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto;align-content:start;height:auto}
   .hero-plate{position:relative;inset:auto;overflow:visible}
   .hero-plate{grid-column:1;grid-row:2;justify-content:center;padding:0 var(--page-gutter)}
   .hero-media{height:auto}
@@ -224,6 +224,11 @@ footer.source-footer>div{min-width:0}
   .practice-case img,.practice-lab img{aspect-ratio:4/3}
   .practice-copy .cta{padding-inline:var(--space-md)}
   .closing{padding-block:var(--space-2xl)}
+}
+@media (max-width:700px) and (prefers-reduced-motion:no-preference){
+  /* Keep the caption in place when the film becomes playable or its label changes. */
+  .hero-foot .film-toggle{inline-size:11rem}
+  .hero-foot .film-toggle[hidden]{display:block;visibility:hidden}
 }
 @media (prefers-reduced-motion:reduce){.cta,.family,.lesson-card img,.hero-loop,.family-loop,.demo-loop{transition:none}.cta:hover,.cta:active{transform:none}}
 @media (max-width:420px){.lesson-list li{grid-template-columns:minmax(0,1fr)}.lesson-list .lesson-min{grid-column:1;grid-row:auto}.lesson-list h3{font-size:var(--text-sm)!important}.landing .lesson-list h3,.landing .lesson-card .lesson-name{font-size:var(--text-base)}.lesson-lead .lesson-name{font-size:var(--text-md)}}

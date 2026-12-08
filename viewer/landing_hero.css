@@ -1,13 +1,6 @@
 /* Below-the-fold interactive 3D workbench (Explore | Map It | Peel).
  * Direction B2 reading console: scanner graphite frame, plate specimen stage, DEC colour as meaning only. */
 
-.hero-kicker{display:inline-flex;align-items:center;gap:var(--space-sm);margin:0;font:600 var(--text-xs)/1.3 var(--font-outlier);letter-spacing:.08em;color:var(--color-faint)}
-.hero-dec-dots{display:inline-flex;gap:4px;align-items:center}
-.hero-dec-dots i{display:block;width:6px;height:6px;border-radius:1px}
-.hero-dec-dots i:nth-child(1){background:var(--color-dec-commissural)}
-.hero-dec-dots i:nth-child(2){background:var(--color-dec-association)}
-.hero-dec-dots i:nth-child(3){background:var(--color-dec-projection)}
-
 /* Dedicated interactive 3D specimen workbench below the hero and facts bar. */
 .atlas-workbench{width:100%;max-width:1480px;margin-inline:auto;box-sizing:border-box;padding:var(--space-2xl) var(--page-gutter);display:flex;flex-direction:column;gap:var(--space-xl);border-bottom:1px solid var(--color-rule)}
 .atlas-workbench-head{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:var(--space-xl);align-items:end}

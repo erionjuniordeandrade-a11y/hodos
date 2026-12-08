@@ -50,12 +50,15 @@ test('cinematic: the Peel slider starts at BOOT_PEEL in atlas.html, so every ent
   assert.match(html,new RegExp(`id="cinematicPeelRange"[^>]*value="${BOOT_PEEL}"`));
   assert.match(html,new RegExp(`id="cinematicPeelValue"[^>]*>${BOOT_PEEL}%<`));
 });
-test('cinematic: Explore wants the lit default unless the learner opted out or a lesson or dissection owns the scene',()=>{
+test('cinematic: Explore and lesson 01 default to lit, with opt-out and dissection taking precedence',()=>{
   assert.equal(exploreWantsLit(),true);
   assert.equal(exploreWantsLit({optedOut:true}),false,'view=layers, a slice or the Views menu off');
-  assert.equal(exploreWantsLit({inLesson:true}),false,'a lesson keeps its own scene');
+  assert.equal(exploreWantsLit({lessonId:'evidence-classes'}),true,'Lesson 01 opens lit');
+  assert.equal(exploreWantsLit({lessonId:'evidence-classes',optedOut:true}),false,'Lesson 01 respects the opt-out');
+  assert.equal(exploreWantsLit({lessonId:'motor-cst'}),false,'other lessons keep their own scene');
   assert.equal(exploreWantsLit({dissecting:true}),false,'a Klingler step keeps its own scene');
-  assert.equal(exploreWantsLit({optedOut:false,inLesson:false,dissecting:false}),true,'leaving a lesson brings it back');
+  assert.equal(exploreWantsLit({lessonId:'evidence-classes',dissecting:true}),false);
+  assert.equal(exploreWantsLit({lessonId:null}),true,'leaving a lesson brings it back');
 });
 
 test('cinematic: the Cortex control starts as Peel 85, keeps the Peel ids the gates read and offers three pressed-state modes',()=>{
