@@ -18,7 +18,7 @@ const list=items=>{const node=el('ul');for(const text of items)node.append(el('l
 
 /** Anatomy's resident teaching experience is independent of the case viewer's
  * legacy lesson player. Callbacks expose only local reference display actions. */
-export function mountAnatomyLessons(root,{onStep=()=>{},onInspect=()=>{},onRestore=()=>{},onExplore=()=>{},onMode=()=>{},onCompare=()=>{},readOnlyProgress=false}={}){
+export function mountAnatomyLessons(root,{onStep=()=>{},onPhase=()=>{},onInspect=()=>{},onRestore=()=>{},onExplore=()=>{},onMode=()=>{},onCompare=()=>{},readOnlyProgress=false}={}){
   let storage;if(!readOnlyProgress)try{storage=localStorage;}catch{/* Session-only progress still works. */}
   const progress=createLearningProgress(storage),postop=createPostopReplay(storage),revealed=new Set();
   let controller,lastScene='',lastReading='',focusHeading=false;
@@ -49,7 +49,7 @@ export function mountAnatomyLessons(root,{onStep=()=>{},onInspect=()=>{},onResto
   function previous(){focusHeading=true;controller.previous();}
   function progressNote(){return el('p',{class:'learning-save-note'},readOnlyProgress?'Case reference: lesson progress is session-only; your saved lessons are unchanged.':progress.persistent?'Progress saved on this device · no account needed.':'Progress is available for this session; device storage is unavailable.');}
   function renderLibrary(state){
-    onMode('library');lastScene='';onStep(null,null);
+    onMode('library');lastScene='';onStep(null,null);onPhase(null,null,'library');
     root.append(el('h2',{id:'lessonCurrentTitle',tabindex:'-1'},'Learn the white matter you operate through.'));
     if(state.error)root.append(el('p',{role:'status',class:'lesson-error'},state.error));
     const entry=el('div',{class:'library-entry'});
@@ -205,6 +205,7 @@ export function mountAnatomyLessons(root,{onStep=()=>{},onInspect=()=>{},onResto
       onMode(phase==='recap'?'recap':'lesson');
       const identity=`${lesson.id}:${state.step}`;
       if(identity!==lastScene){lastScene=identity;onStep(lesson,step);}
+      onPhase(lesson,step,phase);
       if(LEARNING_PHASES.includes(phase))progress.visit(lesson.id,state.step,phase);
       const top=el('div',{class:'lesson-top'});top.append(button('← Lessons','lessonLibrary',library));
       const select=el('select',{id:'lessonSelect','aria-label':'Choose a guided lesson'});
@@ -217,6 +218,9 @@ export function mountAnatomyLessons(root,{onStep=()=>{},onInspect=()=>{},onResto
         b.setAttribute('aria-current',state.step===i?'step':'false');li.append(b);ordered.append(li);}
       outline.append(ordered);root.append(outline);
       if(!['brief','recap'].includes(phase)){
+        const prog=el('div',{class:'lesson-step-progress','aria-hidden':'true'});
+        for(let i=0;i<lesson.steps.length;i++){const bar=document.createElement('i');if(i<state.step)bar.className='done';else if(i===state.step)bar.className='now';prog.append(bar);}
+        root.append(prog);
         const phases=el('nav',{class:'learning-phases','aria-label':'Teaching sequence'});
         for(const p of LEARNING_PHASES){const b=button(p[0].toUpperCase()+p.slice(1),`phase-${p}`,()=>goPhase(p));
           b.setAttribute('aria-pressed',String(phase===p));phases.append(b);}root.append(phases);
@@ -247,6 +251,12 @@ export function mountAnatomyLessons(root,{onStep=()=>{},onInspect=()=>{},onResto
         appendReferences(body,lesson.steps.at(-1));
       }else{
         const article=el('article',{id:'lessonCurrent','aria-labelledby':'lessonCurrentTitle'});
+        const beatIndex=Math.max(0,LEARNING_PHASES.indexOf(phase));
+        const beatBar=el('div',{class:'lesson-beat-bar'});
+        beatBar.append(el('span',{},`${phase[0].toUpperCase()+phase.slice(1)} · beat ${beatIndex+1} of ${LEARNING_PHASES.length}`));
+        const dots=el('span',{class:'beat-dots','aria-hidden':'true'});
+        for(let i=0;i<LEARNING_PHASES.length;i++){const dot=document.createElement('i');if(i<beatIndex)dot.className='done';else if(i===beatIndex)dot.className='now';dots.append(dot);}
+        beatBar.append(dots);article.append(beatBar);
         if(phase==='orient'){
           article.append(el('p',{class:'lesson-lead'},step.text));
           const task=el('section',{class:'lesson-observe'});task.append(el('h3',{},'Locate the structures'),el('p',{},step.targets?.length?'Select each structure to light it on the atlas, then rotate until you can name what lies in front, behind and beneath it.':'Rotate the atlas until you can name what lies in front, behind and beneath the displayed structures.'));appendTargets(task,step);article.append(task);

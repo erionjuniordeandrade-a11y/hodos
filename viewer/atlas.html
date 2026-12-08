@@ -1,22 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hodos · The atlas and lessons</title>
-<meta name="author" content="Dr. Erion de Andrade">
-<meta name="description" content="Hodos: brain networks and white matter tracts for intra-axial surgery. An interactive anatomy coursebook for neurosurgical residents by Dr. Erion de Andrade.">
-<link rel="canonical" href="https://hodosatlas.com/atlas">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Hodos">
-<meta property="og:title" content="Hodos · The atlas and lessons">
-<meta property="og:description" content="Brain networks and white matter tracts for intra-axial surgery. An interactive anatomy coursebook for neurosurgical residents.">
-<meta property="og:url" content="https://hodosatlas.com/atlas">
-<meta property="og:image" content="https://hodosatlas.com/brand/og/atlas.jpg">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Hodos 3D reference atlas and 20 guided neuroanatomy lessons.">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Hodos · The atlas and lessons">
-<meta name="twitter:description" content="Brain networks and white matter tracts for intra-axial surgery. An interactive anatomy coursebook for neurosurgical residents.">
-<meta name="twitter:image" content="https://hodosatlas.com/brand/og/atlas.jpg">
+<!-- hodos-include:partials/atlas-seo.html -->
 <meta name="theme-color" content="#1E2227">
 <link rel="icon" href="./favicon.ico" sizes="32x32">
 <link rel="icon" href="./brand/hodos-favicon.svg" type="image/svg+xml">
@@ -88,8 +73,12 @@
     <section class="atlas-stage" data-surface="dark" aria-label="Reference anatomy">
       <div class="stage-head"><div><p id="sceneOrientation">Both hemispheres</p><p id="sceneNetwork" class="scene-network" hidden><i aria-hidden="true"></i><span></span></p></div>
         <div class="workspace-mode" role="group" aria-label="Atlas workspace"><button id="learnHome" type="button">Lessons</button><button id="toggleLesson" type="button" aria-controls="lessonPanel" aria-expanded="true">Explore</button></div><div class="stage-tools"><button id="openAnatomySearch" type="button" aria-controls="anatomySearch" aria-expanded="false">Find</button><button id="openAtlasTools" type="button" aria-controls="anatomyDrawer" aria-expanded="false">Layers</button><button id="openDissections" type="button" aria-haspopup="dialog">Dissections</button><button type="button" id="atlasFit">Fit</button><details class="atlas-view-menu"><summary>Views</summary><div class="views" role="group" aria-label="Anatomical views and slices"><button type="button" data-view="left">Left</button><button type="button" data-view="right">Right</button><button type="button" data-view="superior">Superior</button><button type="button" data-view="anterior">Anterior</button><button type="button" data-view="posterior">Posterior</button><button type="button" data-view="inferior">Inferior</button><button type="button" data-view="medial">Left medial</button><button type="button" id="atlasCinematic" aria-pressed="false">Cinematic view</button><button type="button" id="atlasKlingler" aria-pressed="false">Klingler dissection</button><button type="button" id="atlasDirectionColor" aria-pressed="false">Direction colour</button><span class="views-head" id="sliceChoicesLabel">Slice through the brain</span><button type="button" data-slice-open="axial" aria-controls="slicePanel" aria-describedby="sliceChoicesLabel">Axial slice</button><button type="button" data-slice-open="coronal" aria-controls="slicePanel" aria-describedby="sliceChoicesLabel">Coronal slice</button><button type="button" data-slice-open="sagittal" aria-controls="slicePanel" aria-describedby="sliceChoicesLabel">Sagittal slice</button><span class="views-head" id="shareLabel">Share</span><button type="button" id="atlasCopyLink" aria-label="Copy link to this view" aria-describedby="shareLabel">Copy link</button></div></details><button id="expandAnatomy" type="button" aria-pressed="false">Expand</button></div></div>
-      <div id="atlasCanvas"><span id="linkStatus" class="sr-only" role="status" aria-live="polite"></span><p id="atlasLoading" role="status"><span class="loading-bar" aria-hidden="true"></span>Loading the reference atlas…</p><div id="atlasHover" role="tooltip" aria-live="polite" hidden></div>
+      <div id="compareTabs" class="compare-fig-tabs" role="tablist" aria-label="Compare figure" hidden><button type="button" role="tab" data-compare-tab="atlas" aria-controls="atlasCanvas" aria-selected="true">Fig. a Atlas</button><button type="button" role="tab" data-compare-tab="plate" aria-controls="comparePlatePane" aria-selected="false">Fig. b Dissection</button></div>
+      <div class="stage-viewport">
+      <div id="atlasCanvas"><span id="linkStatus" class="sr-only" role="status" aria-live="polite"></span><p id="atlasLoading" role="status"><span class="loading-bar" aria-hidden="true"></span>Loading the reference atlas…</p><div id="atlasHover" role="tooltip" aria-live="polite" hidden></div><span id="figABadge" class="fig-badge" aria-hidden="true" hidden>a</span><div id="canvasTouchShield" class="canvas-touch-shield" hidden></div><button type="button" id="canvasTouchLock" class="canvas-touch-lock" aria-pressed="false" hidden>Turn the brain</button>
         <div id="cinematicLegend" class="cinematic-legend" role="note" aria-labelledby="cinematicLegendTitle" hidden><p id="cinematicLegendTitle">Direction colour</p><ul><li><i class="dir-x" aria-hidden="true"></i>Red: left–right</li><li><i class="dir-y" aria-hidden="true"></i>Green: front–back</li><li><i class="dir-z" aria-hidden="true"></i>Blue: up–down</li></ul></div>
+        <aside id="selectionCard" class="selection-card" aria-label="Selected structure" hidden></aside>
+        <aside id="pathwaysInView" class="pathways-in-view" aria-label="Pathways in view" hidden></aside>
         <div id="cinematicPeel" class="cinematic-peel cortex-control" data-cortex="peel" role="group" aria-label="Cortex" hidden><div id="cortexBody" class="cortex-body"><span class="cortex-title" aria-hidden="true">Cortex</span><div class="cortex-modes" role="group" aria-label="Cortex look"><button type="button" data-cortex-mode="peel" aria-pressed="true">Peel</button><button type="button" data-cortex-mode="glass" aria-pressed="false">Glass</button><button type="button" data-cortex-mode="solid" aria-pressed="false">Solid</button></div><div class="cortex-level"><label id="cinematicPeelLabel" for="cinematicPeelRange">Peel</label><input id="cinematicPeelRange" type="range" min="0" max="100" step="1" value="85" aria-describedby="cinematicPeelHint"><output id="cinematicPeelValue" for="cinematicPeelRange">85%</output></div><span id="cinematicPeelHint" class="sr-only">Dissolves the cortical surface to show the pathways beneath it.</span></div><button type="button" id="cortexToggle" class="cortex-toggle" aria-controls="cortexBody" aria-expanded="false"><span>Cortex</span> <span id="cortexSummary">Peel 85%</span></button></div>
         <aside id="klinglerHud" class="klingler-hud" aria-label="Klingler stepwise fiber dissection" hidden></aside>
         <section id="slicePanel" class="slice-panel" aria-label="Slice view" hidden>
@@ -100,6 +89,8 @@
           <p class="slice-readout" data-slice-readout aria-live="polite"></p>
           <p class="slice-note">Radiological view: the subject's right is on screen left. Surface, pathways and template share MNI coordinates but come from different group constructions; the overlay is illustrative, not registered to any patient.</p>
         </section></div>
+      <aside id="comparePlatePane" class="compare-plate-pane" aria-label="Dissection comparison figure" hidden></aside>
+      </div>
       <div class="scene-readout" aria-live="polite"><div class="readout-head"><span id="pickedClass">Explore</span><label class="sr-only" for="lessonProfile">Display profile</label><select id="lessonProfile" title="Study: reading size, fibre animation available. Present: larger type for a projector, animation off."><option value="teaching">Study</option><option value="presenter">Present</option></select></div>
         <h2 id="pickedName">Tap any structure</h2><p id="lessonSceneStatus" role="status" hidden></p><p id="explorationStatus" role="status" hidden></p>
         <div id="tractQuickActions" class="tract-quick-actions" hidden></div>

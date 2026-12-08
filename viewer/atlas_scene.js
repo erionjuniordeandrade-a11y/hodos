@@ -737,7 +737,7 @@ export async function createAtlasScene(mount,{onPick=()=>{},onHover=()=>{},onSta
         const bundle={group,lines,ghost:isGhost,alpha,tint,positions,arc,segmentToStreamline:Int32Array.from(segmentOwners),ranges,lineCount:lines.length,lit:null,litMode:null};
         bundles.set(id,bundle);scene.add(group);if(!isGhost)showLit(bundle);
       }
-      applyClipping();requestDraw();sceneChanged();
+      applyClipping();applyBundleFocus();requestDraw();sceneChanged();
       // A lesson flight fits its focus before the pathways arrive by range request; refit once they are in,
       // unless the learner has taken the camera since.
       if(refitsOnLoad(frameState)&&focusFlight&&entries.some(item=>!item.isGhost))flyTo(focusFlight);
@@ -749,7 +749,28 @@ export async function createAtlasScene(mount,{onPick=()=>{},onHover=()=>{},onSta
   // crossing pathways never blur into alpha haze. In Cinematic view or when Direction colour is
   // toggled on, tubes use DEC RGB; otherwise they use each bundle's distinct tint.
   // Their line drawing stays in the scene, hidden, so hover and picking keep hitting the same centrelines.
-  const litIndices=new Map();let litMaterial=null,tractDirectionColor=false;
+  const litIndices=new Map();let tractDirectionColor=false,focusedBundle=null;
+  function applyBundleFocus(){
+    const primaryIds=[...bundles].filter(([,b])=>!b.ghost).map(([id])=>id);
+    const dimPeers=Boolean(focusedBundle&&primaryIds.length>1&&primaryIds.includes(focusedBundle));
+    for(const [id,bundle] of bundles){
+      if(bundle.ghost)continue;
+      const dimmed=dimPeers&&id!==focusedBundle;
+      if(bundle.lit){
+        const mat=bundle.lit.material;
+        mat.transparent=dimmed;mat.opacity=dimmed?0.15:1;mat.depthWrite=!dimmed;
+        mat.color.setHex(dimmed?0x667482:0xffffff);mat.needsUpdate=true;
+        bundle.lit.castShadow=!dimmed;bundle.lit.renderOrder=dimmed?0:1;
+        if(dimmed)bundle.lit.userData.gbufferMaterial=null;else delete bundle.lit.userData.gbufferMaterial;
+      }
+      const [main]=bundle.group.children;
+      if(main?.material){main.material.opacity=dimmed?0.06:bundle.alpha;main.material.needsUpdate=true;}
+    }
+  }
+  function setFocusedBundle(id){
+    const next=id||null;if(focusedBundle===next)return;
+    focusedBundle=next;applyBundleFocus();shadowsDirty();requestDraw();sceneChanged();
+  }
   function showLit(bundle){
     if(bundle.ghost)return; // a ghost Bundle keeps its dim line drawing
     const wantMode=(cinematic||tractDirectionColor)?'dec':'tint';
@@ -762,14 +783,14 @@ export async function createAtlasScene(mount,{onPick=()=>{},onHover=()=>{},onSta
     const opts=wantMode==='dec'?LIT_STREAMLINE_FAST:{...LIT_STREAMLINE_FAST,tint:bundle.tint};
     const {position,normal,color,P}=litStreamlineGeometry(bundle.lines,opts),key=`${bundle.lineCount}:${P}:${LIT_STREAMLINE_FAST.sides}`;
     if(!litIndices.has(key))litIndices.set(key,new THREE.BufferAttribute(litStreamlineIndex(bundle.lineCount,P,LIT_STREAMLINE_FAST.sides),1));
-    litMaterial??=new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.36,metalness:0,specularIntensity:.9});
+    const mat=new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.36,metalness:0,specularIntensity:.9,clippingPlanes:slice?.clip?[slicePlane]:null});
     const geo=new THREE.BufferGeometry();
     geo.setAttribute('position',new THREE.BufferAttribute(position,3));geo.setAttribute('normal',new THREE.BufferAttribute(normal,3,true));
     geo.setAttribute('color',new THREE.BufferAttribute(color,3,true));geo.setIndex(litIndices.get(key));geo.computeBoundingSphere();
-    bundle.lit=new THREE.Mesh(geo,litMaterial);bundle.litMode=wantMode;bundle.lit.userData.kind='lit-streamline';bundle.lit.raycast=()=>{};bundle.lit.castShadow=bundle.lit.receiveShadow=true;scene.add(bundle.lit);shadowsDirty();
+    bundle.lit=new THREE.Mesh(geo,mat);bundle.litMode=wantMode;bundle.lit.userData.kind='lit-streamline';bundle.lit.raycast=()=>{};bundle.lit.castShadow=bundle.lit.receiveShadow=true;scene.add(bundle.lit);applyBundleFocus();shadowsDirty();
   }
   function removeLit(bundle){
-    if(!bundle.lit)return;scene.remove(bundle.lit);bundle.lit.geometry.dispose();bundle.lit=null;bundle.litMode=null;shadowsDirty();
+    if(!bundle.lit)return;scene.remove(bundle.lit);bundle.lit.geometry.dispose();bundle.lit.material.dispose();bundle.lit=null;bundle.litMode=null;shadowsDirty();
   }
   function setTractDirectionColor(on){
     const next=!!on;if(tractDirectionColor===next)return;
@@ -791,7 +812,7 @@ export async function createAtlasScene(mount,{onPick=()=>{},onHover=()=>{},onSta
       colour:addPeel(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.86,metalness:0,side}),uniforms,'colour'),
       depth:addPeel(new THREE.MeshDepthMaterial({side}),uniforms,'depth'),
       normal:addPeel(new THREE.MeshNormalMaterial({side}),uniforms,'normal'),
-      ghost:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.86,metalness:0,side,transparent:true,opacity:0,depthWrite:false})};
+      ghost:new THREE.MeshStandardMaterial({color:0x8da4bb,roughness:.52,metalness:.06,side,transparent:true,opacity:0,depthWrite:false})};
     peelLook.colour.userData.renderRole='atlas-cortex';
     for(const host of Object.values(hemis)){
       host.ghost=new THREE.Mesh(host.geo,peelLook.ghost);host.ghost.renderOrder=2;host.ghost.visible=false;
@@ -905,7 +926,7 @@ export async function createAtlasScene(mount,{onPick=()=>{},onHover=()=>{},onSta
     for(const mesh of deep)mesh.material.clippingPlanes=planes;
     if(context)context.material.clippingPlanes=[context.material.clippingPlanes[0],...(planes||[])];
     for(const {group} of bundles.values())for(const line of group.children)line.material.clippingPlanes=planes;
-    if(litMaterial)litMaterial.clippingPlanes=planes;
+    for(const {lit} of bundles.values())if(lit)lit.material.clippingPlanes=planes;
   }
   function disposeSliceFrame(){if(!sliceFrame)return;scene.remove(sliceFrame);sliceFrame.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});sliceFrame=null;}
   /** {axis:'axial'|'coronal'|'sagittal', value (mm), keep:-1|1, clip, crosshair:[x,y,z]} or null to clear. */
@@ -1009,7 +1030,7 @@ export async function createAtlasScene(mount,{onPick=()=>{},onHover=()=>{},onSta
     setBundles,setView,flyTo,snapshot,restore,setCamera,setNetworks,networkAt,hasNetworks,parcelNetwork,
     setArterial,arterialAt,hasArterial,get arterialRows(){return arterialRows;},
     setSurface,setLesion,setCorridors,projectBundleVertex,setFrameInsets,
-    setSlice,sliceAt,parcelNear,loadSliceTemplate,setCinematic,setPeel,setGhost,setTractDirectionColor,onCameraRest(fn){restListeners.add(fn);return ()=>restListeners.delete(fn);},onSceneChange(listener){sceneListeners.add(listener);return ()=>sceneListeners.delete(listener);},
+    setSlice,sliceAt,parcelNear,loadSliceTemplate,setCinematic,setPeel,setGhost,setTractDirectionColor,setFocusedBundle,onCameraRest(fn){restListeners.add(fn);return ()=>restListeners.delete(fn);},onSceneChange(listener){sceneListeners.add(listener);return ()=>sceneListeners.delete(listener);},
     // For a page that draws its own layer (the lesion lab): the live scene, camera and controls,
     // the on-demand redraw, the interactive size budget, and verified bundle bytes by id.
     get stage(){return {scene,camera,controls,canvas:renderer.domElement,requestDraw,setInteracting:pipeline.setInteracting,
@@ -1018,7 +1039,7 @@ export async function createAtlasScene(mount,{onPick=()=>{},onHover=()=>{},onSta
     setPlaying(value){playing=!!value;last=0;requestDraw();},
     get state(){return {ready:true,profile,playing:playing&&profile==='teaching'&&!reduced.matches,
       reducedMotion:reduced.matches,time,frames,selected,highlighted:highlighted.map(r=>({...r})),hemisphere:visibleHemi,
-      bundles:bundleIdsBy(false),ghostBundles:bundleIdsBy(true),tractError:bundleError,
+      bundles:bundleIdsBy(false),ghostBundles:bundleIdsBy(true),focusedBundle,tractError:bundleError,
       cinematic:{on:cinematic,tier:'fast',peel,ghost,shadows:renderer.shadowMap.enabled&&light.castShadow,litStreamlines:cinematic?[...bundles].filter(([,b])=>b.lit).map(([id])=>id):[],tractDirectionColor},
       hover:hoveredLine?{bundle:hoveredLine.bundle,streamline:hoveredLine.streamline}:null,
       bundleAlpha:Object.fromEntries([...bundles].map(([id,v])=>[id,v.alpha])),network:{...networkSel},arterial:{...arterialSel},corridors:corridorOverlay?.state.corridors??[],
@@ -1027,6 +1048,6 @@ export async function createAtlasScene(mount,{onPick=()=>{},onHover=()=>{},onSta
         cameraFrame:frameState,target:currentTarget().toArray(),
         labels:annotations.map(a=>({key:a.key,kind:a.kind,x:a.x,y:a.y,visibility:a.visibility,primary:a.primary}))},
       camera:camera.position.toArray(),cameraTransition:cameraTransition?{elapsed:performance.now()-cameraTransition.start,duration:cameraTransition.duration}:null};},
-    dispose(){clearHover();sceneListeners.clear();disposeSliceFrame();for(const host of Object.values(hemis))host.material.dispose();if(peelLook)for(const m of [peelLook.colour,peelLook.depth,peelLook.normal])m.dispose();corridorOverlay?.dispose();reduced.removeEventListener('change',motionChanged);draco.dispose();scene.traverse(o=>{disposeGeometry(o.geometry);o.material?.dispose();});disposeBase();},
+    dispose(){clearHover();sceneListeners.clear();disposeSliceFrame();for(const host of Object.values(hemis))host.material.dispose();if(peelLook)for(const m of [peelLook.colour,peelLook.depth,peelLook.normal,peelLook.ghost])m.dispose();corridorOverlay?.dispose();reduced.removeEventListener('change',motionChanged);draco.dispose();scene.traverse(o=>{disposeGeometry(o.geometry);o.material?.dispose();});disposeBase();},
   };
 }

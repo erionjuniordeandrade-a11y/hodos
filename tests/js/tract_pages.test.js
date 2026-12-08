@@ -40,16 +40,23 @@ test('projection keeps authored statements, broad family subjects and protocol l
   assert(byId('OR').lesions.some(note => note.quote === lesion[2] && note.pmids.includes(lesion[4][0])));
 });
 
-test('tract export has clean routes, no executable scripts and valid atlas actions', () => {
+test('tract export has clean routes, anatomical plates, no executable scripts and valid atlas actions', () => {
+  const plateManifest = JSON.parse(read('media/tracts/manifest.json'));
+  const plates = plateManifest.plates || {};
+  assert.equal(Object.keys(plates).length, tracts.length, 'every tract family has a rendered anatomical plate');
   const pages = generateTractPages({
-    tracts, headerSourceHTML: read('atlas-sources.html'), footerSourceHTML: read('case-conference.html'),
+    tracts, headerSourceHTML: read('atlas-sources.html'), footerSourceHTML: read('case-conference.html'), plates,
   });
   assert.equal(pages.size, tracts.length + 1);
   const index = pages.get('tracts.html');
   for (const tract of tracts) {
     const route = '/tracts/' + tract.slug;
     const page = pages.get(route.slice(1) + '.html');
+    const plate = plates[tract.slug];
+    assert(plate && plate.sha && plate.file === `${tract.slug}.webp`, `plate manifest entry for ${tract.slug}`);
     assert(index.includes('href="' + route + '"'));
+    assert(index.includes(`/media/tracts/${plate.file}?v=${plate.sha}`), `index card includes thumbnail for ${tract.slug}`);
+    assert(page.includes(`/media/tracts/${plate.file}?v=${plate.sha}`), `tract sheet includes anatomical plate for ${tract.slug}`);
     assert(page.includes('rel="canonical" href="https://hodosatlas.com' + route + '"'));
     assert.match(page, /Educational draft, not a clinical tool\. Group HCP1065 reference anatomy, not patient-specific localization\./);
     assert.match(page, /<footer class="source-footer">/);

@@ -171,7 +171,20 @@ export async function buildHodos({root=repoRoot,out=path.join(root,'dist/hodos')
   const lessonPages=generateLessonPages({landingHTML:processedPages.get('index.html'),headerSourceHTML:processedPages.get('atlas-sources.html'),footerSourceHTML:processedPages.get('case-conference.html')});
   for(const [name,html] of lessonPages)add(name,html);
   const tracts=projectTracts(JSON.parse(files.get('atlas/tracts.json')));
-  const tractPages=generateTractPages({tracts,headerSourceHTML:processedPages.get('atlas-sources.html'),footerSourceHTML:processedPages.get('case-conference.html')});
+  const tractPlateManifestBytes=await safeRead(viewer,'media/tracts/manifest.json');
+  add('media/tracts/manifest.json',tractPlateManifestBytes);
+  const tractPlateManifest=JSON.parse(tractPlateManifestBytes.toString());
+  const verifiedPlates={};
+  for(const tract of tracts){
+    const meta=tractPlateManifest.plates?.[tract.slug];
+    if(!meta)throw Error(`Missing tract plate in manifest.json: ${tract.slug}`);
+    const bytes=await safeRead(viewer,`media/tracts/${meta.file}`);
+    const actualSha=sha256(bytes);
+    if(bytes.length!==meta.bytes||actualSha!==meta.sha256)throw Error(`Tract plate integrity failed: ${tract.slug} (${meta.file})`);
+    add(`media/tracts/${meta.file}`,bytes);
+    verifiedPlates[tract.slug]={...meta,sha:actualSha.slice(0,12)};
+  }
+  const tractPages=generateTractPages({tracts,headerSourceHTML:processedPages.get('atlas-sources.html'),footerSourceHTML:processedPages.get('case-conference.html'),plates:verifiedPlates});
   for(const [name,html] of tractPages)add(name,html);
   add('search-index.json',generateSearchIndex({tracts,surface:JSON.parse(files.get('atlas/surface.json'))}));
   add('THIRD_PARTY_NOTICES.md',(await safeRead(root,'THIRD_PARTY_NOTICES.md')).toString().replaceAll('(viewer/atlas/','(atlas/'));
