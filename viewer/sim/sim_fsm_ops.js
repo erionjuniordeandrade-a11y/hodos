@@ -2,6 +2,7 @@
 // configuration, sterile tag placement, voxel resection, X-ray gates, and closure.
 
 import { normalizeHfIsiMs } from './sim_neurophys_core.js';
+import { getPerforatorIschemia } from './sim_neurophys_resect.js';
 import { normalizePoint3 } from './sim_spatial.js';
 import {
   computeEffectiveBatteryCost,
@@ -350,6 +351,38 @@ export function handleSetActiveTask(state, action) {
   };
 }
 
+export function handlePerfusionIntervention(state, action) {
+  const ischemia = getPerforatorIschemia(state);
+  if (state.stage !== 'SUBCORTICAL_RESECTION' || !ischemia.active) {
+    return reject(state, 'PERFUSION_INTERVENTION_REJECTED', 'no_active_ischemia');
+  }
+  const raiseMap = action.type === 'RAISE_MAP';
+  if (ischemia.resectionPaused && (!raiseMap || ischemia.mapBoostActive)) {
+    return reject(state, 'PERFUSION_INTERVENTION_REJECTED', 'resection_already_paused');
+  }
+  const perfusion = {
+    ...ischemia,
+    resectionPaused: true,
+    mapBoostActive: raiseMap || ischemia.mapBoostActive,
+    mapMmHg: raiseMap ? 95 : ischemia.mapMmHg,
+  };
+  const summary = raiseMap
+    ? `MAP ${ischemia.mapMmHg} → ${perfusion.mapMmHg} mmHg. Resection paused for dMEP recovery.`
+    : 'Resection paused for dMEP recovery.';
+  const timeline = appendTimeline(state.timeline, {
+    timeSec: state.elapsedSec,
+    stage: state.stage,
+    simState: state.simState,
+    action: action.type,
+    summary,
+    detail: { mapMmHg: perfusion.mapMmHg, mepPct: state.monitoring.mepAmplitudePct },
+  });
+  return {
+    state: { ...state, perforatorIschemia: perfusion, timeline, lastError: null },
+    event: { type: 'PERFUSION_INTERVENTION', ok: true, message: summary },
+  };
+}
+
 export function handleResectVoxels(state, action, spatialIndex) {
   if (state.stage !== 'SUBCORTICAL_RESECTION') {
     const msg = state.stage === 'CORTICAL_MAPPING'
@@ -360,6 +393,11 @@ export function handleResectVoxels(state, action, spatialIndex) {
     return reject(state, 'RESECTION_REJECTED', 'not_in_subcortical_resection', {
       stage: state.stage,
       message: msg,
+    });
+  }
+  if (state.perforatorIschemia?.resectionPaused) {
+    return reject(state, 'RESECTION_REJECTED', 'resection_paused_for_perfusion', {
+      message: 'Resection paused while dMEP recovers.',
     });
   }
   if (state.simState !== 'IDLE' && state.simState !== 'RESPONSE_WINDOW') {
@@ -461,6 +499,7 @@ export function handleResectVoxels(state, action, spatialIndex) {
     eorPercent: step.eorPercent,
     brainShift: step.nextBrainShift,
     monitoring: step.nextMonitoring,
+    perforatorIschemia: step.nextIschemia,
     tractDamage: step.nextTractDamage,
     resectionHistory: nextResectionHistory,
     timeline: nextTimeline,

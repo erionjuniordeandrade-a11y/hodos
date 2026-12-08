@@ -1,0 +1,93 @@
+import { createEcogStrip, createMepMonitor } from './sim_ecog.js';
+import { createEmgScope, EMG_CHANNELS } from './sim_emg.js';
+import { getPerforatorIschemia } from './sim_neurophys_resect.js';
+
+const $ = (id) => document.getElementById(id);
+
+export function createMonitoringController(dispatch) {
+  const ecogStatusBadge = $('ecogStatusBadge');
+  const ecogBox = $('ecogBox');
+  const ecogCanvas = $('ecogCanvas');
+  const ecogAdBanner = $('ecogAdBanner');
+  const ecogAdTitle = $('ecogAdTitle');
+  const ecogAdText = $('ecogAdText');
+  const mepBox = $('mepBox');
+  const mepStatusVal = $('mepStatusVal');
+  const mepCanvas = $('mepCanvas');
+  const coldIrrigationBtn = $('coldIrrigationBtn');
+  const raiseMapBtn = $('raiseMapBtn');
+  const mapStatus = $('mapStatus');
+  const ecogStrip = createEcogStrip(ecogCanvas);
+  const mepMonitor = createMepMonitor(mepCanvas);
+  const emgScope = createEmgScope($('emgCanvas'), $('emgMode'), EMG_CHANNELS.map(({ id }) => $(`emg-${id}`)));
+
+  raiseMapBtn.addEventListener('click', () => dispatch({ type: 'RAISE_MAP' }));
+
+  function render(state) {
+    const mode = (state.pendingStimulation ?? state.stimulator).mode;
+    ecogBox.dataset.simState = state.simState;
+    ecogStatusBadge.dataset.simState = state.simState;
+    const ecogLabels = {
+      IDLE: 'Baseline Alpha/Beta',
+      STIMULATING: mode === 'taniguchi_hf' ? 'HF Train-of-5 Artifact' : '60 Hz Stim Artifact',
+      RESPONSE_WINDOW: 'Response Window',
+      AFTERDISCHARGE: 'AFTERDISCHARGE (3 Hz)',
+      SEIZURE: 'ICTAL SEIZURE',
+      RECOVERY: 'Post-Ictal Attenuation',
+    };
+    ecogStatusBadge.textContent = ecogLabels[state.simState] || state.simState;
+
+    const isAd = state.simState === 'AFTERDISCHARGE';
+    const isSeizure = state.simState === 'SEIZURE';
+    ecogAdBanner.hidden = !(isAd || isSeizure);
+    if (isSeizure) {
+      ecogAdBanner.dataset.severity = 'seizure';
+      ecogAdTitle.textContent = 'Focal Seizure Active (−10:00 Awake Penalty)';
+      ecogAdText.textContent = 'Ictal activity on the cortical strip.';
+    } else if (isAd) {
+      ecogAdBanner.dataset.severity = 'ad';
+      ecogAdTitle.textContent = 'Afterdischarges Detected on ECoG';
+      ecogAdText.textContent = 'Rhythmic 3 Hz spike-and-wave activity.';
+    }
+    coldIrrigationBtn.dataset.urgent = isAd || isSeizure ? 'true' : 'false';
+
+    const mon = state.monitoring || { mepAmplitudePct: 100, mepStatus: 'stable' };
+    const mepPct = Math.round(Number(mon.mepAmplitudePct ?? 100));
+    const mepSt = mon.mepStatus || 'stable';
+    mepBox.dataset.mepStatus = mepSt;
+    mepStatusVal.dataset.mepStatus = mepSt;
+    mepStatusVal.textContent = `${mepPct}% · ${mepSt[0].toUpperCase()}${mepSt.slice(1)}`;
+    mepMonitor.render({ mepAmplitudePct: mepPct, mepStatus: mepSt });
+
+    const ischemia = getPerforatorIschemia(state);
+    const inResection = state.stage === 'SUBCORTICAL_RESECTION';
+    raiseMapBtn.hidden = !inResection || !ischemia.active || (ischemia.resectionPaused && ischemia.mapBoostActive);
+    mapStatus.hidden = !inResection || (!ischemia.active && !ischemia.mapBoostActive);
+    const perfusionStatus = ischemia.resectionPaused ? ' · Resection paused' : '';
+    const label = `MAP ${ischemia.mapMmHg} mmHg${perfusionStatus}`;
+    if (mapStatus.textContent !== label) mapStatus.textContent = label;
+  }
+
+  function frame(state, dt) {
+    emgScope.frame(dt);
+    const stim = state.pendingStimulation ?? state.stimulator;
+    ecogStrip.render({
+      simState: state.simState,
+      stimMode: stim.mode,
+      amplitudeMa: stim.amplitudeMa,
+      isiMs: stim.isiMs,
+      pulseWidthUs: stim.pulseWidthUs,
+      irritability: state.corticalIrritability / 100,
+      dt,
+    });
+  }
+
+  return {
+    render,
+    frame,
+    triggerEmg: emgScope.trigger,
+    releaseEmg: emgScope.release,
+    reset() { ecogStrip.reset(); emgScope.reset(); },
+    destroy() { ecogStrip.destroy(); mepMonitor.destroy(); },
+  };
+}
