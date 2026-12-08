@@ -399,7 +399,7 @@ export function createViewportOverlays({
     replayMarker.group.visible = true;
   }
 
-  function updateAnimations(dt, elapsedSec, { ready, debriefReveal, reducedMotion, activeTool, amplitudeMa }) {
+  function updateAnimations(dt, elapsedSec, { ready, debriefReveal, reducedMotion, activeTool, amplitudeMa, spreadMm }) {
     cortexUniforms.uTime.value = elapsedSec;
 
     // 1.1 Hz cardiac pulsation (~0.16 mm systolic/dicrotic wave along craniotomy normal)
@@ -442,7 +442,7 @@ export function createViewportOverlays({
         feedbackOverlay.ring2.scale.setScalar(2.0 + w2 * 7.5);
         feedbackOverlay.ring2Mat.opacity = (1 - w2) * 0.55;
         feedbackOverlay.glowSphere.scale.setScalar(
-          activeTool === 'monopolar' ? Math.max(2, amplitudeMa) : 5.0
+          activeTool === 'monopolar' ? amplitudeMa : spreadMm
         );
         feedbackOverlay.glowMat.opacity = 0.14 + 0.08 * Math.sin(elapsedSec * 14);
       } else if (mode === 2) {

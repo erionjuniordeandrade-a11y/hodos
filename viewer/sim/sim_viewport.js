@@ -7,6 +7,7 @@ import {
   computeBoundsTree,
   disposeBoundsTree,
 } from '../vendor/three-mesh-bvh.js';
+import { bipolarSpreadMm, STIM_CURRENT_LIMITS_MA } from './sim_neurophys_core.js';
 import { createSurgicalProbes } from './sim_probes.js';
 import {
   clamp,
@@ -182,6 +183,7 @@ export async function mountSurgicalViewport(container, options = {}) {
   let activeHemisphere = 'L';
   let activeTool = 'bipolar';
   let amplitudeMa = 3.0;
+  let spreadMm = bipolarSpreadMm(amplitudeMa);
   let simState = 'IDLE';
   let gradedMode = true;
   let xrayVisible = false;
@@ -325,11 +327,12 @@ export async function mountSurgicalViewport(container, options = {}) {
     probes.setTool(tool);
   }
 
-  function setAmplitudeMa(ma) {
+  function setAmplitudeMa(ma, pulseWidthUs) {
     const val = Number(ma);
     if (!Number.isFinite(val)) return;
-    amplitudeMa = clamp(val, 0.5, 12.0);
-    probes.setAmplitudeMa(amplitudeMa);
+    amplitudeMa = clamp(val, 0, STIM_CURRENT_LIMITS_MA.taniguchi_hf.max);
+    spreadMm = bipolarSpreadMm(amplitudeMa, pulseWidthUs);
+    probes.setAmplitudeMa(amplitudeMa, spreadMm);
   }
 
   function setStimVisualState(nextSimState, activePoint3 = null) {
@@ -476,6 +479,7 @@ export async function mountSurgicalViewport(container, options = {}) {
       reducedMotion: reducedMotion.matches,
       activeTool,
       amplitudeMa,
+      spreadMm,
     });
     tumorLayer.advance(dt);
     probes.update(elapsedSec);

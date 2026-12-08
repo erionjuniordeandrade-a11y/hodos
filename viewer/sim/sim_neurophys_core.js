@@ -1,7 +1,23 @@
-// Shared neurophysiological constants, pure Mulberry32 PRNG, and brain shift helpers.
+// Shared stimulation parameters, neurophysiological rules, PRNG, and brain shift helpers.
 // Zero DOM dependencies.
 
 import { normalizePoint3 } from './sim_spatial.js';
+import { DULIP_TASKS } from './sim_dulip.js';
+
+export const STIM_CURRENT_LIMITS_MA = Object.freeze({
+  penfield_60hz: Object.freeze({ min: 1, max: 6 }),
+  taniguchi_hf: Object.freeze({ min: 0, max: 20 }),
+});
+
+export function normalizeHfIsiMs(value) {
+  return Number(value) === 2 ? 2 : 4;
+}
+
+// Simulator footprint for LF bipolar DES. The 5 mm tip spacing is a separate measure.
+export function bipolarSpreadMm(currentMa, pulseWidthUs = 1000) {
+  const effectiveAmpMa = currentMa * (0.5 + 0.5 * pulseWidthUs / 1000);
+  return Math.max(3.5, Math.min(7.5, 3.5 + (effectiveAmpMa - 1.0) * 0.65));
+}
 
 export const BIPOLAR_SPHERE_RADIUS_MM = 5;
 export const BIPOLAR_MIN_FRACTION = 0.15;
@@ -219,4 +235,116 @@ export function resolveGyrusId(scenario, point3, explicitGyrusId) {
     }
   }
   return best;
+}
+
+// HF motor mapping and single-train limitations. Values are simulator calibrations.
+const LANGUAGE_OR_COGNITIVE_TASKS = new Set(DULIP_TASKS
+  .filter(({ id }) => id !== 'finger_tapping')
+  .map(({ id }) => id));
+const LANGUAGE_OR_COGNITIVE_DEFICITS = new Set([
+  'speech_arrest', 'semantic_paraphasia', 'phonological_paraphasia',
+  'articulatory_slur', 'anomia', 'neglect_shift',
+]);
+
+export function queryHfMotor(spatialIndex, point3, scenario) {
+  const thresholds = scenario.tract_thresholds ?? {};
+  const motorIds = Object.keys(thresholds).filter((id) => isMotorCstTract(id, thresholds[id]));
+  const fallbackCst = scenario.hemisphere === 'R' ? 'CST_R' : 'CST_L';
+  if (!motorIds.length && spatialIndex?.hasTract?.(fallbackCst)) motorIds.push(fallbackCst);
+
+  let hit = null;
+  let elapsedMs = 0;
+  if (spatialIndex) {
+    for (const tractId of motorIds) {
+      const res = spatialIndex.queryNearestTract?.(point3, tractId, Infinity);
+      if (!res) continue;
+      elapsedMs += res.elapsedMs ?? 0;
+      if (Number.isFinite(res.minDistanceMm) && (!hit || res.minDistanceMm < hit.minDistanceMm)) {
+        hit = { ...res, tractId };
+      }
+    }
+  }
+  return { hit, elapsedMs };
+}
+
+function recruitMep(point3, suprathresholdMa) {
+  const [x, y, z] = point3;
+  let muscle = 'APB / FDI (Hand)';
+  let baselineMs = 21.4;
+  if (z < 36) {
+    muscle = 'Orbicularis oris / Face';
+    baselineMs = 15.2;
+  } else if (z > 58) {
+    muscle = 'Tibialis anterior (Leg)';
+    baselineMs = 38.6;
+  }
+  // Stable site variation without consuming the RNG used for patient events.
+  const jitterMs = 0.4 * Math.sin(x * 0.71 + y * 0.53 + z * 0.29);
+  const latencyMs = Number((baselineMs + jitterMs).toFixed(1));
+  const amplitudeUv = Math.round(70 + 1130 * -Math.expm1(-suprathresholdMa / 3.5));
+  return { muscle, latencyMs, amplitudeUv };
+}
+
+export function buildHfMep(hit, cfg, { point3, surface, polarity, amplitudeMa, effectiveAmpMa }) {
+  const subcorticalAnodal = surface === 'subcortical' && polarity === 'anodal';
+  const corticalCathodal = surface === 'cortical' && polarity === 'cathodal';
+  const polarityPenaltyMa = subcorticalAnodal ? 2.0 : corticalCathodal ? 2.5 : 0;
+  const polarityCaution = subcorticalAnodal
+    ? 'Anodal (+) polarity subcortically raises CST threshold (+2 mA); use Cathodal (−) for 1 mA ≈ 1 mm subcortical mapping.'
+    : corticalCathodal
+      ? 'Cathodal (−) polarity cortically raises M1 threshold (+2.5 mA); use Anodal (+) on motor cortex.'
+      : null;
+  const distanceMm = Number(hit.minDistanceMm.toFixed(2));
+  const effectiveThresholdMa = Math.max(0.5, hit.minDistanceMm + polarityPenaltyMa);
+  const mepTriggered = effectiveAmpMa >= effectiveThresholdMa;
+  const signal = mepTriggered ? recruitMep(point3, effectiveAmpMa - effectiveThresholdMa) : null;
+  const cathodalSubcortical = surface === 'subcortical' && polarity === 'cathodal';
+  const distanceEstimate = cathodalSubcortical ? ` (est. ≤ ${effectiveAmpMa.toFixed(1)} mm to CST)` : '';
+  const gradedSummary = signal
+    ? `MEP + at ${amplitudeMa.toFixed(1)} mA · ${signal.muscle} ${signal.latencyMs.toFixed(1)} ms, ${signal.amplitudeUv} µV${distanceEstimate}`
+    : `No MEP at ${amplitudeMa.toFixed(1)} mA`;
+  return {
+    tractId: hit.tractId,
+    label: cfg.label ?? hit.tractId,
+    minDistanceMm: distanceMm,
+    estimatedThresholdMa: Number(effectiveThresholdMa.toFixed(1)),
+    amplitudeMa,
+    polarity,
+    polarityCaution,
+    gradedSummary,
+    mepTriggered,
+    safetyMarginMm: distanceMm,
+    rule: '1 mA ≈ 1 mm (cathodal subcortical CST)',
+    ...signal,
+  };
+}
+
+export function findHfLanguageMiss(spatialIndex, tractThresholds, spatialQueryPoint, context) {
+  const { timeSec, point3, surface, amplitudeMa, activeTaskId } = context;
+  if (amplitudeMa <= 0 || !LANGUAGE_OR_COGNITIVE_TASKS.has(activeTaskId)) return null;
+  // The spatial index orders hits from nearest to farthest.
+  const hit = spatialIndex?.queryAllDistances?.(spatialQueryPoint, 5).find(({ tractId, minDistanceMm }) => {
+    const cfg = tractThresholds[tractId];
+    return minDistanceMm <= 5 && !isMotorCstTract(tractId, cfg) &&
+      LANGUAGE_OR_COGNITIVE_DEFICITS.has(cfg?.deficitType);
+  });
+  if (!hit) return null;
+  const cfg = tractThresholds[hit.tractId];
+  const tractLabel = cfg.label ?? hit.tractId;
+  return {
+    timeSec,
+    point3,
+    surface,
+    amplitudeMa,
+    tractId: hit.tractId,
+    tractLabel,
+    fraction: Number((hit.fraction ?? 0).toFixed(3)),
+    minDistanceMm: Number(hit.minDistanceMm.toFixed(2)),
+    activeTaskId,
+    validTasks: [...(cfg.validTasks ?? [])],
+    expectedDeficitType: cfg.deficitType,
+    expectedSymptom: cfg.symptom ?? `Disruption of ${tractLabel}`,
+    reason: 'hf_mode_misses_language',
+    clinicalNote: `In this simulator, a single motor-mapping HF Train-of-5 (≈20 ms or less) is too brief for reliable language or cognitive mapping. Switch to 60 Hz LF bipolar DES to map ${tractLabel} with a matched task.`,
+  };
 }

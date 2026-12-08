@@ -154,15 +154,21 @@ export function createPatientController({
 
     const taskId = res.activeTaskId || nextState.activeTaskId || 'do80_naming';
     const trial = currentTrial || createTrialPrompt(taskId, currentTrialIndex);
+    const mep = res.mepReadout;
+    const mepPos = Boolean(mep?.mepTriggered ?? mep?.positive);
+    const timeLockedMep = mepPos && Number.isFinite(mep.latencyMs);
     const resp = generatePatientResponse({
       taskId,
       trial,
-      deficitType: res.deficitTriggered ? res.deficitType : null,
+      deficitType: res.deficitTriggered && !timeLockedMep ? res.deficitType : null,
       fatigue: nextState.fatigue / 100,
       isFalseNegative: Boolean(res.falseNegative),
       rng: responseRng,
     });
-    lastDiagnosticHint = resp.diagnosticHint || '';
+    const clinicalNote = res.falseNegative?.clinicalNote ?? mep?.polarityCaution;
+    lastDiagnosticHint = clinicalNote || (timeLockedMep ? 'Stimulus-locked motor response on EMG.' : resp.diagnosticHint) || '';
+    const observation = resp.blindDisplayText || resp.text;
+    const practiceObservation = lastDiagnosticHint ? `${observation} — ${lastDiagnosticHint}` : observation;
 
     if (typeof resp.neglectOffsetPct === 'number') {
       lastLineBisectionOffsetPct = resp.neglectOffsetPct;
@@ -173,20 +179,22 @@ export function createPatientController({
     }
 
     const modeTag = res.mode === 'taniguchi_hf' ? 'HF To5' : '60 Hz';
-    const mepPos = Boolean(res.mepReadout?.mepTriggered ?? res.mepReadout?.positive);
     const mepDist = res.mepReadout?.minDistanceMm ?? res.mepReadout?.estimatedDistanceMm;
     const mepDistText = Number.isFinite(Number(mepDist)) ? `${Number(mepDist).toFixed(1)} mm` : `≤${res.amplitudeMa.toFixed(1)} mm`;
     const gradedMep = res.mepReadout?.gradedSummary
       ? ` · ${res.mepReadout.gradedSummary}`
       : (res.mepReadout ? ` · ${mepPos ? `MEP + at ${res.amplitudeMa.toFixed(1)} mA (est. ≤${res.amplitudeMa.toFixed(1)} mm)` : `No MEP at ${res.amplitudeMa.toFixed(1)} mA`}` : '');
-    const practiceMep = res.mepReadout ? ` · CST ${mepPos ? `MEP + (${mepDistText})` : 'no MEP'}` : '';
+    const practiceMep = timeLockedMep
+      ? `${gradedMep} · Probe to CST ${mepDistText}`
+      : (mep ? ` · CST ${mepPos ? `MEP + (${mepDistText})` : 'no MEP'}` : '');
+    const taskLatency = timeLockedMep ? '' : ` · ${resp.latencyMs} ms`;
 
     if (nextState.mode === 'graded') {
       appendFeedEntry(nextState, {
         patient: true,
         kind: 'event',
-        meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA · ${resp.latencyMs} ms${res.mode === 'taniguchi_hf' ? gradedMep : ''}`,
-        text: resp.blindDisplayText || resp.text,
+        meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA${taskLatency}${res.mode === 'taniguchi_hf' ? gradedMep : ''}`,
+        text: observation,
         statusLabel: 'Observe & Call',
         statusKind: 'pending',
       });
@@ -200,8 +208,8 @@ export function createPatientController({
         appendFeedEntry(nextState, {
           patient: true,
           kind: isMep ? 'mep' : 'deficit',
-          meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA · ${resp.latencyMs} ms${practiceMep}${trialBadge}`,
-          text: `${resp.blindDisplayText || resp.text}${resp.diagnosticHint ? ` — ${resp.diagnosticHint}` : ''}`,
+          meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA${taskLatency}${practiceMep}${trialBadge}`,
+          text: practiceObservation,
           statusLabel: isMep ? 'MEP +' : res.deficitType.replaceAll('_', ' '),
           statusKind: isMep ? 'mep' : 'deficit',
         });
@@ -209,8 +217,8 @@ export function createPatientController({
         appendFeedEntry(nextState, {
           patient: true,
           kind: 'normal',
-          meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA · ${resp.latencyMs} ms${practiceMep}`,
-          text: `${resp.blindDisplayText || resp.text}${resp.diagnosticHint ? ` — ${resp.diagnosticHint}` : ''}`,
+          meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA${taskLatency}${practiceMep}`,
+          text: practiceObservation,
           statusLabel: resp.status === 'hesitation' ? 'Hesitation' : 'Normal',
           statusKind: resp.status === 'hesitation' ? 'hesitation' : 'normal',
         });

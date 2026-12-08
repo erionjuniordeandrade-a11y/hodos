@@ -1,17 +1,17 @@
 @media print{
   @page{margin:14mm}
-  body.sim-page{background:#fff;color:#111418;display:block;min-height:auto}
+  body.sim-page{background:white;color:rgb(17 20 24);display:block;min-height:auto}
   .studio-header,.sim-mode-bar,.sim-hud,.sim-rail,.sim-viewport-canvas,.sim-viewport-hud-top,.sim-viewport-alert,.sim-viewport-status,.sim-tool-palette,.sim-replay-bar,.sim-debrief-head-actions,.sim-debrief-actions,.source-footer,.skip-link{display:none!important}
-  .sim-workspace,.sim-viewport-wrap{display:block;height:auto;min-height:0;overflow:visible;background:#fff;position:static}
+  .sim-workspace,.sim-viewport-wrap{display:block;height:auto;min-height:0;overflow:visible;background:white;position:static}
   .sim-main,.sim-clinical-drawer{display:block;width:100%;height:auto;overflow:visible;background:white;border:0}
   .sim-viewport-wrap{display:none}
   .sim-debrief-overlay{display:block!important;position:static;width:100%;inset:auto}
   .sim-debrief-overlay[data-compact="true"] .sim-debrief-body{display:flex!important}
-  .sim-debrief-panel{border:1px solid #333;background:#fff;box-shadow:none;overflow:visible;max-height:none}
-  .sim-debrief-head{background:#f2f4f7;border-bottom:1px solid #333;color:#111418}
-  .sim-debrief-body{overflow:visible;color:#111418}
-  .sim-print-watermark{display:block;margin:0 0 8px;padding:6px 8px;border:1px solid #333;background:#f7f7f7;font-size:0.75rem;font-weight:700;color:#111418}
-  .sim-debrief-hero,.sim-score-card,.sim-diag-card,.sim-fn-box,.sim-tract-audit-row{background:#fff;border-color:#999;color:#111418;break-inside:avoid}
-  .sim-composite-val,.sim-score-name,.sim-score-num,.sim-debrief-summary,.sim-fn-list,.sim-tract-audit-row,.sim-timeline-list{color:#111418!important}
+  .sim-debrief-panel{border:1px solid rgb(51 51 51);background:white;box-shadow:none;overflow:visible;max-height:none}
+  .sim-debrief-head{background:rgb(242 244 247);border-bottom:1px solid rgb(51 51 51);color:rgb(17 20 24)}
+  .sim-debrief-body{overflow:visible;color:rgb(17 20 24)}
+  .sim-print-watermark{display:block;margin:0 0 8px;padding:6px 8px;border:1px solid rgb(51 51 51);background:rgb(247 247 247);font-size:0.75rem;font-weight:700;color:rgb(17 20 24)}
+  .sim-debrief-hero,.sim-score-card,.sim-diag-card,.sim-fn-box,.sim-tract-audit-row{background:white;border-color:rgb(153 153 153);color:rgb(17 20 24);break-inside:avoid}
+  .sim-composite-val,.sim-score-name,.sim-score-num,.sim-debrief-summary,.sim-fn-list,.sim-tract-audit-row,.sim-timeline-list{color:rgb(17 20 24)!important}
   .sim-timeline-list{max-height:none;overflow:visible}
 }

@@ -1,6 +1,8 @@
 // Real-time 4-channel intraoperative ECoG waveform synthesizer and clinical oscilloscope renderer.
 // `generateEcogSamples` is pure, deterministic, and Node-testable with zero DOM dependencies.
 
+import { normalizeHfIsiMs, STIM_CURRENT_LIMITS_MA } from './sim_neurophys_core.js';
+
 export const ECOG_CHANNEL_LABELS = Object.freeze([
   'Ch1 (Ant)',
   'Ch2 (Mid)',
@@ -20,6 +22,10 @@ function clamp(v, lo, hi) {
  * @param {object} params
  * @param {'IDLE'|'STIMULATING'|'RESPONSE_WINDOW'|'AFTERDISCHARGE'|'SEIZURE'|'RECOVERY'} [params.simState='IDLE']
  * @param {'penfield_60hz'|'taniguchi_hf'} [params.stimMode='penfield_60hz']
+ * @param {number} [params.isiMs=4] Interstimulus interval for the HF train
+ * @param {number} [params.pulseWidthUs=500] Individual HF pulse width
+ * @param {number} [params.stimTimeSec] Time elapsed since the stimulation trigger
+ * @param {number} [params.sampleWindowSec=0] Interval for peak capture on the strip
  * @param {number} [params.amplitudeMa=2.0]
  * @param {number} [params.irritability=0] Normalized 0..1 cortical irritability index
  * @param {number} [params.timeSec=0] Continuous simulation time in seconds
@@ -32,12 +38,19 @@ export function generateEcogSamples({
   amplitudeMa = 2.0,
   irritability = 0,
   timeSec = 0,
+  stimTimeSec = timeSec,
+  sampleWindowSec = 0,
+  isiMs = 4,
+  pulseWidthUs = 500,
   channels = 4,
 } = {}) {
   const n = Math.max(1, Math.trunc(Number(channels) || 4));
   const out = new Float32Array(n);
   const t = Number.isFinite(timeSec) ? timeSec : 0;
-  const ma = clamp(Number.isFinite(amplitudeMa) ? amplitudeMa : 2.0, 0.5, 12.0);
+  const isHf = stimMode === 'taniguchi_hf';
+  const maxMa = isHf ? STIM_CURRENT_LIMITS_MA.taniguchi_hf.max : 12;
+  const ma = clamp(Number.isFinite(amplitudeMa) ? amplitudeMa : 2.0, isHf ? 0 : 0.5, maxMa);
+  const isiSec = normalizeHfIsiMs(isiMs) / 1000;
   const irr = clamp(Number.isFinite(irritability) ? irritability : 0, 0, 1);
 
   for (let ch = 0; ch < n; ch++) {
@@ -59,16 +72,14 @@ export function generateEcogSamples({
     if (simState === 'STIMULATING') {
       // Spatial falloff from active electrode (Ch2 / index 1 is closest to stimulation probe)
       const spatialGain = 1.0 - Math.min(0.45, Math.abs(ch - 1) * 0.16);
-      if (stimMode === 'taniguchi_hf') {
-        // Train-of-5 high-frequency bursts at 2 Hz repetition, 5 pulses @ 250 Hz (20 ms burst)
-        const cycle = ((t % 0.5) + 0.5) % 0.5;
-        let artifact = 0;
-        if (cycle < 0.025) {
-          const pulsePhase = Math.sin(TWO_PI * 250 * cycle);
-          const biphasic = pulsePhase >= 0 ? 1 : -1;
-          artifact = biphasic * (38 + ma * 22) * spatialGain;
-        }
-        out[ch] = baseline + artifact;
+      if (isHf) {
+        // The mapping trigger emits one train, with four intervals between five pulses.
+        // Capture peaks between display samples so sub-millisecond pulses survive downsampling.
+        const windowStartSec = stimTimeSec - sampleWindowSec;
+        const pulseWidthSec = pulseWidthUs / 1e6;
+        const firstPulse = Math.max(0, Math.floor((windowStartSec - pulseWidthSec) / isiSec) + 1);
+        const activePulse = ma > 0 && firstPulse < 5 && firstPulse * isiSec <= stimTimeSec;
+        out[ch] = baseline + (activePulse ? (38 + ma * 22) * spatialGain : 0);
       } else {
         // Low-frequency Penfield 60 Hz continuous biphasic pulse train
         const phase60 = ((t * 60 + ch * 0.04) % 1 + 1) % 1;
@@ -199,6 +210,8 @@ export function createEcogStrip(canvasEl, { bufferLength = 240, channels = 4, sc
     sampleCount = Math.min(bufLen, sampleCount + 1);
   }
 
+  let stimStartedAtSec = null;
+
   function render(frameState = {}) {
     if (destroyed || !ctx) return;
     const simState = frameState.simState ?? 'IDLE';
@@ -210,6 +223,9 @@ export function createEcogStrip(canvasEl, { bufferLength = 240, channels = 4, sc
       ? frameState.timeSec
       : (internalTime += dt);
 
+    if (simState === 'STIMULATING') stimStartedAtSec ??= timeSec;
+    else stimStartedAtSec = null;
+
     // Push 2 sub-steps per frame for crisp 60 Hz & spike-and-wave fidelity
     const steps = frameState.samples ? 0 : 2;
     if (frameState.samples) {
@@ -220,6 +236,10 @@ export function createEcogStrip(canvasEl, { bufferLength = 240, channels = 4, sc
           simState,
           stimMode,
           amplitudeMa,
+          isiMs: frameState.isiMs,
+          pulseWidthUs: frameState.pulseWidthUs,
+          stimTimeSec: timeSec - (stimStartedAtSec ?? timeSec) - s * (dt / steps),
+          sampleWindowSec: dt / steps,
           irritability,
           timeSec: timeSec - s * (dt / steps),
           channels: chCount,

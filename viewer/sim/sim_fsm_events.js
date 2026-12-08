@@ -100,7 +100,7 @@ export function handleClassifyResponse(state, action) {
   if (target.invalidatedByAd || target.afterdischargeTriggered) {
     return reject(state, 'CLASSIFY_BLOCKED_AD', 'invalid_during_afterdischarge', {
       stimIndex,
-      message: 'Responses elicited during ECoG afterdischarges reflect current spread (>5 mm) and cannot be classified.',
+      message: 'Afterdischarges can spread beyond the stimulation site. This response cannot be classified.',
     });
   }
 
