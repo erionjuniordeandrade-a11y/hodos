@@ -109,7 +109,7 @@ export function createViewportInput({
       gyrusId: gyrusLabel,
       siteLabel,
       siteId: hideSiteHints ? null : site?.id ?? null,
-      inWindow: isInsideCraniotomyWindow(pointVec),
+      inWindow: surface === 'bleeder' || isInsideCraniotomyWindow(pointVec),
       screen,
     };
   }
@@ -134,6 +134,11 @@ export function createViewportInput({
     );
     raycaster.setFromCamera(ndc, camera);
     const screen = { x: clientX - rect.left, y: clientY - rect.top };
+
+    const focus = ctx.activeTool === 'cautery' && ctx.getBleedFocus();
+    if (focus && raycaster.ray.distanceSqToPoint(focus) <= 12.25) {
+      return buildHitInfo({ pointVec: focus, normalVec: cortexUniforms.uCranioNormal.value, surface: 'bleeder', screen });
+    }
 
     const candidates = [];
     const { tumorInstancedMesh, cavityInstancedMesh } = ctx.tumorLayer.getMeshes();
@@ -382,7 +387,7 @@ export function createViewportInput({
       probes.setActive(false, ctx.simState);
     }
 
-    if (pointerDownInfo && ctx.activeTool === 'tag') {
+    if (pointerDownInfo && (ctx.activeTool === 'tag' || ctx.activeTool === 'cautery')) {
       const dist = Math.hypot(e.clientX - pointerDownInfo.x, e.clientY - pointerDownInfo.y);
       if (dist <= 8) {
         const hit = hitTestClientXY(e.clientX, e.clientY) || pointerDownInfo.hit;

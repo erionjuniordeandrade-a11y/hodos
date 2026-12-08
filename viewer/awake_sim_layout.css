@@ -106,3 +106,9 @@ body[data-stage=DEBRIEF] #patientPanel,body[data-stage=DEBRIEF] #stimEcogPanel{d
   .sim-delivery-group,.sim-tag-controls{flex-wrap:wrap}
   .sim-tool-btn{min-height:34px}
 }
+
+.sim-tool-btn[data-tool=cautery] .tool-name{white-space:normal;line-height:1.1}
+.sim-hemostasis-banner{position:absolute;z-index:7;top:54px;right:10px;max-width:min(255px,calc(100% - 20px));display:grid;justify-items:start;gap:5px;padding:7px 9px;border:1px solid var(--color-dec-commissural);border-radius:var(--radius);background:var(--color-plate);color:var(--color-ink);font-size:11px;line-height:1.3}
+.sim-hemostasis-banner[hidden]{display:none}
+#simAlertBanner:not([hidden]) + .sim-hemostasis-banner{top:108px}
+#applyCottonoidBtn{min-height:28px;white-space:normal;text-align:left}

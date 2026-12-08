@@ -7,6 +7,7 @@ import {
   normalizeSeed,
   computeDebriefScore,
 } from './sim_neurophys.js';
+import { createHemostasis } from './sim_hemostasis.js';
 import { STIM_CURRENT_LIMITS_MA } from './sim_neurophys_core.js';
 
 import { BASELINE_PERFORATOR_ISCHEMIA, getPerforatorIschemia } from './sim_neurophys_resect.js';
@@ -34,6 +35,8 @@ export const TOOLS = Object.freeze([
   'monopolar',
   'aspirator',
   'tag',
+  'cautery',
+
 ]);
 
 export const STIM_MODES = Object.freeze([
@@ -239,6 +242,7 @@ export function createInitialState(scenario, options = {}) {
     activeTaskId: selectedTaskIds[0] ?? scenario.optimal_loadout?.[0] ?? scenario.recommended_tasks?.[0] ?? null,
     voxels,
     resectedVoxelIds: [],
+    hemostasis: createHemostasis(scenario, voxels),
     eorPercent: 0,
     brainShift: {
       magnitudeMm: 0,

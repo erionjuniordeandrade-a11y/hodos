@@ -24,7 +24,7 @@ describe('sim_fsm.js — explicit state machine, determinism, calibration, class
     assert.ok(Object.isFrozen(TOOLS));
     assert.deepEqual([...CLINICAL_STAGES], ['PREOP_BATTERY', 'CORTICAL_MAPPING', 'SUBCORTICAL_RESECTION', 'DEBRIEF']);
     assert.deepEqual([...SIM_STATES], ['IDLE', 'STIMULATING', 'RESPONSE_WINDOW', 'AFTERDISCHARGE', 'SEIZURE', 'RECOVERY']);
-    assert.deepEqual([...TOOLS], ['bipolar', 'monopolar', 'aspirator', 'tag']);
+    assert.deepEqual([...TOOLS], ['bipolar', 'monopolar', 'aspirator', 'tag', 'cautery']);
 
     const scenario = makeScenario();
     const s0 = createInitialState(scenario, { seed: 42, mode: 'graded' });

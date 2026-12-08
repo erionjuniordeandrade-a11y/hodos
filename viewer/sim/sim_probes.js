@@ -133,7 +133,7 @@ function buildBipolarProbe() {
   footprintRing.renderOrder = 7;
   group.add(footprintRing);
 
-  return { group, tipMat, sphereMat, ringMat, disruptionSphere, footprintRing };
+  return { group, tipMat, collarMat, sphereMat, ringMat, disruptionSphere, footprintRing };
 }
 
 function buildMonopolarProbe() {
@@ -409,7 +409,11 @@ export function createSurgicalProbes() {
   const tmpQuat = new THREE.Quaternion();
 
   function applyToolVisibility() {
-    bipolar.group.visible = activeTool === 'bipolar';
+    const mapping = activeTool === 'bipolar';
+    bipolar.group.visible = mapping || activeTool === 'cautery';
+    bipolar.disruptionSphere.visible = bipolar.footprintRing.visible = mapping;
+    bipolar.tipMat.emissiveIntensity = mapping ? 0.14 : 0;
+    bipolar.collarMat.color.setHex(activeTool === 'cautery' ? 0xd28a52 : 0x38bdf8);
     monopolar.group.visible = activeTool === 'monopolar';
     aspirator.group.visible = activeTool === 'aspirator';
     tag.group.visible = activeTool === 'tag';
@@ -434,7 +438,7 @@ export function createSurgicalProbes() {
   applyAmplitude();
 
   function setTool(tool) {
-    if (!['bipolar', 'monopolar', 'aspirator', 'tag'].includes(tool)) return;
+    if (!['bipolar', 'monopolar', 'aspirator', 'tag', 'cautery'].includes(tool)) return;
     activeTool = tool;
     applyToolVisibility();
   }

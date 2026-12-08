@@ -142,24 +142,12 @@ export function computeCraniotomyConfig(scenario) {
   return { hemi, center, normal, radiusMm, cameraPos, cameraTarget, minDistance, maxDistance };
 }
 
-export function updateCraniotomyRingMesh({ scene, prevRing }) {
-  if (prevRing) {
-    scene.remove(prevRing);
-    prevRing.traverse((o) => {
-      o.geometry?.dispose();
-      o.material?.dispose();
-    });
-  }
-  return null;
-}
-
 export function applyCortexOpacityMode({
   hemis,
   cortexUniforms,
   activeHemisphere,
   xrayVisible,
   debriefReveal,
-  craniotomyRing,
 }) {
   const isDebrief = Boolean(debriefReveal);
   const isXray = Boolean(xrayVisible) && !isDebrief;
@@ -189,7 +177,6 @@ export function applyCortexOpacityMode({
     mat.needsUpdate = true;
   }
 
-  if (craniotomyRing) craniotomyRing.visible = !isDebrief;
 }
 
 export async function loadCortexGeometries({ resolvedAssetRoot, resolvedDracoPath }) {

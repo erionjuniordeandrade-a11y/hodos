@@ -142,6 +142,7 @@ function dispatch(action) {
   const prevState = state;
   const { state: nextState, event } = simTransition(prevState, action, spatialIndex);
   state = nextState;
+  if (prevState.hemostasis !== state.hemostasis) viewport?.setHemostasis(state.hemostasis);
   if (activeDelivery && state.simState !== 'STIMULATING') {
     activeDelivery = null;
     consoleUi.setHoldTimer(false);
@@ -202,7 +203,11 @@ async function initViewport() {
       assetBaseUrl: './atlas/',
       onSurfaceHover(hitInfo) {
         if (!hitInfo) {
-          consoleUi.setHoverReadout('Hover cortex or cavity · Ctrl+scroll to zoom · 1–4 tools · I irrigate · R reset');
+          consoleUi.setHoverReadout('Hover cortex or cavity · Ctrl+scroll to zoom · 1–5 tools · I irrigate · R reset');
+          return;
+        }
+        if (hitInfo.surface === 'bleeder') {
+          consoleUi.setHoverReadout('Bleeding vessel · Click to apply Bipolar Cautery');
           return;
         }
         const surfaceName = hitInfo.surface === 'tumor' ? 'Lesion' : hitInfo.surface === 'subcortical' ? 'Subcortical bed' : 'Exposed cortex';
@@ -259,6 +264,11 @@ async function initViewport() {
         consoleUi.showAlert('Click directly on exposed cortex inside the craniotomy window.', 'info', 2500);
       },
       onSurfaceClick(hitInfo) {
+        if (state.tool === 'cautery') {
+          if (hitInfo.surface === 'bleeder') dispatch({ type: 'APPLY_HEMOSTASIS', method: 'cautery' });
+          else consoleUi.showAlert(state.hemostasis.active ? 'Place the cautery tips on the bleeding site.' : 'No active bleeding.', 'info', 2500);
+          return;
+        }
         if (state.tool !== 'tag') return;
         if (state.stage !== 'CORTICAL_MAPPING' && state.stage !== 'SUBCORTICAL_RESECTION') return;
         dispatch({
@@ -278,6 +288,8 @@ async function initViewport() {
         viewportReady = true;
         viewport.setGradedMode?.(state.mode === 'graded');
         viewport.loadScenario(state.scenario);
+        viewport.updateResectedVoxels(state.resectedVoxelIds);
+        viewport.setHemostasis(state.hemostasis);
         viewport.setTool(state.tool);
         viewport.setAmplitudeMa(state.stimulator.amplitudeMa, state.stimulator.pulseWidthUs);
         viewport.setXrayVisible(state.xrayVisible);

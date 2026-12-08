@@ -103,7 +103,13 @@ describe('Brain shift, continuous monitoring and debrief scoring', () => {
     s = { ...s, calibration: { ...s.calibration, calibrated: true, workingThresholdMa: 2.5 } };
     s = simTransition(s, { type: 'ADVANCE_STAGE', stage: 'SUBCORTICAL_RESECTION' }).state;
     for (const v of s.voxels) {
+      if (s.hemostasis?.active) {
+        s = simTransition(s, { type: 'APPLY_HEMOSTASIS', method: 'cottonoid', point3: s.hemostasis.point3 }).state;
+      }
       s = simTransition(s, { type: 'RESECT_VOXELS', point3: [v.x, v.y, v.z], radiusMm: 5 }, cleanIndex).state;
+    }
+    if (s.hemostasis?.active) {
+      s = simTransition(s, { type: 'APPLY_HEMOSTASIS', method: 'cottonoid', point3: s.hemostasis.point3 }).state;
     }
     const cleanDebrief = simTransition(s, { type: 'CLOSE_CAVITY' }).state.debrief;
 

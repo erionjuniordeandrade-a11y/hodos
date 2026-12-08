@@ -221,8 +221,9 @@ export function createCortexMaterial(sharedUniforms, { isActiveHemisphere = true
         .replace(
           '#include <roughnessmap_fragment>',
           `#include <roughnessmap_fragment>
-          // Unified satin-matte microscope lighting across living pia, diffuse glioma pallor, and cavity rim
-          float pialRough = mix(0.58, 0.74, 1.0 - smoothstep(0.25, 0.8, vSulcus));
+          // A thin arachnoid film catches the microscope light over the sulci.
+          float moistFilm = smoothstep(0.25, 0.82, microCoarse);
+          float pialRough = mix(0.56, 0.31 + moistFilm * 0.15, mix(0.35, 0.9, sulc));
           pialRough = mix(pialRough, 0.86, tumEdema * 0.75);
           roughnessFactor = mix(0.92, pialRough, simInWindow);
           roughnessFactor = mix(roughnessFactor, 0.72, uDebriefReveal);`
@@ -268,5 +269,50 @@ export function createCortexMaterial(sharedUniforms, { isActiveHemisphere = true
   };
 
   mat.customProgramCacheKey = () => 'hodos-sim-cortex-v3';
+  return mat;
+}
+
+export function createCavityTissueMaterial({ uResectionFraction }) {
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    roughness: 0.42,
+    clearcoat: 0.3,
+    clearcoatRoughness: 0.25,
+    side: THREE.DoubleSide,
+  });
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uResectionFraction = uResectionFraction;
+    shader.vertexShader = `varying vec3 vCavityTissue;
+` + shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nvCavityTissue = position;'
+    );
+    shader.fragmentShader =
+      `varying vec3 vCavityTissue;
+      uniform float uResectionFraction;
+      ${CORTEX_NOISE_GLSL}
+      ` + shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        vec3 p = vCavityTissue;
+        float mottling = simNoise3(p * 0.32);
+        float rim = smoothstep(-9.6, -6.3, p.z + (mottling - 0.5) * 1.7);
+        float infiltrative = rim * (1.0 - smoothstep(0.60, 1.0, uResectionFraction));
+
+        // Fibers run along the cavity tangent, with soft variation along their length.
+        vec2 fiber = mat2(0.92, -0.39, 0.39, 0.92) * p.xy;
+        float ripple = simNoise3(vec3(fiber.x * 0.32, fiber.y * 0.17, p.z * 0.3));
+        float striation = sin(fiber.y * 7.5 + ripple * 3.8);
+        float fiberMask = 1.0 - smoothstep(0.35, 1.2, fwidth(fiber.y * 7.5));
+        vec3 whiteMatter = vec3(0.75, 0.68, 0.55) + (mottling - 0.5) * 0.08
+          + striation * fiberMask * 0.058;
+        vec3 glioma = mix(vec3(0.34, 0.31, 0.20), vec3(0.57, 0.50, 0.31), mottling);
+        diffuseColor.rgb = mix(whiteMatter, glioma, infiltrative) * mix(0.83, 1.0, rim);`
+      ).replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        roughnessFactor = mix(0.32 + 0.11 * ripple, 0.79, infiltrative);`
+      );
+  };
   return mat;
 }

@@ -14,11 +14,11 @@ import {
   createCortexUniforms,
   createCortexMaterial,
   computeCraniotomyConfig,
-  updateCraniotomyRingMesh,
   applyCortexOpacityMode,
   loadCortexGeometries,
   vec3FromAny,
 } from './sim_viewport_cortex.js';
+import { createSurgicalFieldLayer } from './sim_viewport_hemostasis.js';
 import { createTumorLayer } from './sim_viewport_tumor.js';
 import { loadTractAssets, createTractLayer } from './sim_viewport_tracts.js';
 import { createViewportOverlays } from './sim_viewport_overlays.js';
@@ -157,6 +157,7 @@ export async function mountSurgicalViewport(container, options = {}) {
   raycaster.firstHitOnly = true;
 
   const tumorLayer = createTumorLayer({ tumorGroup, cortexUniforms });
+  const fieldLayer = createSurgicalFieldLayer(scene, tumorLayer);
   const tractLayer = createTractLayer({ tractGroup });
   const overlays = createViewportOverlays({
     container,
@@ -189,7 +190,6 @@ export async function mountSurgicalViewport(container, options = {}) {
   let xrayVisible = false;
   let debriefReveal = false;
   let currentTractDamageMap = null;
-  let craniotomyRing = null;
   let replayFrameIndex = null;
   let savedDebriefSnapshot = null;
 
@@ -218,6 +218,7 @@ export async function mountSurgicalViewport(container, options = {}) {
       debriefReveal,
       hemis,
       tumorLayer,
+      getBleedFocus: fieldLayer.getBleedFocus,
       overlays,
       renderNow,
     }),
@@ -246,8 +247,8 @@ export async function mountSurgicalViewport(container, options = {}) {
       activeHemisphere,
       xrayVisible,
       debriefReveal,
-      craniotomyRing,
     });
+    fieldLayer.setVisible(!debriefReveal);
     tractLayer.setVisible(debriefReveal || xrayVisible);
     tractLayer.applyStyles({ debriefReveal, tractDamageMap: currentTractDamageMap });
     overlays.setHideConfirmedVisuals(gradedMode && !debriefReveal);
@@ -310,10 +311,7 @@ export async function mountSurgicalViewport(container, options = {}) {
     cortexUniforms.uFeedbackPoint.value.copy(cfg.center);
     cortexUniforms.uIrrigationPoint.value.copy(cfg.center);
 
-    craniotomyRing = updateCraniotomyRingMesh({
-      scene,
-      prevRing: craniotomyRing,
-    });
+    fieldLayer.configure(cfg, hemis[activeHemisphere]?.shell);
     tumorLayer.build(activeScenario);
     tractLayer.buildForScenario(activeScenario, { debriefReveal, tractDamageMap: null });
     syncVisualModes();
@@ -322,7 +320,7 @@ export async function mountSurgicalViewport(container, options = {}) {
   }
 
   function setTool(tool) {
-    if (!['bipolar', 'monopolar', 'aspirator', 'tag'].includes(tool)) return;
+    if (!['bipolar', 'monopolar', 'aspirator', 'tag', 'cautery'].includes(tool)) return;
     activeTool = tool;
     probes.setTool(tool);
   }
@@ -455,6 +453,7 @@ export async function mountSurgicalViewport(container, options = {}) {
       replayFrameIndex,
       tutorialHintVisible,
       tutorialHintClientPoint,
+      bleedClientPoint: fieldLayer.getBleedFocus() ? input.projectWorldPoint(fieldLayer.getBleedFocus()) : null,
       lastHit: lastHit && { surface: lastHit.surface, voxelId: lastHit.voxelId, siteId: lastHit.siteId },
       cameraPos: camera.position.toArray().map((n) => Math.round(n * 10) / 10),
       cameraTarget: target.toArray().map((n) => Math.round(n * 10) / 10),
@@ -482,6 +481,7 @@ export async function mountSurgicalViewport(container, options = {}) {
       spreadMm,
     });
     tumorLayer.advance(dt);
+    fieldLayer.advance(elapsedSec, reducedMotion.matches);
     probes.update(elapsedSec);
     renderer.render(scene, camera);
     overlays.updateTagProjections();
@@ -522,14 +522,7 @@ export async function mountSurgicalViewport(container, options = {}) {
     overlays.dispose();
     tumorLayer.dispose();
     tractLayer.dispose();
-    if (craniotomyRing) {
-      scene.remove(craniotomyRing);
-      craniotomyRing.traverse((o) => {
-        o.geometry?.dispose();
-        o.material?.dispose();
-      });
-      craniotomyRing = null;
-    }
+    fieldLayer.dispose();
     probes.dispose();
     for (const host of Object.values(hemis)) {
       host.geo?.disposeBoundsTree?.();
@@ -554,6 +547,7 @@ export async function mountSurgicalViewport(container, options = {}) {
     setBrainShift,
     setReplayFrame,
     updateResectedVoxels,
+    setHemostasis: (field) => fieldLayer.update(field, elapsedSec),
     syncTags,
     triggerIrrigationEffect,
     getTractData: tractLayer.getTractData,
