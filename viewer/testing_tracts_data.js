@@ -265,7 +265,7 @@ export const TRACT_PROTOCOLS = Object.freeze([
     errorSignature: 'Dysarthria, facial or tongue contraction, or articulatory arrest with preserved comprehension.',
     blindSpot: 'Limb MEP channels and HF CST thresholds do not report corticobulbar conduction; this battery holds no facial or bulbar MEP task.',
     lessonId: 'internal-capsule',
-    sourceIds: ['yim2013', 'vangeemen2013', 'dulip2015'],
+    sourceIds: ['yim2013', 'dulip2015'],
   }),
   tract({
     id: 'ml-bilateral',
@@ -280,7 +280,7 @@ export const TRACT_PROTOCOLS = Object.freeze([
     errorSignature: 'Sustained cortical SSEP amplitude fall or latency prolongation without an anesthetic, thermal, or technical explanation.',
     blindSpot: 'SSEP reports dorsal column and lemniscal conduction only; it is blind to motor and language pathways, and signal averaging delays each warning.',
     lessonId: 'brainstem-corridors',
-    sourceIds: ['asnm2013', 'yagmurlu2014', 'parraga2016'],
+    sourceIds: ['yagmurlu2014', 'parraga2016'],
   }),
   tract({
     id: 'cc-commissural',
@@ -293,7 +293,7 @@ export const TRACT_PROTOCOLS = Object.freeze([
     monitoringTasks: [],
     execution: 'No routine real-time DES or IOM probe; keep the callosal opening to the planned segment and length, guided by callosal topography.',
     errorSignature: 'No reliable intraoperative warning; disconnection signs appear only on postoperative testing.',
-    blindSpot: 'MEPs, SSEPs, and awake naming stay normal while callosal fibers are divided.',
+    blindSpot: 'MEPs, SSEPs, and awake naming do not test interhemispheric transfer.',
     lessonId: 'corpus-callosum',
     sourceIds: ['hofer2006', 'gazzaniga2000'],
   }),

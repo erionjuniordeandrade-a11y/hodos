@@ -27,7 +27,7 @@ export const TEST_LENSES = Object.freeze([
     label: 'Tailored battery',
     shortLabel: 'Tailored',
     summary:
-      'Dims every pathway with a real-time DES or IOM probe; untestable corridors (Fornix, TR_A, proximal DRTT, corpus callosum, cingulum, CN II) remain bright.',
+      'Dims every pathway this battery can probe by DES or IOM; corridor-only cards (Fornix, TR_A, proximal DRTT, corpus callosum, cingulum, CN II) and cranial nerve EMG cards remain bright.',
     interrogates: Object.freeze([
       'af-left',
       'af-right',
@@ -44,9 +44,6 @@ export const TEST_LENSES = Object.freeze([
       'or-bilateral',
       'cbt-bilateral',
       'ml-bilateral',
-      'cniii-bilateral',
-      'cnv-bilateral',
-      'cnvii-bilateral',
     ]),
   }),
 ]);
