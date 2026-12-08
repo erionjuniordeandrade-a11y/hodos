@@ -27,7 +27,7 @@ export const TEST_LENSES = Object.freeze([
     label: 'Tailored battery',
     shortLabel: 'Tailored',
     summary:
-      'Dims every pathway with a real-time DES or IOM probe; untestable deep corridors (Fornix, TR_A, proximal DRTT) remain bright.',
+      'Dims every pathway this battery can probe by DES or IOM; corridor-only cards (Fornix, TR_A, proximal DRTT, corpus callosum, cingulum, CN II) and cranial nerve EMG cards remain bright.',
     interrogates: Object.freeze([
       'af-left',
       'af-right',
@@ -42,6 +42,8 @@ export const TEST_LENSES = Object.freeze([
       'slf3-left',
       'cst-bilateral',
       'or-bilateral',
+      'cbt-bilateral',
+      'ml-bilateral',
     ]),
   }),
 ]);
@@ -106,6 +108,7 @@ export const LESION_PRESETS = Object.freeze([
 export const BATTERY_TASKS = Object.freeze([
   Object.freeze({id: 'task-hf-subcortical-cst', shortLabel: 'HF subcortical CST', group: 'asleep'}),
   Object.freeze({id: 'task-tes-dcs-mep', shortLabel: 'TES / DCS-MEP', group: 'asleep'}),
+  Object.freeze({id: 'task-ssep-phase-reversal', shortLabel: 'SSEP', group: 'asleep'}),
   Object.freeze({id: 'dulip-object-naming', shortLabel: 'Object naming', group: 'awake'}),
   Object.freeze({id: 'dulip-repetition', shortLabel: 'Word repetition', group: 'awake'}),
   Object.freeze({id: 'dulip-phonological-odd-word-out', shortLabel: 'Phonological odd word', group: 'awake'}),
@@ -141,5 +144,13 @@ export const PRIMARY_TASKS_BY_TRACT = Object.freeze(
     'fornix-bilateral': freezeTasks([]),
     'tra-bilateral': freezeTasks([]),
     'drtt-bilateral': freezeTasks([]),
+    'cbt-bilateral': freezeTasks(['dulip-ddk', 'task-counting']),
+    'ml-bilateral': freezeTasks(['task-ssep-phase-reversal']),
+    'cc-commissural': freezeTasks([]),
+    'cingulum-bilateral': freezeTasks([]),
+    'cnii-bilateral': freezeTasks([]),
+    'cniii-bilateral': freezeTasks([]),
+    'cnv-bilateral': freezeTasks([]),
+    'cnvii-bilateral': freezeTasks([]),
   }),
 );

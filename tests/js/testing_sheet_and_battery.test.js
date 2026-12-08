@@ -10,8 +10,8 @@ import {
 } from '../../viewer/testing_model.js';
 
 test('custom battery builder isolates task-specific blind spots and never dims untestable or uncurated bundles', () => {
-  assert.equal(BATTERY_TASKS.length, 16);
-  assert.equal(Object.keys(PRIMARY_TASKS_BY_TRACT).length, 16);
+  assert.equal(BATTERY_TASKS.length, 17);
+  assert.equal(Object.keys(PRIMARY_TASKS_BY_TRACT).length, 24);
 
   const famsNamingOnly = interrogatedFamiliesForTasks('L', ['dulip-object-naming']);
   assert.deepEqual([...famsNamingOnly].sort(), ['IFOF', 'UF']);

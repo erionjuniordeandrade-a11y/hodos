@@ -28,8 +28,7 @@
 .lab-hud-title{position:absolute;z-index:3;top:var(--space-xl);left:var(--page-gutter);max-width:min(46ch,44vw)}
 .lab-kicker{font-size:var(--text-sm);color:var(--color-muted);margin:0 0 var(--space-sm);text-shadow:0 1px 12px var(--color-plate)}
 .lab-hud-title h1{font:var(--display-weight) var(--text-display)/var(--lh-display) var(--font-display);font-variation-settings:var(--display-wdth);margin:0 0 var(--space-md);
-  letter-spacing:var(--display-tracking);text-shadow:0 2px 20px var(--color-plate)}
-.lab-hud-title h1 span{display:block}
+  letter-spacing:var(--display-tracking);text-shadow:0 2px 20px var(--color-plate);text-wrap:balance}
 .lab-lede{font-size:var(--text-base);line-height:var(--lh-body);color:var(--color-muted);margin:0 0 var(--space-lg);
   max-width:60ch;text-shadow:0 1px 12px var(--color-plate)}
 /* Two even columns: four free-wrapping tiles left "Streamlines cut" alone on a second row. */
@@ -256,7 +255,8 @@
     grid-template-rows:auto minmax(0,1fr) auto auto;column-gap:var(--space-lg);row-gap:var(--space-sm)}
   .lab-hud-title{position:static;max-width:none;grid-column:1;grid-row:1;align-self:start;
     margin:var(--space-xl) 0 0 var(--page-gutter)}
-  .lab-hud-title h1{font-size:var(--text-title);line-height:var(--lh-title)}
+  .lab-hud-title h1{font-size:var(--text-lg);line-height:var(--lh-title);margin-bottom:var(--space-sm)}
+  .lab-lede{margin-bottom:var(--space-md)}
   /* The composed narrative is unbounded prose (lesion_story.js chains up to ~7 sentences), so the
      card is capped to its share of the free row and scrolls internally: without min-height:auto's
      content-based floor removed (overflow != visible is what removes it), this row's fr track would
@@ -367,7 +367,6 @@
   .lab-labels,.lab-labels-toggle{display:none!important}
 }
 @media(forced-colors:active){.lab-swatch,.lab-bar>span{forced-color-adjust:none}}
-.lab-hud-title h1,.lab-hud-title h1 span{text-wrap:balance}
 
 /* Corridors: entry placement in the rail, the A/B comparison in the drawer. Colours repeat
    lesion_lab.js CORRIDOR_COLOR
@@ -420,3 +419,7 @@
 .lab-testing-bundles,.lab-testing-tasks{margin:0;font-size:var(--text-xs);line-height:1.45;color:var(--color-muted)}
 .lab-testing-blindspot{margin:0;font-size:var(--text-xs);line-height:1.45;color:var(--color-ink);border-left:2px solid var(--color-rule-2);padding-left:var(--space-xs)}
 .lab-testing-link{align-self:flex-start;display:inline-flex;align-items:center;min-height:var(--control-height);font-size:var(--text-xs);font-weight:600;color:var(--color-ink)}
+
+@media(max-width:760px){
+  .lab-controls :is(button,input,select,summary,.lab-check label),.lab-console :is(button,a){min-height:var(--control-height)}
+}

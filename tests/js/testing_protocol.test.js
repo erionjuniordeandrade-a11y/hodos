@@ -52,13 +52,13 @@ test('testing registry integrity matches tracts.json families, surface.json parc
   assert.equal(TESTING_MODES.length, 5);
   assert.equal(COMPARISON_ROWS.length, 7);
   assert.equal(MODALITIES.length, 7);
-  assert.equal(TRACT_PROTOCOLS.length, 16);
+  assert.equal(TRACT_PROTOCOLS.length, 24);
   assert.equal(CORTEX_PROTOCOLS.length, 10);
-  assert.equal(TARGET_PROTOCOLS.length, 26);
+  assert.equal(TARGET_PROTOCOLS.length, 34);
   assert.equal(TEST_LENSES.length, 4);
   assert.equal(LESION_PRESETS.length, 6);
   assert.equal(SCENARIO_DRILLS.length, 5);
-  assert.equal(Object.keys(TESTING_SOURCES).length, 25);
+  assert.equal(Object.keys(TESTING_SOURCES).length, 33);
 
   const dulipTasks = TESTING_TASKS.filter(t => t.id.startsWith('dulip-'));
   assert.equal(dulipTasks.length, 17, 'All 17 DuLIP tasks are registered');
@@ -89,11 +89,12 @@ test('tractProtocolsForCutBundles matches cut bundles by hemisphere, orders by m
   const {protocols, unmatchedCutIds} = tractProtocolsForCutBundles(rows, 'L');
   assert.deepEqual(
     protocols.map(m => m.id),
-    ['cst-bilateral', 'af-left', 'fornix-bilateral'],
+    ['cst-bilateral', 'cc-commissural', 'af-left', 'fornix-bilateral'],
   );
   assert.equal(protocols[0].modeInfo.badge, 'Map');
-  assert.equal(protocols[2].modeInfo.badge, 'Corridor only');
-  assert.deepEqual(unmatchedCutIds, ['SLF2_R', 'CC']);
+  assert.equal(protocols[1].modeInfo.badge, 'Corridor only', 'the unsuffixed CC bundle matches the commissural card');
+  assert.equal(protocols[3].modeInfo.badge, 'Corridor only');
+  assert.deepEqual(unmatchedCutIds, ['SLF2_R']);
 
   const ilfVof = tractProtocolsForCutBundles([{id: 'VOF_L', cut: 15, margin: 0, total: 100}], 'L');
   assert.deepEqual(ilfVof.protocols.map(m => m.id), ['ilf-vof-left-reading']);
@@ -102,7 +103,7 @@ test('tractProtocolsForCutBundles matches cut bundles by hemisphere, orders by m
 
 test('filterProtocols narrows by kind, hemisphere, mode, and search query', () => {
   assert.equal(filterProtocols({kind: 'cortex'}).length, 10);
-  assert.equal(filterProtocols({kind: 'tract'}).length, 16);
+  assert.equal(filterProtocols({kind: 'tract'}).length, 24);
 
   const rightTracts = filterProtocols({kind: 'tract', hemi: 'R'});
   assert(rightTracts.some(p => p.id === 'slf2-right'));
@@ -112,7 +113,7 @@ test('filterProtocols narrows by kind, hemisphere, mode, and search query', () =
   const untestable = filterProtocols({mode: 'untestable-anatomy-only'});
   assert.deepEqual(
     untestable.map(p => p.id),
-    ['or-bilateral', 'fornix-bilateral', 'tra-bilateral', 'drtt-bilateral'],
+    ['or-bilateral', 'fornix-bilateral', 'tra-bilateral', 'drtt-bilateral', 'cc-commissural', 'cingulum-bilateral', 'cnii-bilateral'],
   );
 
   const byParcel = filterProtocols({query: '55b'});
@@ -209,7 +210,7 @@ test('testing.css has zero raw hex colors, testing.html obeys strict CSP, and UI
     }
   }
   assert.equal(validateMapCoverage(TARGET_PROTOCOLS), true);
-  assert(MAP_REGIONS.length >= 26);
+  assert(MAP_REGIONS.length >= 42);
 });
 
 test('select-map clears narrowing filters so any clicked map region becomes visible and selected', () => {
@@ -295,7 +296,11 @@ test('all 6 lesion presets classify real HCP1065 tracts.bin bundles and partitio
   }
 
   const tvTailored = runPreset('third-ventricle', 'tailored').evalResult;
-  assert.equal(tvTailored.interrogatedProtocols.length, 0);
+  assert.deepEqual(
+    tvTailored.interrogatedProtocols.map(p => p.id),
+    ['cbt-bilateral'],
+    'the deep medial preset cuts capsular corticobulbar fibers, which awake DDK can interrogate',
+  );
   const tvBlindIds = tvTailored.blindSpotProtocols.map(p => p.id);
   assert(tvBlindIds.includes('fornix-bilateral'));
   assert(tvBlindIds.includes('tra-bilateral'));

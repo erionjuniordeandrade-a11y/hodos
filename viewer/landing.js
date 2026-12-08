@@ -80,21 +80,34 @@
     if(raw&&raw.length<50000)saved=JSON.parse(raw);
   }catch(e){return;}
   var id=saved&&typeof saved.lastLesson==='string'?saved.lastLesson:'';
-  if(!/^[a-z0-9][a-z0-9-]{0,79}$/.test(id)||!saved.lessons||!saved.lessons[id])return;
-  var titles=Object.create(null);
+  if(!/^[a-z0-9][a-z0-9-]{0,79}$/.test(id))return;
+  var title='',num=0;
   try{
     var ld=document.querySelector('script[type="application/ld+json"]');
     var data=ld&&JSON.parse(ld.textContent||'{}');
     var course=data&&Array.isArray(data['@graph'])&&data['@graph'].find(function(n){return n['@type']==='Course'});
     if(course&&Array.isArray(course.hasPart)){
-      course.hasPart.forEach(function(p){
-        var m=typeof p.url==='string'&&p.url.match(/\/lessons\/([a-z0-9-]+)$/);
-        if(m&&typeof p.name==='string')titles[m[1]]=p.name;
+      var index=course.hasPart.findIndex(function(part){
+        return typeof part?.url==='string'&&part.url.endsWith('/lessons/'+id);
       });
+      if(index>=0){
+        num=index+1;
+        title=typeof course.hasPart[index].name==='string'?course.hasPart[index].name:'';
+      }
     }
   }catch(e){}
-  if(!titles[id])return;
+  if(!title){
+    var name=document.querySelector('a.lesson-name[href$="?lesson='+id+'"], a.lesson-card[href$="?lesson='+id+'"] .lesson-name');
+    title=name?.textContent.trim();
+  }
+  if(!title)return;
   var base=(cta.getAttribute('href')||'./atlas.html').split('?')[0];
-  cta.setAttribute('href',base+'?lesson='+encodeURIComponent(id));
-  cta.textContent='Continue: '+titles[id];
+  var params=new URLSearchParams({lesson:id});
+  var record=saved.lessons?.[id];
+  if(Number.isInteger(record?.step)&&record.step>=0){
+    params.set('step',String(record.step));
+    if(['orient','compare','explain'].includes(record.phase))params.set('phase',record.phase);
+  }
+  cta.setAttribute('href',base+'?'+params.toString());
+  cta.textContent=(num?'Continue lesson '+String(num).padStart(2,'0')+': ':'Continue: ')+title;
 })();
