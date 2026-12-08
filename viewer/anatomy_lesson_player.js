@@ -3,6 +3,7 @@ import {createLessonController,lessonSearch,nextLabel} from './lesson_state.js';
 import {createLearningProgress,createPostopReplay,LEARNING_PHASES,POSTOP_REPLAY_MAX} from './anatomy_learning.js';
 import {matchTeachback,teachbackTerms,micTransition,MIC_IDLE} from './teachback.js';
 import {CURRICULUM,TEACHING_GUIDES} from './lesson_briefings.js';
+import {TRACT_PROTOCOLS} from './testing_tracts_data.js';
 // Home page order is the teaching order: module numbers and the dropdown follow it.
 const ORDERED_IDS=CURRICULUM.flatMap(group=>group.ids);
 const moduleNumber=id=>String(ORDERED_IDS.indexOf(id)+1).padStart(2,'0');
@@ -15,6 +16,32 @@ function el(tag,attrs={},text=''){
 }
 const button=(text,id,action)=>{const node=el('button',{type:'button',id},text);node.addEventListener('click',action);return node;};
 const list=items=>{const node=el('ul');for(const text of items)node.append(el('li',{},text));return node;};
+
+const LESION_PRACTICE_PRESETS=new Map([
+  ['evidence-classes','left-sma'],
+  ['sampling-support','left-occipitotemporal'],
+  ['interoception','left-insula'],
+  ['insular-floor','left-insula'],
+]);
+
+function practiceForLesson(lesson,hemisphere){
+  const preset=LESION_PRACTICE_PRESETS.get(lesson.id);
+  if(preset)return {href:`/labs/lesion-lab?preset=${preset}`,label:'Open Lesion Lab'};
+  if(lesson.id==='motor-beyond-m1')return {href:'/mips',label:'Compare MIPS corridors'};
+  if(lesson.id==='limen-crossroads')return {href:'/labs/awake-sim?case=left-insular-opercular&mode=practice',label:'Open Awake Mapping Simulator'};
+  if(lesson.id==='corpus-callosum')return {href:'/connections#node=corpus%20callosum',label:'Explore callosal connections'};
+  if(lesson.id==='default-mode-network')return {href:'/connections#node=default%20mode%20network',label:'Explore default mode connections'};
+  if(lesson.id==='salience-network')return {href:'/connections#node=salience%20network',label:'Explore salience network connections'};
+  if(lesson.id==='control-network')return {href:'/connections#node=SLF-2',label:'Explore SLF II connections'};
+
+  const families=new Set(lesson.steps.flatMap(({scene})=>scene?.bundles?.length?scene.bundles:[scene?.bundle])
+    .filter(Boolean).map(id=>id.replace(/_[LR]$/,'')));
+  const protocols=TRACT_PROTOCOLS.filter(p=>(p.hemi===hemisphere||p.hemi==='both')&&p.families.some(id=>families.has(id)));
+  const protocol=protocols.find(p=>p.lessonId===lesson.id)??protocols[0];
+  return protocol
+    ? {href:`/testing?target=${protocol.id}`,label:`Testing Guide: ${protocol.name}`}
+    : {href:'/labs/lesion-lab',label:'Open Lesion Lab'};
+}
 
 /** Anatomy's resident teaching experience is independent of the case viewer's
  * legacy lesson player. Callbacks expose only local reference display actions. */
@@ -58,7 +85,7 @@ export function mountAnatomyLessons(root,{onStep=()=>{},onPhase=()=>{},onInspect
       resume.append(el('small',{},`step ${saved.step+1} of ${lesson.steps.length} · ~${lesson.minutes} min`));entry.append(resume);
     }else{const firstId=ORDERED_IDS[0],first=LESSONS.find(l=>l.id===firstId),guide=TEACHING_GUIDES[firstId];
       const begin=button('Start lesson 01','lessonStart',()=>start(firstId));
-      begin.append(el('small',{},`${guide.shortTitle} · ${first.steps.length} steps · ~${first.minutes} min`));entry.append(begin);
+      begin.append(el('small',{},`${guide.shortTitle} · ${first.steps.length} steps, ~${first.minutes} min`));entry.append(begin);
     }
     entry.append(button('Explore the 3D atlas','lessonExplore',explore));root.append(entry);
     const syllabus=el('details',{class:'lesson-syllabus',id:'lessonSyllabus',open:''});
@@ -218,8 +245,13 @@ export function mountAnatomyLessons(root,{onStep=()=>{},onPhase=()=>{},onInspect
         b.setAttribute('aria-current',state.step===i?'step':'false');li.append(b);ordered.append(li);}
       outline.append(ordered);root.append(outline);
       if(!['brief','recap'].includes(phase)){
-        const prog=el('div',{class:'lesson-step-progress','aria-hidden':'true'});
-        for(let i=0;i<lesson.steps.length;i++){const bar=document.createElement('i');if(i<state.step)bar.className='done';else if(i===state.step)bar.className='now';prog.append(bar);}
+        const prog=el('div',{class:'lesson-step-progress lesson-beat-bar'});
+        prog.append(el('span',{},`Step ${state.step+1} of ${lesson.steps.length}`));
+        for(let i=0;i<lesson.steps.length;i++){
+          const bar=el('i',{'aria-hidden':'true'});
+          if(i<state.step)bar.className='done';else if(i===state.step)bar.className='now';
+          prog.append(bar);
+        }
         root.append(prog);
         const phases=el('nav',{class:'learning-phases','aria-label':'Teaching sequence'});
         for(const p of LEARNING_PHASES){const b=button(p[0].toUpperCase()+p.slice(1),`phase-${p}`,()=>goPhase(p));
@@ -239,6 +271,12 @@ export function mountAnatomyLessons(root,{onStep=()=>{},onPhase=()=>{},onInspect
         body.append(el('p',{class:'lesson-lead'},'Three relationships to keep. Revisit a scene, then explain the opening question in your own words.'));
         const takeaways=el('ol',{class:'recap-takeaways'});
         for(const point of guide.takeaways){const li=el('li');li.append(el('p',{},point.text),button(`Revisit relationship ${point.step+1}`,`recapStep-${point.step}`,()=>goStep(point.step,'compare')));takeaways.append(li);}body.append(takeaways);
+        const practice=practiceForLesson(lesson,guide.hemisphere);
+        const handoff=el('section',{class:'lesson-check','aria-labelledby':'lessonPracticeTitle'});
+        const actions=el('div',{class:'sel-actions'});
+        actions.append(el('a',{href:practice.href},practice.label));
+        handoff.append(el('h3',{id:'lessonPracticeTitle'},'Practise these pathways'),actions);
+        body.append(handoff);
         appendTeachback(body,lesson,guide,state);
         const challenge=el('section',{class:'lesson-check'});challenge.append(el('h3',{},'Return to the question'),el('p',{},guide.question));
         const answer=el('details',{id:'lessonAnswer'});answer.append(el('summary',{},'Review the explanation'),el('p',{},lesson.steps.at(-1).answer));challenge.append(answer);body.append(challenge);

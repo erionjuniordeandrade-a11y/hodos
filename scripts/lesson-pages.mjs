@@ -1,6 +1,9 @@
+import {readFileSync} from 'node:fs';
 import {LESSONS,SOURCES,REGIONS,sourceIdsForStep,lessonStatusNotice,curriculumStatusNotice} from '../viewer/lesson_content.js';
 import {CURRICULUM,TEACHING_GUIDES} from '../viewer/lesson_briefings.js';
+import {BUNDLE_NAMES} from '../viewer/atlas_glossary.js';
 import {withCurrent} from './site-shell.mjs';
+import {tractSlug} from './tract-data-projection.mjs';
 
 export const SITE_ORIGIN='https://hodosatlas.com';
 const AUTHOR={"@type":'Person',"@id":`${SITE_ORIGIN}/#erion`,name:'Dr. Erion de Andrade',honorificPrefix:'Dr.',jobTitle:'Neurosurgeon',url:'https://www.dreriondeandrade.com.br/'};
@@ -12,9 +15,8 @@ export const LESSON_NON_CONTENT_KEYS=Object.freeze({reviewStatus:'publication st
 export const STEP_NON_CONTENT_KEYS=Object.freeze({scene:'interactive scene and camera state',referencePlate:'interactive reference-media handle'});
 const TARGET_NON_CONTENT_KEYS=Object.freeze({kind:'interactive target type',id:'interactive target identifier'});
 
-const htmlEscape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const text=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const jsonEscape=value=>JSON.stringify(value).replace(/[<>&]/g,c=>({'<':'\\u003c','>':'\\u003e','&':'\\u0026'}[c]));
-const text=value=>htmlEscape(value);
 const list=value=>Array.isArray(value)&&value.length?value.map(item=>`<li>${text(item)}</li>`).join(''):'<li>None authored.</li>';
 const unique=value=>[...new Set(value)];
 const evidenceLabel=value=>text(String(value).replaceAll('_',' '));
@@ -54,23 +56,25 @@ export function lessonIdsInCurriculum(lessons=LESSONS){
   return ids;
 }
 
-function sourceURL(source,id){
+function sourceLink(id,sources,showTitle=false){
+  const source=sources[id];
   if(!source||typeof source!=='object'||source.id!==id||typeof source.title!=='string'||typeof source.scope!=='string'||typeof source.evidenceClass!=='string')throw Error(`Invalid source ${id}`);
   if(Object.keys(source).some(key=>!['id','title','url','evidenceClass','scope'].includes(key)))throw Error(`Unknown source ${id} key`);
   if(typeof source.url!=='string'||!/^https:\/\/(?:pubmed\.ncbi\.nlm\.nih\.gov\/\d+\/?|doi\.org\/[^?#]+)$/.test(source.url))throw Error(`Unsupported source URL ${id}`);
-  return source.url;
+  const label=showTitle?`${id} · ${source.title.replaceAll(' · ',', ')}`:id;
+  return `<a href="${text(source.url)}" target="_blank" rel="noopener noreferrer">${text(label)}</a>`;
 }
 
 function regionCard(id,regions,sources){
   const region=regions[id];
   if(!region||Object.keys(region).some(key=>!['name','text','sources','evidenceClass'].includes(key)))throw Error(`Invalid region ${id}`);
   if(typeof region.name!=='string'||typeof region.text!=='string'||typeof region.evidenceClass!=='string'||!Array.isArray(region.sources))throw Error(`Invalid region ${id}`);
-  const links=region.sources.map(sourceId=>{const source=sources[sourceId];const url=sourceURL(source,sourceId);return `<a href="${htmlEscape(url)}" target="_blank" rel="noopener noreferrer">${text(sourceId)}</a>`;}).join(' · ');
+  const links=region.sources.map(sourceId=>sourceLink(sourceId,sources)).join(', ');
   return `<section class="lesson-region"><h4>${text(region.name)}</h4><p>${text(region.text)}</p><p class="lesson-region-meta">Evidence class: ${evidenceLabel(region.evidenceClass)} · ${links}</p></section>`;
 }
 
-function sourceList(ids,sources,className='lesson-source-list'){
-  return `<ol class="${className}">${ids.map(id=>{const source=sources[id],url=sourceURL(source,id);return `<li><a href="${htmlEscape(url)}" target="_blank" rel="noopener noreferrer">${text(id)} · ${text(source.title.replaceAll(' · ',', '))}</a><p>${text(source.scope)}</p><p class="lesson-source-meta">Evidence class: ${evidenceLabel(source.evidenceClass)}</p></li>`;}).join('')}</ol>`;
+function sourceList(ids,sources){
+  return `<ol class="lesson-source-list">${ids.map(id=>`<li>${sourceLink(id,sources,true)}<p>${text(sources[id].scope)}</p><p class="lesson-source-meta">Evidence class: ${evidenceLabel(sources[id].evidenceClass)}</p></li>`).join('')}</ol>`;
 }
 
 function metaDescription(summary){
@@ -82,15 +86,20 @@ function metaDescription(summary){
 }
 
 function breadcrumb(items){
-  return `<nav class="breadcrumbs" aria-label="Breadcrumb"><ol>${items.map((item,index)=>`<li>${item.url?`<a href="${htmlEscape(item.url)}">${text(item.name)}</a>`:text(item.name)}</li>`).join('')}</ol></nav>`;
+  return `<nav class="breadcrumbs" aria-label="Breadcrumb"><ol>${items.map(item=>`<li>${item.url?`<a href="${text(item.url)}">${text(item.name)}</a>`:text(item.name)}</li>`).join('')}</ol></nav>`;
 }
 
 function jsonLdScript(value){return `<script type="application/ld+json">${jsonEscape(value)}</script>`;}
 
-function head({title,description,url,jsonLd,ogType='article',ogImage=`${SITE_ORIGIN}/brand/hodos-og.png`,ogAlt='Hodos wordmark over a rendered reference brain with sampled white matter pathways.',styles=['tokens.css','hodos.css','lesson-page.css']}){
+const metaTags=(attribute,prefix,values)=>Object.entries(values)
+  .map(([key,value])=>`<meta ${attribute}="${prefix}${key}" content="${text(value)}">`).join('');
+
+function head({title,description,url,jsonLd,ogType='article',ogImage=`${SITE_ORIGIN}/brand/hodos-og.png`,ogAlt='Hodos wordmark over a rendered reference brain with sampled white matter pathways.'}){
   const meta=metaDescription(description);
   const fullTitle=`${title} · Hodos`;
-  return `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${text(fullTitle)}</title><meta name="author" content="Dr. Erion de Andrade"><meta name="description" content="${text(meta)}"><link rel="canonical" href="${htmlEscape(url)}"><meta property="og:type" content="${ogType}"><meta property="og:site_name" content="Hodos"><meta property="og:title" content="${text(fullTitle)}"><meta property="og:description" content="${text(meta)}"><meta property="og:url" content="${htmlEscape(url)}"><meta property="og:image" content="${htmlEscape(ogImage)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${text(ogAlt)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${text(fullTitle)}"><meta name="twitter:description" content="${text(meta)}"><meta name="twitter:image" content="${htmlEscape(ogImage)}"><meta name="theme-color" content="#1E2227"><link rel="icon" href="/brand/hodos-favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">${styles.map(style=>`<link rel="stylesheet" href="/${style}">`).join('')}${jsonLdScript(jsonLd)}`;
+  const og=metaTags('property','og:',{type:ogType,site_name:'Hodos',title:fullTitle,description:meta,url,image:ogImage,'image:width':1200,'image:height':630,'image:alt':ogAlt});
+  const twitter=metaTags('name','twitter:',{card:'summary_large_image',title:fullTitle,description:meta,image:ogImage});
+  return `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${text(fullTitle)}</title><meta name="author" content="Dr. Erion de Andrade"><meta name="description" content="${text(meta)}"><link rel="canonical" href="${text(url)}">${og}${twitter}<meta name="theme-color" content="#1E2227"><link rel="icon" href="/brand/hodos-favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">${['tokens.css','hodos.css','lesson-page.css'].map(style=>`<link rel="stylesheet" href="/${style}">`).join('')}${jsonLdScript(jsonLd)}`;
 }
 
 const CLEAN_PAGES=['atlas','atlas-sources','case-conference','mips','connections','testing','lessons','tracts','practice'];
@@ -119,8 +128,13 @@ function draftNotice(sourceHTML){
 
 function page({headHTML,headerHTML,bodyHTML,footerHTML}){return `<!doctype html><html lang="en"><head>${headHTML}</head><body><a class="skip-link" href="#lessonMain">Skip to content</a>${headerHTML}${bodyHTML}${footerHTML}</body></html>\n`;}
 
+function breadcrumbJSON(...trail){
+  return {"@type":'BreadcrumbList',itemListElement:[['Hodos','/'],['Lessons','/lessons'],...trail]
+    .map(([name,route],index)=>({"@type":'ListItem',position:index+1,name,item:SITE_ORIGIN+route}))};
+}
+
 function lessonJSON(lesson,url){
-  return {"@context":'https://schema.org',"@graph":[{"@type":'LearningResource',name:lesson.title,description:lesson.summary,url,timeRequired:`PT${lesson.minutes}M`,inLanguage:'en',isAccessibleForFree:true,author:AUTHOR,isPartOf:COURSE,learningResourceType:'Interactive lesson'}, {"@type":'BreadcrumbList',itemListElement:[{"@type":'ListItem',position:1,name:'Hodos',item:`${SITE_ORIGIN}/`},{"@type":'ListItem',position:2,name:'Lessons',item:`${SITE_ORIGIN}/lessons`},{"@type":'ListItem',position:3,name:lesson.title,item:url}]}]};
+  return {"@context":'https://schema.org',"@graph":[{"@type":'LearningResource',name:lesson.title,description:lesson.summary,url,timeRequired:`PT${lesson.minutes}M`,inLanguage:'en',isAccessibleForFree:true,author:AUTHOR,isPartOf:COURSE,learningResourceType:'Interactive lesson'},breadcrumbJSON([lesson.title,`/lessons/${lesson.id}`])]};
 }
 
 function renderStep(lesson,step,index,sources,regions){
@@ -129,11 +143,24 @@ function renderStep(lesson,step,index,sources,regions){
   const targetList=targets.length?`<h4>Targets</h4><ul class="lesson-targets">${targets.map(target=>`<li>${text(target.label)}</li>`).join('')}</ul>`:'';
   const sourceIds=unique(sourceIdsForStep(step,regions));
   const regionCards=step.regions.map(id=>regionCard(id,regions,sources)).join('');
-  const directSources=unique(step.sources).map(id=>{const source=sources[id],url=sourceURL(source,id);return `<li><a href="${htmlEscape(url)}" target="_blank" rel="noopener noreferrer">${text(id)} · ${text(source.title.replaceAll(' · ',', '))}</a></li>`;}).join('');
+  const directSources=unique(step.sources).map(id=>`<li>${sourceLink(id,sources,true)}</li>`).join('');
   return `<article class="lesson-relationship" id="relationship-${index+1}"><p class="lesson-step-meta">Relationship ${index+1} of ${lesson.steps.length} · ${evidenceLabel(step.evidenceClass)}</p><h2>${text(step.title)}</h2><section class="lesson-orient"><h3>Orient</h3><p>${text(step.text)}</p><p>${text(targetPrompt)}</p>${targetList}</section><section class="lesson-compare"><h3>Compare</h3><p>${text(step.observe)}</p><h4>Read the neighbours</h4><ul>${list(step.anatomy)}</ul></section><section class="lesson-question"><h3>Explain before revealing</h3><p>${text(step.question)}</p><details class="lesson-explanation"><summary>Explanation</summary><p>${text(step.answer)}</p></details></section><section class="lesson-surgical"><h3>In a surgical discussion</h3><p>${text(step.surgical)}</p></section><details class="lesson-step-notes"><summary>Sources &amp; anatomy notes</summary><p class="lesson-evidence">Evidence class: ${evidenceLabel(step.evidenceClass)}</p>${directSources?`<ul class="lesson-step-sources">${directSources}</ul>`:''}${regionCards}<details class="lesson-teaching-notes"><summary>Teaching notes</summary><p>${text(step.notes)}</p></details><p class="lesson-step-source-count">This relationship draws on ${sourceIds.length} cited source${sourceIds.length===1?'':'s'}.</p></details></article>`;
 }
 
-function lessonBody(lesson,ordered,index,draft,headerHTML,footerHTML,sources,regions){
+function renderLessonPlates(lesson,plates){
+  const bundles=lesson.steps.flatMap(({scene})=>scene?.bundles?.length?scene.bundles:[scene?.bundle]);
+  const families=unique(bundles.filter(Boolean).map(id=>id.replace(/_[LR]$/,'')));
+  const figures=[];
+  for(const family of families){
+    const slug=tractSlug(family),plate=plates[slug],name=BUNDLE_NAMES[family];
+    if(!name||plate?.file!==`${slug}.webp`)continue;
+    figures.push(`<figure><img src="../media/tracts/${slug}.webp" width="900" height="600" loading="lazy" alt="${text(`${name}, ${plate.view.toLowerCase()}`)}"><figcaption><a href="../tracts/${slug}.html">${text(name)}</a></figcaption></figure>`);
+    if(figures.length===2)break;
+  }
+  return figures.length?`<section class="lesson-plates" aria-label="Rendered tract plates">${figures.join('\n')}</section>`:'';
+}
+
+function lessonBody(lesson,ordered,index,draft,headerHTML,footerHTML,sources,regions,plates){
   const url=`${SITE_ORIGIN}/lessons/${lesson.id}`;
   const guide=TEACHING_GUIDES[lesson.id];
   if(!guide||typeof guide.question!=='string'||!Array.isArray(guide.takeaways)||guide.takeaways.length!==3)throw Error(`Invalid teaching guide ${lesson.id}`);
@@ -145,12 +172,12 @@ function lessonBody(lesson,ordered,index,draft,headerHTML,footerHTML,sources,reg
   const json=lessonJSON(lesson,url);
   const notice=lesson.reviewStatus==='draft'?draft:lessonStatusNotice(lesson);
   const ogImage=`${SITE_ORIGIN}/brand/og/lesson-${lesson.id}.jpg`;
-  const ogAlt=`${lesson.title} — Hodos neuroanatomy lesson (${lesson.steps.length} relationships, ~${lesson.minutes} min).`;
-  return page({headHTML:head({title:lesson.title,description:lesson.summary,url,jsonLd:json,ogImage,ogAlt}),headerHTML,footerHTML,bodyHTML:`<main id="lessonMain" class="prose lesson-page"><div>${breadcrumb([{name:'Hodos',url:'/'},{name:'Lessons',url:'/lessons'},{name:lesson.title}])}</div><p class="lesson-draft-notice">${text(notice)}</p><p class="lesson-meta">${text(lesson.category)} · ${lesson.steps.length} relationships, about ${lesson.minutes} minutes, for ${text(lesson.audience.charAt(0).toLowerCase()+lesson.audience.slice(1))}</p><h1>${text(lesson.title)}</h1><p class="lesson-summary">${text(lesson.summary)}</p><section class="lesson-goals"><h2>Goals</h2><ul>${list(lesson.goals)}</ul></section><p class="lesson-action"><a class="lesson-primary-link" href="/atlas?lesson=${text(lesson.id)}">Start this lesson in the atlas</a></p><section class="lesson-relationships"><h2>Relationships</h2>${lesson.steps.map((step,stepIndex)=>renderStep(lesson,step,stepIndex,sources,regions)).join('')}</section><section class="lesson-recap"><h2>Recap</h2><p>${text(guide.question)}</p><ol>${guide.takeaways.map(takeaway=>`<li>${text(takeaway.text)}</li>`).join('')}</ol><details><summary>Review the final explanation</summary><p>${text(lesson.steps.at(-1).answer)}</p></details></section><section class="lesson-full-sources"><h2>Full source list</h2>${sourceList(allSourceIds,sources)}</section><nav class="lesson-navigation" aria-label="Lesson navigation"><div>${previous}</div><a href="/lessons">All lessons</a><div>${following}</div></nav></main>`});
+  const ogAlt=`${lesson.title}. Hodos neuroanatomy lesson (${lesson.steps.length} relationships, ~${lesson.minutes} min).`;
+  return page({headHTML:head({title:lesson.title,description:lesson.summary,url,jsonLd:json,ogImage,ogAlt}),headerHTML,footerHTML,bodyHTML:`<main id="lessonMain" class="prose lesson-page"><div>${breadcrumb([{name:'Hodos',url:'/'},{name:'Lessons',url:'/lessons'},{name:lesson.title}])}</div><p class="lesson-draft-notice">${text(notice)}</p><p class="lesson-meta">${text(lesson.category)} · ${lesson.steps.length} relationships, about ${lesson.minutes} minutes, for ${text(lesson.audience.charAt(0).toLowerCase()+lesson.audience.slice(1))}</p><h1>${text(lesson.title)}</h1><p class="lesson-summary">${text(lesson.summary)}</p><p class="lesson-action"><a class="lesson-primary-link" href="/atlas?lesson=${text(lesson.id)}">Start this lesson in the atlas</a></p>${renderLessonPlates(lesson,plates)}<section class="lesson-goals"><h2>Goals</h2><ul>${list(lesson.goals)}</ul></section><section class="lesson-relationships"><h2>Relationships</h2>${lesson.steps.map((step,stepIndex)=>renderStep(lesson,step,stepIndex,sources,regions)).join('')}</section><section class="lesson-recap"><h2>Recap</h2><p>${text(guide.question)}</p><ol>${guide.takeaways.map(takeaway=>`<li>${text(takeaway.text)}</li>`).join('')}</ol><details><summary>Review the final explanation</summary><p>${text(lesson.steps.at(-1).answer)}</p></details></section><section class="lesson-full-sources"><h2>Full source list</h2>${sourceList(allSourceIds,sources)}</section><nav class="lesson-navigation" aria-label="Lesson navigation"><div>${previous}</div><a href="/lessons">All lessons</a><div>${following}</div></nav></main>`});
 }
 
 function indexJSON(ordered){
-  return {"@context":'https://schema.org',"@graph":[{"@type":'ItemList',name:'Hodos lessons',numberOfItems:ordered.length,itemListElement:ordered.map((lesson,index)=>({"@type":'ListItem',position:index+1,name:lesson.title,url:`${SITE_ORIGIN}/lessons/${lesson.id}`}))},{"@type":'BreadcrumbList',itemListElement:[{"@type":'ListItem',position:1,name:'Hodos',item:`${SITE_ORIGIN}/`},{"@type":'ListItem',position:2,name:'Lessons',item:`${SITE_ORIGIN}/lessons`}]},{"@type":'Person',"@id":AUTHOR['@id'],name:AUTHOR.name,honorificPrefix:AUTHOR.honorificPrefix,jobTitle:AUTHOR.jobTitle,url:AUTHOR.url}]};
+  return {"@context":'https://schema.org',"@graph":[{"@type":'ItemList',name:'Hodos lessons',numberOfItems:ordered.length,itemListElement:ordered.map((lesson,index)=>({"@type":'ListItem',position:index+1,name:lesson.title,url:`${SITE_ORIGIN}/lessons/${lesson.id}`}))},breadcrumbJSON(),AUTHOR]};
 }
 
 function indexBody(ordered,draft,headerHTML,footerHTML){
@@ -170,7 +197,6 @@ export function lessonIdsFromLanding(landingHTML){
 
 export function generateLessonPages({landingHTML,headerSourceHTML,footerSourceHTML,lessons=LESSONS,sources=SOURCES,regions=REGIONS}={}){
   if(typeof landingHTML!=='string'||typeof headerSourceHTML!=='string'||typeof footerSourceHTML!=='string')throw Error('Lesson page sources are required');
-  validateLessonKeys(lessons);
   const ids=lessonIdsInCurriculum(lessons),landingIds=lessonIdsFromLanding(landingHTML);
   if(landingIds.length!==20||ids.length!==20||landingIds.length!==ids.length||landingIds.some(id=>!ids.includes(id)))throw Error(`Landing lesson links do not match the 20 lesson ids: ${landingIds.join(',')}`);
   const header=rootAbsoluteMarkup(withCurrent(extractSingleElement(headerSourceHTML,'header','atlas-sources header'),'lessons'));
@@ -178,13 +204,14 @@ export function generateLessonPages({landingHTML,headerSourceHTML,footerSourceHT
   const draft=draftNotice(headerSourceHTML);
   const byId=new Map(lessons.map(lesson=>[lesson.id,lesson]));
   const ordered=ids.map(id=>byId.get(id));
+  const {plates}=JSON.parse(readFileSync(new URL('../viewer/media/tracts/manifest.json',import.meta.url),'utf8'));
   const pages=new Map([['lessons.html',indexBody(ordered,draft,header,footer)]]);
-  const titles=new Set(),descriptions=new Set(),canonicals=new Set();
+  const titles=new Set(),descriptions=new Set();
   for(const [index,lesson] of ordered.entries()){
-    const description=metaDescription(lesson.summary),url=`${SITE_ORIGIN}/lessons/${lesson.id}`;
-    if(titles.has(lesson.title)||descriptions.has(description)||canonicals.has(url))throw Error(`Non-unique lesson metadata: ${lesson.id}`);
-    titles.add(lesson.title);descriptions.add(description);canonicals.add(url);
-    pages.set(`lessons/${lesson.id}.html`,lessonBody(lesson,ordered,index,draft,header,footer,sources,regions));
+    const description=metaDescription(lesson.summary);
+    if(titles.has(lesson.title)||descriptions.has(description))throw Error(`Non-unique lesson metadata: ${lesson.id}`);
+    titles.add(lesson.title);descriptions.add(description);
+    pages.set(`lessons/${lesson.id}.html`,lessonBody(lesson,ordered,index,draft,header,footer,sources,regions,plates));
   }
   return pages;
 }
