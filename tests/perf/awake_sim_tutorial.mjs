@@ -126,6 +126,10 @@ async function completeWalkthrough(page, { base, report }) {
     return null;
   });
   assert(secondTarget, 'Expected a visible second voxel target across the cavity');
+  if (await page.locator('#applyCottonoidBtn').isVisible()) {
+    await page.locator('#applyCottonoidBtn').click();
+    await page.waitForFunction(() => !window.__awakeSimTest.getState().hemostasis?.active);
+  }
   await page.mouse.click(secondTarget.client.x, secondTarget.client.y);
   await page.waitForFunction((count) => window.__awakeSimTest.getState().resectedVoxelIds.length > count, firstResection.count);
   const secondResection = await page.evaluate(() => ({

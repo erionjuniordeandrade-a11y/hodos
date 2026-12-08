@@ -60,12 +60,13 @@ function createCraniotomyCollar({ center, normal, radiusMm }, cortex) {
       .applyQuaternion(collar.quaternion).add(center);
     ray.set(origin, towardCortex);
     const hit = cortex && ray.intersectObject(cortex, false)[0];
-    return hit ? THREE.MathUtils.clamp(70 - hit.distance, -16, 6) : -13;
+    return hit ? THREE.MathUtils.clamp(70 - hit.distance, -16, 18) : -13;
   });
-  const smoothed = depths.map((z, i) =>
-    (depths[(i + samples - 2) % samples] + 2 * depths[(i + samples - 1) % samples] + 3 * z +
-     2 * depths[(i + 1) % samples] + depths[(i + 2) % samples]) / 9
-  );
+  const smoothed = depths.map((z, i) => {
+    const avg = (depths[(i + samples - 2) % samples] + 2 * depths[(i + samples - 1) % samples] + 3 * z +
+      2 * depths[(i + 1) % samples] + depths[(i + 2) % samples]) / 9;
+    return Math.max(avg, z + 1.5);
+  });
 
   function pointAt(angle, offset, height) {
     const sample = ((angle / TAU % 1 + 1) % 1) * samples;
