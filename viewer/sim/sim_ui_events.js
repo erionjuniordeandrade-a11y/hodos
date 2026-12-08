@@ -253,6 +253,15 @@ export function createEventHandlers({
         }
         break;
 
+      case 'HEMOSTASIS_APPLIED':
+        consoleUi.showAlert(event.message, event.perforatorInjury ? 'seizure' : 'info', event.perforatorInjury ? 6500 : 3000);
+        patientUi.appendFeedEntry(nextState, {
+          kind: event.perforatorInjury ? 'deficit' : 'event',
+          meta: 'Hemostasis',
+          text: event.message,
+        });
+        break;
+
       case 'XRAY_TOGGLED':
         viewport?.setXrayVisible(nextState.xrayVisible);
         break;

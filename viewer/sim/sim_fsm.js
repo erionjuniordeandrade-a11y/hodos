@@ -15,6 +15,7 @@ import {
   DEFICIT_TYPES,
   createInitialState,
   exportSessionLog,
+  appendTimeline,
   reject,
 } from './sim_fsm_state.js';
 import {
@@ -42,6 +43,7 @@ import {
   handleToggleXray,
   handleCloseCavity,
 } from './sim_fsm_events.js';
+import { applyHemostasis } from './sim_hemostasis.js';
 import { buildReplayFrames } from './sim_fsm_replay.js';
 
 export {
@@ -56,6 +58,25 @@ export {
   buildReplayFrames,
   exportSessionLog,
 };
+
+function handleHemostasis(state, { method }) {
+  const result = applyHemostasis(state, method);
+  if (!result) return reject(state, 'HEMOSTASIS_REJECTED', 'invalid_hemostasis_intervention');
+
+  const { detail, message } = result;
+  const timeline = appendTimeline(state.timeline, {
+    timeSec: state.elapsedSec,
+    stage: state.stage,
+    simState: state.simState,
+    action: 'APPLY_HEMOSTASIS',
+    summary: message,
+    detail: { ...detail, mepPct: result.state.monitoring.mepAmplitudePct, tool: method },
+  });
+  return {
+    state: { ...result.state, timeline, lastError: null },
+    event: { type: 'HEMOSTASIS_APPLIED', ok: true, ...detail, message },
+  };
+}
 
 /**
  * Pure FSM transition function: (state, action, spatialIndex) -> { state, event }.
@@ -86,6 +107,7 @@ export function simTransition(state, action, spatialIndex = null) {
     case 'PLACE_TAG': return handlePlaceTag(state, action);
     case 'REMOVE_TAG': return handleRemoveTag(state, action);
     case 'RESECT_VOXELS': return handleResectVoxels(state, action, spatialIndex);
+    case 'APPLY_HEMOSTASIS': return handleHemostasis(state, action);
     case 'RAISE_MAP':
     case 'PAUSE_RESECTION': return handlePerfusionIntervention(state, action);
     case 'TOGGLE_XRAY': return handleToggleXray(state, action);

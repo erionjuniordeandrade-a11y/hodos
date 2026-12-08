@@ -1,10 +1,11 @@
 // World-space lesion targets and one recessed, progressively sized cavity dish.
 import * as THREE from '../vendor/three.module.js';
+import { createCavityTissueMaterial } from './sim_viewport_shader.js';
 import { HIDDEN_MATRIX, vec3FromAny } from './sim_viewport_cortex.js';
 
 function normalizeVoxel(raw, index) {
   if (Array.isArray(raw)) {
-    return { id: String(index), x: Number(raw[0]) || 0, y: Number(raw[1]) || 0, z: Number(raw[2]) || 0 };
+    return { id: `v_${index}`, x: Number(raw[0]) || 0, y: Number(raw[1]) || 0, z: Number(raw[2]) || 0 };
   }
   const pos = raw?.pos || raw?.point;
   return {
@@ -15,25 +16,22 @@ function normalizeVoxel(raw, index) {
   };
 }
 
+function cavityDepth(radialFraction) {
+  return -11.5 + 5.3 * radialFraction * radialFraction;
+}
+
 function createCavityGeometry(maxRadius) {
   const rings = 20;
   const sides = 64;
-  const positions = [0, 0, -11.5];
-  const colors = [];
+  const positions = [0, 0, cavityDepth(0)];
   const indices = [];
-  const floorColor = new THREE.Color(0x5c2d2e);
-  const wallColor = new THREE.Color(0x8d6d66);
-  colors.push(floorColor.r, floorColor.g, floorColor.b);
 
   for (let ring = 1; ring <= rings; ring++) {
     const radius = ring / rings;
-    const depth = -6.2 - 5.3 * (1 - radius * radius);
-    const wallMix = THREE.MathUtils.smoothstep(radius, 0.12, 1.0);
-    const color = floorColor.clone().lerp(wallColor, wallMix);
+    const depth = cavityDepth(radius);
     for (let side = 0; side < sides; side++) {
       const angle = (side / sides) * Math.PI * 2;
       positions.push(maxRadius * radius * Math.cos(angle), maxRadius * radius * Math.sin(angle), depth);
-      colors.push(color.r, color.g, color.b);
     }
   }
 
@@ -56,7 +54,6 @@ function createCavityGeometry(maxRadius) {
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   return geometry;
@@ -193,13 +190,7 @@ export function createTumorLayer({ tumorGroup, cortexUniforms }) {
     cavityMaxRadius = (Number(scenario.tumor_mesh.radiusMm) || 12) + 3;
     cavitySurface = new THREE.Mesh(
       createCavityGeometry(cavityMaxRadius),
-      new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        vertexColors: true,
-        roughness: 0.96,
-        metalness: 0,
-        side: THREE.DoubleSide,
-      })
+      createCavityTissueMaterial(cortexUniforms)
     );
     cavitySurface.name = 'recessed-parenchymal-cavity';
     cavitySurface.visible = false;
@@ -248,10 +239,22 @@ export function createTumorLayer({ tumorGroup, cortexUniforms }) {
     syncCavity();
   }
 
+  function placeOnCavity(point3, radialLimit, lift, target) {
+    const { value: normal } = cortexUniforms.uCranioNormal;
+    const { value: center } = cortexUniforms.uCavityCenter;
+    target.fromArray(point3).sub(center);
+    target.addScaledVector(normal, -target.dot(normal)).clampLength(0, cavityRadius * radialLimit);
+    const radialFraction = target.length() / cavityRadius;
+    return target.add(center).addScaledVector(normal, cavityDepth(radialFraction) + lift);
+  }
+
   return {
     build,
     updateResected,
     advance,
+    placeOnCavity,
+    getCavityRadius: () => cavityRadius,
+    getCavityNormal: (target) => target.copy(cortexUniforms.uCranioNormal.value),
     syncCavityUniforms: syncCavity,
     getVoxels: () => tumorVoxels,
     getResectedSet: () => resectedSet,

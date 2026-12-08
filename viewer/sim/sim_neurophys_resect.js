@@ -13,6 +13,8 @@ import {
   isTaskValidForTract,
 } from './sim_neurophys_core.js';
 
+const CAUTERY_RECOVERY_CEILING_PCT = 80;
+
 export const BASELINE_PERFORATOR_ISCHEMIA = Object.freeze({
   active: false,
   mapBoostActive: false,
@@ -39,6 +41,20 @@ function updateMep(monitoring, pct, timeSec, ischemiaActive) {
   };
 }
 
+export function triggerPerforatorIschemia(state) {
+  const ischemia = getPerforatorIschemia(state);
+  const pct = state.monitoring.mepAmplitudePct * 0.5;
+  return {
+    monitoring: updateMep(state.monitoring, pct, state.elapsedSec, true),
+    perforatorIschemia: {
+      ...ischemia,
+      active: true,
+      nadirPct: Math.min(ischemia.nadirPct, pct),
+      recoveryCeilingPct: Math.min(ischemia.recoveryCeilingPct, CAUTERY_RECOVERY_CEILING_PCT),
+    },
+  };
+}
+
 export function advancePerfusion(state, deltaSec, timeSec) {
   const ischemia = getPerforatorIschemia(state);
   if (state.stage !== 'SUBCORTICAL_RESECTION' || !ischemia.active) return null;
@@ -47,7 +63,7 @@ export function advancePerfusion(state, deltaSec, timeSec) {
   const recoveryRate = ischemia.mapBoostActive ? 6 : 2;
   const nextPct = Number((ischemia.resectionPaused
     ? Math.min(ceiling, currentPct + deltaSec * recoveryRate)
-    : Math.max(15, currentPct - deltaSec * 0.5)).toFixed(2));
+    : Math.max(Math.min(15, currentPct), currentPct - deltaSec * 0.5)).toFixed(2));
   // A structurally injured tract may stabilize below baseline.
   const recovered = ischemia.resectionPaused && nextPct >= ceiling;
   return {
@@ -262,7 +278,10 @@ export function evaluateResectionStep(state, point3, radiusMm = 5, spatialIndex 
   };
 
   let mepAmplitudePct;
-  const recoveryCeilingPct = Math.max(25, Math.round(100 - maxCstDamageFraction * 180));
+  const structuralCeiling = Math.max(25, Math.round(100 - maxCstDamageFraction * 180));
+  const recoveryCeilingPct = state.hemostasis?.perforatorCauterized
+    ? Math.min(structuralCeiling, CAUTERY_RECOVERY_CEILING_PCT)
+    : structuralCeiling;
   const newMotorDamage = tractExposures.some(({ tractId, cumulativeFraction }) =>
     isMotorCstTract(tractId, tractThresholds[tractId]) &&
     cumulativeFraction > (state.tractDamage?.[tractId]?.fraction ?? 0)
@@ -284,7 +303,7 @@ export function evaluateResectionStep(state, point3, radiusMm = 5, spatialIndex 
   const ischemia = getPerforatorIschemia(state);
   const continuedDuringAlarm = ischemia.active && !ischemia.resectionPaused;
   if (continuedDuringAlarm) {
-    mepAmplitudePct = Math.min(mepAmplitudePct, Math.max(15, prevMonitoring.mepAmplitudePct - 8));
+    mepAmplitudePct = Math.min(mepAmplitudePct, Math.max(Math.min(15, prevMonitoring.mepAmplitudePct), prevMonitoring.mepAmplitudePct - 8));
   }
   const nextIschemia = {
     ...ischemia,

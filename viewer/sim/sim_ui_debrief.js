@@ -151,6 +151,11 @@ export function createDebriefController({
 
     renderReplayBar();
 
+    const complications = d.complicationManagement.breakdown;
+    const { bleedsTriggered, bleedsControlled, perforatorCauterized } = complications;
+    const hemostasis = bleedsTriggered > 0
+      ? ` · Bleeds ${bleedsControlled}/${bleedsTriggered} controlled · Deep perforator cautery ${perforatorCauterized}`
+      : '';
     const dimensions = [
       {
         name: 'Onco-Functional Balance',
@@ -170,7 +175,7 @@ export function createDebriefController({
       {
         name: 'Complication Management',
         score: d.complicationManagement.score,
-        detail: `${d.complicationManagement.breakdown.afterdischargeCount} AD${d.complicationManagement.breakdown.afterdischargeCount === 1 ? '' : 's'} · ${d.complicationManagement.breakdown.irrigationCount} irrigation${d.complicationManagement.breakdown.irrigationCount === 1 ? '' : 's'} · ${d.complicationManagement.breakdown.seizureCount} seizure${d.complicationManagement.breakdown.seizureCount === 1 ? '' : 's'}`,
+        detail: `${d.complicationManagement.breakdown.afterdischargeCount} AD${d.complicationManagement.breakdown.afterdischargeCount === 1 ? '' : 's'} · ${d.complicationManagement.breakdown.irrigationCount} irrigation${d.complicationManagement.breakdown.irrigationCount === 1 ? '' : 's'} · ${d.complicationManagement.breakdown.seizureCount} seizure${d.complicationManagement.breakdown.seizureCount === 1 ? '' : 's'}${hemostasis}`,
       },
     ];
 

@@ -1,6 +1,7 @@
 // FSM handlers for battery selection, clinical stage transitions, tool/stimulator
 // configuration, sterile tag placement, voxel resection, X-ray gates, and closure.
 
+import { checkResectionBleed } from './sim_hemostasis.js';
 import { normalizeHfIsiMs } from './sim_neurophys_core.js';
 import { getPerforatorIschemia } from './sim_neurophys_resect.js';
 import { normalizePoint3 } from './sim_spatial.js';
@@ -251,6 +252,9 @@ export function handleSetTool(state, action) {
   if (!TOOLS.includes(tool)) {
     return reject(state, 'TOOL_REJECTED', 'invalid_tool', { tool });
   }
+  if (tool === 'cautery' && state.stage !== 'SUBCORTICAL_RESECTION') {
+    return reject(state, 'TOOL_REJECTED', 'cautery_requires_stage_3');
+  }
   let stimulator = state.stimulator;
   if (tool === 'monopolar' && stimulator.mode !== 'taniguchi_hf') {
     stimulator = {
@@ -395,6 +399,9 @@ export function handleResectVoxels(state, action, spatialIndex) {
       message: msg,
     });
   }
+  if (state.hemostasis?.active) {
+    return reject(state, 'RESECTION_REJECTED', 'active_surgical_bleed');
+  }
   if (state.perforatorIschemia?.resectionPaused) {
     return reject(state, 'RESECTION_REJECTED', 'resection_paused_for_perfusion', {
       message: 'Resection paused while dMEP recovers.',
@@ -450,6 +457,8 @@ export function handleResectVoxels(state, action, spatialIndex) {
   const fatigueRate = Number(state.scenario?.patient_profile?.fatigueRate ?? 0.015);
   const nextFatigue = Number(clamp(state.fatigue + RESECT_OR_TIME_SEC * fatigueRate, 0, 100).toFixed(2));
 
+  const hemostasis = checkResectionBleed(state, step);
+  const bleedStarted = hemostasis !== state.hemostasis;
   const nextResectionHistory = [
     ...state.resectionHistory,
     {
@@ -476,7 +485,7 @@ export function handleResectVoxels(state, action, spatialIndex) {
     stage: state.stage,
     simState: state.simState,
     action: 'RESECT_VOXELS',
-    summary: `Aspirated ${step.removedCount} tumor voxel${step.removedCount === 1 ? '' : 's'} (EoR ${step.eorPercent}%, dMEP ${step.nextMonitoring.mepAmplitudePct}%)${breachNote}.`,
+    summary: `Aspirated ${step.removedCount} tumor voxel${step.removedCount === 1 ? '' : 's'} (EoR ${step.eorPercent}%, dMEP ${step.nextMonitoring.mepAmplitudePct}%)${breachNote}.${bleedStarted ? ` Active ${hemostasis.kind} bleed.` : ''}`,
     detail: {
       point3: step.point3,
       tool: 'aspirator',
@@ -496,6 +505,7 @@ export function handleResectVoxels(state, action, spatialIndex) {
     awakeTimeRemainingSec: nextAwakeRemaining,
     fatigue: nextFatigue,
     resectedVoxelIds: step.nextResectedVoxelIds,
+    hemostasis,
     eorPercent: step.eorPercent,
     brainShift: step.nextBrainShift,
     monitoring: step.nextMonitoring,

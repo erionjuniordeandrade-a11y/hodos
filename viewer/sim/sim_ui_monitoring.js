@@ -17,11 +17,16 @@ export function createMonitoringController(dispatch) {
   const coldIrrigationBtn = $('coldIrrigationBtn');
   const raiseMapBtn = $('raiseMapBtn');
   const mapStatus = $('mapStatus');
+  const hemostasisBanner = $('hemostasisBanner');
+  const hemostasisText = $('hemostasisText');
+  const applyCottonoidBtn = $('applyCottonoidBtn');
   const ecogStrip = createEcogStrip(ecogCanvas);
   const mepMonitor = createMepMonitor(mepCanvas);
   const emgScope = createEmgScope($('emgCanvas'), $('emgMode'), EMG_CHANNELS.map(({ id }) => $(`emg-${id}`)));
 
   raiseMapBtn.addEventListener('click', () => dispatch({ type: 'RAISE_MAP' }));
+
+  applyCottonoidBtn.addEventListener('click', () => dispatch({ type: 'APPLY_HEMOSTASIS', method: 'cottonoid' }));
 
   function render(state) {
     const mode = (state.pendingStimulation ?? state.stimulator).mode;
@@ -66,6 +71,16 @@ export function createMonitoringController(dispatch) {
     const perfusionStatus = ischemia.resectionPaused ? ' · Resection paused' : '';
     const label = `MAP ${ischemia.mapMmHg} mmHg${perfusionStatus}`;
     if (mapStatus.textContent !== label) mapStatus.textContent = label;
+
+    hemostasisBanner.hidden = !inResection || !state.hemostasis?.active;
+    if (!hemostasisBanner.hidden) {
+      const instructions = state.hemostasis.kind === 'pial'
+        ? 'Active pial bleeder — coagulate with Bipolar Cautery or pack with Cottonoid.'
+        : 'Active deep perforator ooze — pack with Cottonoid + Warm Irrigation; DO NOT cauterize!';
+      if (hemostasisText.textContent !== instructions) hemostasisText.textContent = instructions;
+    } else if (hemostasisText.textContent) {
+      hemostasisText.textContent = '';
+    }
   }
 
   function frame(state, dt) {

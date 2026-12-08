@@ -277,7 +277,7 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
     for (const btn of toolButtons) {
       const t = btn.dataset.tool;
       btn.setAttribute('aria-pressed', String(state.tool === t));
-      btn.disabled = !activeStage || (t === 'aspirator' && state.stage !== 'SUBCORTICAL_RESECTION');
+      btn.disabled = !activeStage || ((t === 'aspirator' || t === 'cautery') && state.stage !== 'SUBCORTICAL_RESECTION');
     }
     const isStimTool = state.tool === 'bipolar' || state.tool === 'monopolar';
     stimDeliveryControls.hidden = !isStimTool;
@@ -359,6 +359,7 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
     else if (k === '2') dispatch({ type: 'SET_TOOL', tool: 'monopolar' });
     else if (k === '3' && st === 'SUBCORTICAL_RESECTION') dispatch({ type: 'SET_TOOL', tool: 'aspirator' });
     else if (k === '4') dispatch({ type: 'SET_TOOL', tool: 'tag' });
+    else if (k === '5' && st === 'SUBCORTICAL_RESECTION') dispatch({ type: 'SET_TOOL', tool: 'cautery' });
     else if (k === 'i') dispatch({ type: 'APPLY_COLD_IRRIGATION' });
   });
 

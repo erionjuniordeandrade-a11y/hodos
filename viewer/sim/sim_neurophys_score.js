@@ -159,7 +159,10 @@ export function computeDebriefScore(state) {
     ? Number((adResponses.reduce((a, b) => a + b, 0) / adResponses.length).toFixed(1))
     : null;
 
+  const { bleedsTriggered = 0, bleedsControlled = 0, perforatorCauterized = 0 } = state.hemostasis ?? {};
+  const uncontrolledBleeds = Math.max(0, bleedsTriggered - bleedsControlled);
   let compScore = 100;
+  if (bleedsTriggered > 0) compScore -= perforatorCauterized * 30 + uncontrolledBleeds * 15;
   compScore -= seizures.length * 35;
   const unresolvedAd = comp.activeAdStartedAtSec != null;
   if (unresolvedAd) compScore -= 15;
@@ -222,6 +225,10 @@ export function computeDebriefScore(state) {
     overall >= 60 ? 'D' : 'F';
 
   const summaryBullets = [];
+  if (bleedsTriggered > 0) {
+    const injury = perforatorCauterized === 1 ? '1 deep perforator cauterized' : `${perforatorCauterized} deep perforators cauterized`;
+    summaryBullets.push(`Hemostasis. ${bleedsControlled} of ${bleedsTriggered} bleeds controlled. ${injury}.`);
+  }
   if (unmappedResection) {
     summaryBullets.push(
       'Unmapped resection (failed safety gate): tumor was aspirated without a calibrated cortical threshold and mapped sites. Resection without mapping scores as a failure regardless of extent.'
@@ -315,6 +322,9 @@ export function computeDebriefScore(state) {
         afterdischargeCount: afterdischarges.length,
         irrigationCount: irrigations.length,
         seizureCount: seizures.length,
+        bleedsTriggered,
+        bleedsControlled,
+        perforatorCauterized,
         unresolvedAd,
         avgAdRecognitionSec,
         peakIrritability: Number(peakIrritability.toFixed(1)),
