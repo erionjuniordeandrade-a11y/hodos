@@ -233,6 +233,14 @@ export function computeDebriefScore(state) {
       ? ` — WARNING: >20% transection of ${criticalBreaches.map((b) => `${b.label} (${b.percent}%)`).join(', ')}.`
       : ' with eloquent white-matter pathways preserved (<20% exposure).')
   );
+  const ischemia = state.perforatorIschemia;
+  if (ischemia?.nadirPct <= 50) {
+    const lastPct = Math.round(state.monitoring?.mepAmplitudePct ?? ischemia.nadirPct);
+    const continued = ischemia.unaddressedSteps
+      ? ` Resection continued during the alarm (${ischemia.unaddressedSteps} aspiration steps).`
+      : '';
+    summaryBullets.push(`dMEP nadir ${Math.round(ischemia.nadirPct)}%. At closure: ${lastPct}%.${continued}`);
+  }
   if (skippedRampPenalty) {
     summaryBullets.push(
       'Skipped cortical threshold calibration ramp (initial cortical stimulation >= 5.0 mA without ramping from <= 2.5 mA).'

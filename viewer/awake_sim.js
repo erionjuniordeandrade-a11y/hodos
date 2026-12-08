@@ -40,8 +40,8 @@ let state = createInitialState(initialScenario, {
 let spatialIndex = null;
 let viewport = null;
 let viewportReady = false;
-let activeHoldStartMs = null;
-let pendingProgrammaticDuration = null;
+let activeDelivery = null;
+let programmaticDelivery = null;
 let lastTickMs = performance.now();
 let tickAccumSec = 0;
 let rafHandle = 0;
@@ -142,6 +142,10 @@ function dispatch(action) {
   const prevState = state;
   const { state: nextState, event } = simTransition(prevState, action, spatialIndex);
   state = nextState;
+  if (activeDelivery && state.simState !== 'STIMULATING') {
+    activeDelivery = null;
+    consoleUi.setHoldTimer(false);
+  }
   if (!event.ok) handleRejectedEvent(event);
   else handleAcceptedEvent(prevState, nextState, event);
   renderAll(event);
@@ -156,6 +160,8 @@ function loadCase(scenarioId, { mode = state.mode, seed = explicitSeed } = {}) {
     tutorialUi.exitTutorial({ restoreFocus: false });
   }
   debriefUi.reset();
+  activeDelivery = null;
+  consoleUi.setHoldTimer(false);
   consoleUi.setDrawerCollapsed(false);
   state = createInitialState(sc, {
     ...(seed !== undefined ? { seed } : {}),
@@ -165,6 +171,7 @@ function loadCase(scenarioId, { mode = state.mode, seed = explicitSeed } = {}) {
   });
   preopUi.reset(sc);
   patientUi.reset(state.seed);
+  simAudio.stopStimMonitor();
   consoleUi.hideAlert();
   consoleUi.resetEcog();
 
@@ -215,32 +222,26 @@ async function initViewport() {
       onStimHoldStart(hitInfo) {
         if (state.stage !== 'CORTICAL_MAPPING' && state.stage !== 'SUBCORTICAL_RESECTION') return;
         const mode = consoleUi.getDeliveryMode();
+        const durationSec = mode === 'hold' ? 0.5 : consoleUi.getPresetDuration();
         const { event } = dispatch({
           type: 'START_STIMULATION',
           point3: hitInfo.point3,
-          durationSec: mode === 'hold' ? 0.5 : consoleUi.getPresetDuration(),
+          durationSec,
           surface: getEffectiveSurface(hitInfo),
           gyrusId: hitInfo.gyrusKey || hitInfo.gyrusId || null,
         });
         if (!event.ok) return;
-        activeHoldStartMs = performance.now();
+        activeDelivery = { mode, durationSec, startedAtMs: performance.now(), programmatic: Boolean(programmaticDelivery) };
         if (mode === 'hold') consoleUi.setHoldTimer(true, 0);
       },
       onStimHoldEnd(hitInfo) {
-        consoleUi.setHoldTimer(false);
-        activeHoldStartMs = null;
-        if (state.simState !== 'STIMULATING') return;
-        const rawDur = Number(hitInfo?.durationSec);
-        const presetDur = consoleUi.getPresetDuration();
-        let effectiveDur;
-        if (pendingProgrammaticDuration != null) {
-          effectiveDur = Math.max(0.5, Number(pendingProgrammaticDuration));
-        } else if (consoleUi.getDeliveryMode() === 'click') {
-          effectiveDur = presetDur;
-        } else {
-          effectiveDur = Math.max(0.5, Number.isFinite(rawDur) ? rawDur : presetDur);
-        }
-        dispatch({ type: 'COMPLETE_STIMULATION', durationSec: effectiveDur });
+        if (state.simState !== 'STIMULATING' || !activeDelivery
+          || activeDelivery.programmatic !== Boolean(programmaticDelivery)) return;
+        // Preset delivery continues after pointer-up. Test clicks still complete synchronously.
+        if (activeDelivery.mode === 'click' && !programmaticDelivery) return;
+        const durationSec = programmaticDelivery?.durationSec ??
+          (activeDelivery.mode === 'hold' ? hitInfo?.durationSec : activeDelivery.durationSec);
+        dispatch({ type: 'COMPLETE_STIMULATION', durationSec });
       },
       onResectStep(hitInfo) {
         if (state.stage !== 'SUBCORTICAL_RESECTION') {
@@ -305,11 +306,16 @@ function startAnimationLoop() {
   function frame(now) {
     const dt = Math.min(0.1, Math.max(0.004, (now - lastTickMs) / 1000));
     lastTickMs = now;
-    consoleUi.renderEcogFrame(state, dt);
-
-    if (activeHoldStartMs != null && state.simState === 'STIMULATING' && consoleUi.getDeliveryMode() === 'hold') {
-      consoleUi.setHoldTimer(true, (now - activeHoldStartMs) / 1000);
+    if (activeDelivery && state.simState === 'STIMULATING') {
+      const elapsedSec = (now - activeDelivery.startedAtMs) / 1000;
+      if (activeDelivery.mode === 'hold') consoleUi.setHoldTimer(true, elapsedSec);
+      else if (elapsedSec >= activeDelivery.durationSec) {
+        dispatch({ type: 'COMPLETE_STIMULATION', durationSec: activeDelivery.durationSec });
+      }
     }
+
+    consoleUi.renderEcogFrame(state, dt);
+    simAudio.tickStimMonitor(dt);
 
     if (state.stage === 'CORTICAL_MAPPING' || state.stage === 'SUBCORTICAL_RESECTION') {
       patientUi.tickPacing(dt);
@@ -338,6 +344,13 @@ const isTestHarnessAllowed =
   location.hostname === '::1' ||
   location.hostname === '[::1]';
 
+function clickWorldPointForTest(point3, opts) {
+  if (!viewport) return null;
+  programmaticDelivery = { durationSec: opts?.durationSec ?? null };
+  try { return viewport.simulateClickAtWorldPoint(point3, opts); }
+  finally { programmaticDelivery = null; }
+}
+
 if (isTestHarnessAllowed) {
   window.__awakeSimTest = {
     get ready() { return Boolean(viewportReady && spatialIndex); },
@@ -360,18 +373,8 @@ if (isTestHarnessAllowed) {
     lockThreshold: (ma) => dispatch({ type: 'LOCK_THRESHOLD', amplitudeMa: ma }),
     getReplayFrames: () => debriefUi.getReplayFrames(),
     scrubReplay: (index) => debriefUi.scrubReplay(index),
-    clickWorldPoint: (point3, opts) => {
-      if (!viewport) return null;
-      pendingProgrammaticDuration = opts?.durationSec ?? null;
-      try { return viewport.simulateClickAtWorldPoint(point3, opts); }
-      finally { pendingProgrammaticDuration = null; }
-    },
-    simulateClickAtWorldPoint: (point3, opts) => {
-      if (!viewport) return null;
-      pendingProgrammaticDuration = opts?.durationSec ?? null;
-      try { return viewport.simulateClickAtWorldPoint(point3, opts); }
-      finally { pendingProgrammaticDuration = null; }
-    },
+    clickWorldPoint: clickWorldPointForTest,
+    simulateClickAtWorldPoint: clickWorldPointForTest,
     projectWorldPointToClient: (point3) => viewport?.projectWorldPoint?.(point3) ?? null,
     getViewportDebug: () => viewport?.getDebugState() ?? null,
     getSpatialIndexStats: () => ({

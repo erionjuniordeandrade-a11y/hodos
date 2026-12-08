@@ -13,6 +13,57 @@ import {
   isTaskValidForTract,
 } from './sim_neurophys_core.js';
 
+export const BASELINE_PERFORATOR_ISCHEMIA = Object.freeze({
+  active: false,
+  mapBoostActive: false,
+  mapMmHg: 75,
+  nadirPct: 100,
+  resectionPaused: false,
+  unaddressedSteps: 0,
+  recoveryCeilingPct: 100,
+});
+
+export function getPerforatorIschemia(state) {
+  if (state.perforatorIschemia) return state.perforatorIschemia;
+  const pct = state.monitoring?.mepAmplitudePct ?? 100;
+  return { ...BASELINE_PERFORATOR_ISCHEMIA, active: Boolean(state.monitoring?.ischemiaAlarm) || pct <= 50, nadirPct: pct };
+}
+
+function updateMep(monitoring, pct, timeSec, ischemiaActive) {
+  return {
+    ...monitoring,
+    mepAmplitudePct: pct,
+    mepStatus: pct <= 50 ? 'critical' : pct < 80 ? 'warning' : 'stable',
+    ischemiaAlarm: ischemiaActive && pct <= 50,
+    mepHistory: [...(monitoring.mepHistory ?? []), { timeSec, pct }],
+  };
+}
+
+export function advancePerfusion(state, deltaSec, timeSec) {
+  const ischemia = getPerforatorIschemia(state);
+  if (state.stage !== 'SUBCORTICAL_RESECTION' || !ischemia.active) return null;
+  const currentPct = state.monitoring.mepAmplitudePct;
+  const ceiling = ischemia.recoveryCeilingPct;
+  const recoveryRate = ischemia.mapBoostActive ? 6 : 2;
+  const nextPct = Number((ischemia.resectionPaused
+    ? Math.min(ceiling, currentPct + deltaSec * recoveryRate)
+    : Math.max(15, currentPct - deltaSec * 0.5)).toFixed(2));
+  // A structurally injured tract may stabilize below baseline.
+  const recovered = ischemia.resectionPaused && nextPct >= ceiling;
+  return {
+    recovered,
+    monitoring: nextPct !== currentPct || recovered
+      ? updateMep(state.monitoring, nextPct, timeSec, !recovered)
+      : state.monitoring,
+    perforatorIschemia: {
+      ...ischemia,
+      active: !recovered,
+      resectionPaused: ischemia.resectionPaused && !recovered,
+      nadirPct: Math.min(ischemia.nadirPct, nextPct),
+    },
+  };
+}
+
 /**
  * Evaluate a single 5 mm subcortical tumor resection step.
  * Removes tumor voxels within radiusMm, updates cumulative unique streamline transection
@@ -211,23 +262,37 @@ export function evaluateResectionStep(state, point3, radiusMm = 5, spatialIndex 
   };
 
   let mepAmplitudePct;
-  let mepStatus;
-  if (nearestMotorDistMm < 3.0 || maxCstDamageFraction > 0.05) {
+  const recoveryCeilingPct = Math.max(25, Math.round(100 - maxCstDamageFraction * 180));
+  const newMotorDamage = tractExposures.some(({ tractId, cumulativeFraction }) =>
+    isMotorCstTract(tractId, tractThresholds[tractId]) &&
+    cumulativeFraction > (state.tractDamage?.[tractId]?.fraction ?? 0)
+  );
+  const newPerfusionRisk = nearestMotorDistMm < 3.0 || (maxCstDamageFraction > 0.05 && newMotorDamage);
+  if (newPerfusionRisk) {
     const distDrop = nearestMotorDistMm < 3.0 ? (3.0 - nearestMotorDistMm) * 6 : 0;
     const dmgDrop = maxCstDamageFraction * 55;
     mepAmplitudePct = Math.round(clamp(48 - distDrop - dmgDrop, 25, 48));
-    mepStatus = 'critical';
   } else if (nearestMotorDistMm < 5.0) {
     mepAmplitudePct = Math.round(clamp(58 + ((nearestMotorDistMm - 3.0) / 2.0) * 20, 58, 78));
-    mepStatus = 'warning';
   } else if (nearestMotorDistMm < 8.0) {
     mepAmplitudePct = Math.round(clamp(82 + ((nearestMotorDistMm - 5.0) / 3.0) * 10, 82, 92));
-    mepStatus = 'stable';
   } else {
-    const ceiling = Math.max(25, Math.round(100 - maxCstDamageFraction * 180));
-    mepAmplitudePct = Math.min(ceiling, Math.max(92, prevMonitoring.mepAmplitudePct ?? 100));
-    mepStatus = mepAmplitudePct < 50 ? 'critical' : mepAmplitudePct < 80 ? 'warning' : 'stable';
+    mepAmplitudePct = Math.max(92, prevMonitoring.mepAmplitudePct ?? 100);
   }
+  mepAmplitudePct = Math.min(recoveryCeilingPct, mepAmplitudePct);
+
+  const ischemia = getPerforatorIschemia(state);
+  const continuedDuringAlarm = ischemia.active && !ischemia.resectionPaused;
+  if (continuedDuringAlarm) {
+    mepAmplitudePct = Math.min(mepAmplitudePct, Math.max(15, prevMonitoring.mepAmplitudePct - 8));
+  }
+  const nextIschemia = {
+    ...ischemia,
+    active: ischemia.active || (newPerfusionRisk && mepAmplitudePct <= 50),
+    nadirPct: Math.min(ischemia.nadirPct, mepAmplitudePct),
+    unaddressedSteps: ischemia.unaddressedSteps + Number(continuedDuringAlarm),
+    recoveryCeilingPct,
+  };
 
   const currentTimeSec = Number(state.elapsedSec ?? 0);
   const recentValidMappingNear = (state.stimHistory ?? []).some(
@@ -245,16 +310,10 @@ export function evaluateResectionStep(state, point3, radiusMm = 5, spatialIndex 
   }
 
   const nextMonitoring = {
+    ...updateMep(prevMonitoring, mepAmplitudePct, currentTimeSec, nextIschemia.active),
     modality: 'dMEP_strip',
-    mepAmplitudePct,
-    mepStatus,
-    ischemiaAlarm: mepAmplitudePct <= 50,
     continuousSpeechStatus,
     nearestMotorDistMm: Number.isFinite(nearestMotorDistMm) ? Number(nearestMotorDistMm.toFixed(2)) : null,
-    mepHistory: [
-      ...(prevMonitoring.mepHistory ?? [{ timeSec: 0, pct: 100 }]),
-      { timeSec: currentTimeSec, pct: mepAmplitudePct },
-    ],
   };
 
   return {
@@ -267,6 +326,7 @@ export function evaluateResectionStep(state, point3, radiusMm = 5, spatialIndex 
     eorPercent,
     nextBrainShift,
     nextMonitoring,
+    nextIschemia,
     nextTractDamage,
     tractExposures,
     criticalBreaches,

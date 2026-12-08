@@ -2,6 +2,8 @@
 // (DO-80 SVG object, PPTT semantic pair, Line Bisection, Visual Field quadrant,
 // Finger Tapping / Double Task cadence, Phonological Repetition, Counting).
 
+import { createLiveUtterance, previewLiveInterruption } from './sim_dulip_responses.js';
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 export function renderDulipStimulusVisual(container, {
@@ -183,4 +185,62 @@ export function renderDulipStimulusVisual(container, {
   seq.className = 'stim-object-label';
   seq.textContent = Array.isArray(t.sequence) ? t.sequence.join(' · ') : '1 · 2 · 3 · 4 · 5';
   container.append(carrier, seq);
+}
+
+export function createLivePatientSpeech(element, audio) {
+  let trial = null;
+  let utterance = null;
+  let interrupted = null;
+  let lastCue = null;
+
+  function setTrial(nextTrial) {
+    if (trial === nextTrial) return;
+    trial = nextTrial;
+    utterance = createLiveUtterance(trial);
+    lastCue = null;
+  }
+
+  function show(text) {
+    element.hidden = !text;
+    if (element.textContent !== text) element.textContent = text;
+  }
+
+  function reset() {
+    if (!element.hidden) audio.cancelSpeech();
+    show('');
+    trial = null;
+    utterance = null;
+    interrupted = null;
+    lastCue = null;
+  }
+
+  return {
+    reset,
+    frame(nextTrial, sec, wrapped) {
+      if (interrupted) return;
+      setTrial(nextTrial);
+      if (wrapped) lastCue = null;
+      show(utterance?.textAt(sec) ?? 'The patient taps steadily.');
+      const cue = utterance?.audioAt(sec);
+      if (cue && cue.start !== lastCue) {
+        if (audio.isSpeechEnabled()) audio.speak(cue.word, { queue: !wrapped });
+        lastCue = cue.start;
+      }
+    },
+    interrupt(nextTrial, sec, result) {
+      setTrial(nextTrial);
+      interrupted = previewLiveInterruption(trial, result, utterance?.textAt(sec) ?? '');
+      if (!interrupted) return;
+      audio.cancelSpeech();
+      show(interrupted.text);
+      if (interrupted.speech && audio.isSpeechEnabled()) audio.speak(interrupted.speech);
+    },
+    finish(result) {
+      const interruption = interrupted?.deficitType === result.deficitType && !result.afterdischargeTriggered
+        ? interrupted
+        : null;
+      reset();
+      return interruption;
+    },
+  };
 }

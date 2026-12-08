@@ -1,4 +1,4 @@
-import { createEcogStrip, createMepMonitor } from './sim_ecog.js';
+import { createMonitoringController } from './sim_ui_monitoring.js';
 import { normalizeHfIsiMs, STIM_CURRENT_LIMITS_MA } from './sim_neurophys_core.js';
 import { createHudRenderer } from './sim_ui_hud.js';
 
@@ -31,19 +31,10 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
   const calibrationStrip = $('calibrationStrip');
   const calibrationStatus = $('calibrationStatus');
   const lockThresholdBtn = $('lockThresholdBtn');
-  const ecogStatusBadge = $('ecogStatusBadge');
-  const ecogBox = $('ecogBox');
-  const ecogCanvas = $('ecogCanvas');
-  const ecogAdBanner = $('ecogAdBanner');
-  const ecogAdTitle = $('ecogAdTitle');
-  const ecogAdText = $('ecogAdText');
   const adStepDownBanner = $('adStepDownBanner');
   const adStepDownText = $('adStepDownText');
   const stepDownBtn = $('stepDownBtn');
   const coldIrrigationBtn = $('coldIrrigationBtn');
-  const mepBox = $('mepBox');
-  const mepStatusVal = $('mepStatusVal');
-  const mepCanvas = $('mepCanvas');
   const stimAmplitude = $('stimAmplitude');
   const stimAmplitudeVal = $('stimAmplitudeVal');
   const stimRangeTicks = $('stimRangeTicks');
@@ -105,8 +96,7 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
     }
   }
 
-  const ecogStrip = createEcogStrip(ecogCanvas);
-  const mepMonitor = createMepMonitor(mepCanvas);
+  const monitoringUi = createMonitoringController(dispatch);
 
   let deliveryMode = 'click';
   let latestState = null;
@@ -260,39 +250,7 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
       }
     }
 
-    ecogBox.dataset.simState = state.simState;
-    ecogStatusBadge.dataset.simState = state.simState;
-    const ecogLabels = {
-      IDLE: 'Baseline Alpha/Beta',
-      STIMULATING: isHf ? 'HF Train-of-5 Artifact' : '60 Hz Stim Artifact',
-      RESPONSE_WINDOW: 'Response Window',
-      AFTERDISCHARGE: 'AFTERDISCHARGE (3 Hz)',
-      SEIZURE: 'ICTAL SEIZURE',
-      RECOVERY: 'Post-Ictal Attenuation',
-    };
-    ecogStatusBadge.textContent = ecogLabels[state.simState] || state.simState;
-
-    const isAd = state.simState === 'AFTERDISCHARGE';
-    const isSeizure = state.simState === 'SEIZURE';
-    ecogAdBanner.hidden = !(isAd || isSeizure);
-    if (isSeizure) {
-      ecogAdBanner.dataset.severity = 'seizure';
-      ecogAdTitle.textContent = 'Focal Seizure Active (−10:00 Awake Penalty)';
-      ecogAdText.textContent = 'Ictal activity on the cortical strip.';
-    } else if (isAd) {
-      ecogAdBanner.dataset.severity = 'ad';
-      ecogAdTitle.textContent = 'Afterdischarges Detected on ECoG';
-      ecogAdText.textContent = 'Rhythmic 3 Hz spike-and-wave activity.';
-    }
-    coldIrrigationBtn.dataset.urgent = isAd || isSeizure ? 'true' : 'false';
-
-    const mon = state.monitoring || { mepAmplitudePct: 100, mepStatus: 'stable' };
-    const mepPct = Math.round(Number(mon.mepAmplitudePct ?? 100));
-    const mepSt = mon.mepStatus || 'stable';
-    mepBox.dataset.mepStatus = mepSt;
-    mepStatusVal.dataset.mepStatus = mepSt;
-    mepStatusVal.textContent = `${mepPct}% · ${mepSt[0].toUpperCase()}${mepSt.slice(1)}`;
-    mepMonitor.render({ mepAmplitudePct: mepPct, mepStatus: mepSt });
+    monitoringUi.render(state);
 
     advanceStageBtn.hidden = state.stage !== 'CORTICAL_MAPPING';
     const confirmedCount = Object.values(state.siteTrials ?? {}).filter((s) => s.confirmed).length;
@@ -335,19 +293,6 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
     hud.renderHud(state);
     renderStimEcogPanel(state);
     renderToolPalette(state);
-  }
-
-  function renderEcogFrame(state, dt) {
-    const stim = state.pendingStimulation ?? state.stimulator;
-    ecogStrip.render({
-      simState: state.simState,
-      stimMode: stim.mode,
-      amplitudeMa: stim.amplitudeMa,
-      isiMs: stim.isiMs,
-      pulseWidthUs: stim.pulseWidthUs,
-      irritability: state.corticalIrritability / 100,
-      dt,
-    });
   }
 
   scenarioSelect.addEventListener('change', () => {
@@ -419,10 +364,12 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
 
   return {
     render,
-    renderEcogFrame,
+    renderEcogFrame: monitoringUi.frame,
+    triggerEmg: monitoringUi.triggerEmg,
+    releaseEmg: monitoringUi.releaseEmg,
     setDrawerCollapsed,
-    resetEcog: () => ecogStrip.reset(),
-    destroy: () => { ecogStrip.destroy(); mepMonitor.destroy(); },
+    resetEcog: monitoringUi.reset,
+    destroy: monitoringUi.destroy,
     showAlert,
     hideAlert,
     flashSeizureDelta,

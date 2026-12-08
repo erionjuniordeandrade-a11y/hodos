@@ -1,6 +1,7 @@
 // FSM event handler bridge for the Hodos Awake Mapping Simulator.
 // Translates accepted and rejected FSM events into UI, audio, and 3D viewport side effects.
 
+import { getEmgRecruitment } from './sim_emg.js';
 import { getDulipTaskById } from './sim_dulip.js';
 
 export function createEventHandlers({
@@ -13,7 +14,9 @@ export function createEventHandlers({
   announce,
 }) {
   function handleRejectedEvent(event) {
-    if (event.reason === 'budget_exceeded') {
+    if (event.reason === 'resection_paused_for_perfusion') {
+      consoleUi.showAlert(event.message, 'info', 2200);
+    } else if (event.reason === 'budget_exceeded') {
       announce(preopUi.showBudgetError(event.totalCostSec, event.budgetSec));
     } else if (event.reason === 'locked_in_graded_mode' || event.reason === 'xray_locked_in_graded_mode') {
       consoleUi.showAlert('X-Ray HCP1065 tracts are locked during active Graded stages. Switch to Practice Mode or complete Debrief.', 'info', 3500);
@@ -38,6 +41,11 @@ export function createEventHandlers({
 
   function handleAcceptedEvent(prevState, nextState, event) {
     const viewport = getViewport();
+    if (prevState.simState === 'STIMULATING' && nextState.simState !== 'STIMULATING') {
+      simAudio.stopStimMonitor();
+      consoleUi.releaseEmg();
+      if (event.type !== 'STIMULATION_COMPLETED') patientUi.cancelLiveSpeech();
+    }
     switch (event.type) {
       case 'BATTERY_SELECTED':
         patientUi.resetTrial(nextState);
@@ -74,7 +82,7 @@ export function createEventHandlers({
           patientUi.appendFeedEntry(nextState, {
             kind: 'event',
             meta: 'Stage 3 · Subcortical Resection',
-            text: 'Entering white-matter resection corridor. Watch Direct Cortical MEP (Strip) >50% ischemia alarm and progressive Brain Shift while mapping subcortical limits.',
+            text: 'Entering white-matter resection corridor. Watch for a dMEP drop to ≤50% of baseline and progressive Brain Shift while mapping subcortical limits.',
             statusLabel: 'Resecting',
             statusKind: 'normal',
           });
@@ -128,9 +136,20 @@ export function createEventHandlers({
         patientUi.resetTrial(nextState);
         break;
 
-      case 'STIMULATION_STARTED':
+      case 'STIMULATION_STARTED': {
         viewport?.setStimVisualState('STIMULATING', event.point3);
-        simAudio.playStimHum({ mode: event.mode, durationSec: Math.min(0.6, event.durationSec || 0.35) });
+        patientUi.previewStimulation(event.preview, nextState);
+        if (event.amplitudeMa > 0) {
+          const recruitment = getEmgRecruitment(event.preview, nextState.scenario);
+          consoleUi.triggerEmg(recruitment);
+          simAudio.startStimMonitor(event, recruitment);
+        }
+        break;
+      }
+
+      case 'PERFUSION_INTERVENTION':
+        consoleUi.showAlert(event.message, 'info', 3500);
+        announce(event.message);
         break;
 
       case 'STIMULATION_COMPLETED': {
@@ -213,14 +232,16 @@ export function createEventHandlers({
           consoleUi.showAlert(event.message || 'No tumor voxels at this site — position aspirator inside the lesion cavity.', 'info', 2800);
         } else if (event.removedCount > 0) {
           const breach = event.criticalBreaches?.length
-            ? ` WARNING: ${event.criticalBreaches.map((b) => `${b.label} ${b.percent}%`).join(', ')} exposed.`
+            ? nextState.mode === 'graded'
+              ? ' WARNING: Eloquent margin breached.'
+              : ` WARNING: ${event.criticalBreaches.map((b) => `${b.label} ${b.percent}%`).join(', ')} exposed.`
             : '';
           if (event.criticalBreaches?.length) {
-            consoleUi.showAlert(`Eloquent tract warning: ${event.criticalBreaches.map((b) => b.label).join(', ')} margin breached!`, 'seizure', 4500);
-          } else if (nextState.monitoring?.mepStatus === 'critical' || nextState.monitoring?.ischemiaAlarm) {
-            consoleUi.showAlert(`Direct Cortical MEP (Strip) drop to ${Math.round(nextState.monitoring.mepAmplitudePct)}% (>50% ischemia alarm) — halt resection and inspect perforators/CST!`, 'seizure', 4500);
+            consoleUi.showAlert(breach.trim(), 'seizure', 4500);
+          } else if (nextState.monitoring?.ischemiaAlarm) {
+            consoleUi.showAlert(`Direct Cortical MEP (Strip) drop to ${Math.round(nextState.monitoring.mepAmplitudePct)}% (≤50% of baseline). Raise MAP and pause resection.`, 'seizure', 4500);
           } else if (nextState.monitoring?.mepStatus === 'warning') {
-            consoleUi.showAlert(`Direct Cortical MEP (Strip) warning (${Math.round(nextState.monitoring.mepAmplitudePct)}%) — approaching pyramidal tract.`, 'warn', 3500);
+            consoleUi.showAlert(`Direct Cortical MEP (Strip) warning (${Math.round(nextState.monitoring.mepAmplitudePct)}% of baseline).`, 'warn', 3500);
           }
           patientUi.appendFeedEntry(nextState, {
             kind: event.criticalBreaches?.length || nextState.monitoring?.mepStatus === 'critical' ? 'deficit' : 'normal',

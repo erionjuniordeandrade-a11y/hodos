@@ -25,6 +25,7 @@ import {
   handleSetStimulator,
   handleSetActiveTask,
   handleResectVoxels,
+  handlePerfusionIntervention,
 } from './sim_fsm_ops.js';
 import {
   handleStartStimulation,
@@ -75,7 +76,7 @@ export function simTransition(state, action, spatialIndex = null) {
     case 'SET_TOOL': return handleSetTool(state, action);
     case 'SET_STIMULATOR': return handleSetStimulator(state, action);
     case 'SET_ACTIVE_TASK': return handleSetActiveTask(state, action);
-    case 'START_STIMULATION': return handleStartStimulation(state, action);
+    case 'START_STIMULATION': return handleStartStimulation(state, action, spatialIndex);
     case 'COMPLETE_STIMULATION': return handleCompleteStimulation(state, action, spatialIndex);
     case 'LOCK_THRESHOLD': return handleLockThreshold(state, action);
     case 'CLASSIFY_RESPONSE': return handleClassifyResponse(state, action);
@@ -85,6 +86,8 @@ export function simTransition(state, action, spatialIndex = null) {
     case 'PLACE_TAG': return handlePlaceTag(state, action);
     case 'REMOVE_TAG': return handleRemoveTag(state, action);
     case 'RESECT_VOXELS': return handleResectVoxels(state, action, spatialIndex);
+    case 'RAISE_MAP':
+    case 'PAUSE_RESECTION': return handlePerfusionIntervention(state, action);
     case 'TOGGLE_XRAY': return handleToggleXray(state, action);
     case 'CLOSE_CAVITY': return handleCloseCavity(state);
     default:

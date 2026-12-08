@@ -9,6 +9,8 @@ import {
 } from './sim_neurophys.js';
 import { STIM_CURRENT_LIMITS_MA } from './sim_neurophys_core.js';
 
+import { BASELINE_PERFORATOR_ISCHEMIA, getPerforatorIschemia } from './sim_neurophys_resect.js';
+
 export { DEFICIT_TYPES };
 
 export const CLINICAL_STAGES = Object.freeze([
@@ -242,6 +244,7 @@ export function createInitialState(scenario, options = {}) {
       magnitudeMm: 0,
       vectorMm: [0, 0, 0],
     },
+    perforatorIschemia: { ...BASELINE_PERFORATOR_ISCHEMIA },
     monitoring: {
       modality: 'dMEP_strip',
       mepAmplitudePct: 100,
@@ -339,6 +342,7 @@ export function exportSessionLog(state) {
           vectorMm: [...state.brainShift.vectorMm],
         }
       : { magnitudeMm: 0, vectorMm: [0, 0, 0] },
+    perforatorIschemia: { ...getPerforatorIschemia(state) },
     monitoring: state.monitoring
       ? {
           modality: state.monitoring.modality ?? 'dMEP_strip',

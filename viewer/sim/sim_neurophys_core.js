@@ -267,7 +267,7 @@ export function queryHfMotor(spatialIndex, point3, scenario) {
   return { hit, elapsedMs };
 }
 
-function recruitMep(point3, suprathresholdMa) {
+export function recruitMep(point3, suprathresholdMa) {
   const [x, y, z] = point3;
   let muscle = 'APB / FDI (Hand)';
   let baselineMs = 21.4;
@@ -300,8 +300,8 @@ export function buildHfMep(hit, cfg, { point3, surface, polarity, amplitudeMa, e
   const signal = mepTriggered ? recruitMep(point3, effectiveAmpMa - effectiveThresholdMa) : null;
   const cathodalSubcortical = surface === 'subcortical' && polarity === 'cathodal';
   const distanceEstimate = cathodalSubcortical ? ` (est. ≤ ${effectiveAmpMa.toFixed(1)} mm to CST)` : '';
-  const gradedSummary = signal
-    ? `MEP + at ${amplitudeMa.toFixed(1)} mA · ${signal.muscle} ${signal.latencyMs.toFixed(1)} ms, ${signal.amplitudeUv} µV${distanceEstimate}`
+  const blindSummary = signal
+    ? `MEP + at ${amplitudeMa.toFixed(1)} mA · ${signal.muscle} ${signal.latencyMs.toFixed(1)} ms, ${signal.amplitudeUv} µV`
     : `No MEP at ${amplitudeMa.toFixed(1)} mA`;
   return {
     tractId: hit.tractId,
@@ -311,7 +311,8 @@ export function buildHfMep(hit, cfg, { point3, surface, polarity, amplitudeMa, e
     amplitudeMa,
     polarity,
     polarityCaution,
-    gradedSummary,
+    blindSummary,
+    gradedSummary: signal ? blindSummary + distanceEstimate : blindSummary,
     mepTriggered,
     safetyMarginMm: distanceMm,
     rule: '1 mA ≈ 1 mm (cathodal subcortical CST)',

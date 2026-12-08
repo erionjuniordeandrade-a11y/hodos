@@ -150,6 +150,7 @@
   .sim-workspace{height:auto;min-height:0;display:flex;flex-direction:column;overflow:visible}
   .sim-viewport-wrap{height:min(64svh,590px);min-height:360px;flex:none}
   .sim-clinical-drawer{height:auto;max-height:none;min-height:0;overflow:visible;border-top:1px solid var(--color-rule);border-left:0;padding:14px}
+  .sim-stage-actions-rail{margin-inline:-14px;padding-inline:14px}
   .sim-clinical-drawer>.sim-card+.sim-card,.sim-clinical-drawer>#patientPanel+.sim-card{margin-top:14px;padding-top:12px}
   .sim-hud{max-width:calc(100% - 24px);padding:6px 7px}
   .sim-hud .hud-metric{gap:4px;padding:0 6px}

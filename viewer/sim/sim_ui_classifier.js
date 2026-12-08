@@ -170,3 +170,39 @@ export function createDeficitClassifier({ dispatch, onSuggestTagLabel, onDropTag
 
   return { render, handleShortcut };
 }
+
+export function renderSterileTags(tagsList, state, { dispatch, formatCoords }) {
+  tagsList.replaceChildren();
+  if (state.tags.length === 0) {
+    const empty = document.createElement('li');
+    empty.className = 'sim-tags-empty';
+    empty.textContent = 'No sterile tags placed yet.';
+    tagsList.appendChild(empty);
+    return;
+  }
+  for (const tag of state.tags) {
+    const li = document.createElement('li');
+    li.className = 'sim-tag-row';
+    const num = document.createElement('span');
+    num.className = 'sim-tag-badge';
+    num.textContent = String(tag.number);
+    const info = document.createElement('div');
+    info.className = 'sim-tag-info';
+    const lbl = document.createElement('span');
+    lbl.className = 'sim-tag-label';
+    const showVerify = state.mode === 'practice' || state.stage === 'DEBRIEF';
+    lbl.textContent = `${tag.label}${showVerify && tag.confirmed ? ' ✓' : ''}`;
+    const sub = document.createElement('span');
+    sub.className = 'sim-tag-sub';
+    sub.textContent = `${state.mode === 'practice' || state.stage === 'DEBRIEF' ? (tag.tractId || tag.stage) : tag.stage} · ${formatCoords(tag.point3)}`;
+    info.append(lbl, sub);
+    const rmBtn = document.createElement('button');
+    rmBtn.type = 'button';
+    rmBtn.className = 'sim-tag-remove';
+    rmBtn.setAttribute('aria-label', `Remove sterile tag ${tag.number}`);
+    rmBtn.textContent = '×';
+    rmBtn.addEventListener('click', () => dispatch({ type: 'REMOVE_TAG', tagId: tag.id }));
+    li.append(num, info, rmBtn);
+    tagsList.appendChild(li);
+  }
+}

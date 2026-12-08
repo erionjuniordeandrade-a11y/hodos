@@ -167,3 +167,12 @@
 
 .sim-debrief-actions{display:flex;flex-wrap:wrap;gap:var(--space-xs);border-top:1px solid var(--color-rule);padding-top:var(--space-sm)}
 .sim-debrief-actions .sim-btn-primary{flex:1}
+
+.sim-live-utterance{margin:0;padding:7px 9px;border:1px solid var(--color-rule);border-radius:var(--radius);background:var(--color-stage);font-size:.8rem;line-height:1.35;min-height:2.25em;overflow-wrap:anywhere}
+.sim-emg-box{display:grid;gap:4px;padding:6px 7px;background:var(--color-plate);border:1px solid var(--color-rule);border-radius:var(--radius)}
+.sim-emg-scope{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px;align-items:stretch}
+.sim-emg-channels{display:grid;grid-template-rows:repeat(3,1fr);color:var(--color-muted);font:600 .66rem/1.2 var(--font-outlier)}
+.sim-emg-channels>div{align-self:center}
+.sim-emg-channels output{display:block;color:var(--color-ink);font-variant-numeric:tabular-nums}
+#emgCanvas{display:block;width:100%;height:84px;background:var(--color-stage);border:1px solid var(--color-rule);border-radius:var(--radius)}
+#raiseMapBtn{align-self:flex-start}

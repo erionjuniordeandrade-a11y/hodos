@@ -1,6 +1,7 @@
 // FSM handlers for manual threshold locking, blind deficit classification,
 // cold Ringer's irrigation, and physiological time stepping. Zero DOM deps.
 
+import { advancePerfusion } from './sim_neurophys_resect.js';
 import {
   DEFICIT_TYPES,
   SEIZURE_TIME_PENALTY_SEC,
@@ -383,6 +384,20 @@ export function handleTickTime(state, action) {
     irritability = clamp(irritability - deltaSec * 0.6, 0, 100);
   }
 
+  const perfusion = advancePerfusion({ ...state, monitoring: nextMonitoring }, deltaSec, nextElapsedSec);
+  if (perfusion) nextMonitoring = perfusion.monitoring;
+  if (perfusion?.recovered) {
+    const pct = nextMonitoring.mepAmplitudePct;
+    nextTimeline = appendTimeline(nextTimeline, {
+      timeSec: nextElapsedSec,
+      stage: state.stage,
+      simState: nextSimState,
+      action: 'DMEP_STABILIZED',
+      summary: `dMEP stabilized at ${pct}%. Resection pause ended.`,
+      detail: { mepPct: pct },
+    });
+  }
+
   irritability = Number(irritability.toFixed(2));
 
   const built = {
@@ -394,6 +409,7 @@ export function handleTickTime(state, action) {
     corticalIrritability: irritability,
     complications: nextComp,
     monitoring: nextMonitoring,
+    perforatorIschemia: perfusion?.perforatorIschemia ?? state.perforatorIschemia,
     timeline: nextTimeline,
     responseWindowTimerSec,
     seizureTimerSec,

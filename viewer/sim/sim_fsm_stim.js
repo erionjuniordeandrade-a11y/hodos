@@ -22,7 +22,7 @@ const RESPONSE_WINDOW_SEC = 4;
 const SEIZURE_DURATION_SEC = 15;
 const RECOVERY_AFTER_SEIZURE_SEC = 15;
 
-export function handleStartStimulation(state, action) {
+export function handleStartStimulation(state, action, spatialIndex) {
   if (state.stage !== 'CORTICAL_MAPPING' && state.stage !== 'SUBCORTICAL_RESECTION') {
     const message = state.stage === 'DEBRIEF'
       ? 'Case closed in Debrief — start a new case or retry to map.'
@@ -80,6 +80,8 @@ export function handleStartStimulation(state, action) {
     startedAtSec: state.elapsedSec,
   };
 
+  // Preview the seeded response without advancing RNG, trials, or the classification window.
+  const preview = evaluateStimulation(state, pendingStimulation, spatialIndex);
   const nextState = {
     ...state,
     simState: 'STIMULATING',
@@ -95,6 +97,7 @@ export function handleStartStimulation(state, action) {
     state: nextState,
     event: {
       type: 'STIMULATION_STARTED',
+      preview,
       ok: true,
       point3,
       durationSec,
@@ -123,8 +126,10 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
 
   const result = evaluateStimulation(state, stimEvent, spatialIndex);
   const orCycleSec = Math.max(STIM_OR_TIME_SEC, effectiveDuration);
-  const nextElapsedSec = Number((state.elapsedSec + orCycleSec).toFixed(2));
-  const totalTimeDeducted = orCycleSec + (result.timePenaltySec ?? 0);
+  const timedDeliverySec = Math.max(0, state.elapsedSec - (pending.startedAtSec ?? state.elapsedSec));
+  const remainingCycleSec = Math.max(0, orCycleSec - timedDeliverySec);
+  const nextElapsedSec = Number((state.elapsedSec + remainingCycleSec).toFixed(2));
+  const totalTimeDeducted = remainingCycleSec + (result.timePenaltySec ?? 0);
   const nextAwakeRemaining = Math.max(0, Number((state.awakeTimeRemainingSec - totalTimeDeducted).toFixed(2)));
   const nextFatigue = Number(clamp(state.fatigue + (result.fatigueDelta ?? 0), 0, 100).toFixed(2));
   const nextIrritability = result.nextIrritability;

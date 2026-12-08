@@ -218,3 +218,84 @@ export function buildPatientResponse({
       };
   }
 }
+
+export function createLiveUtterance(trial) {
+  const expected = trial.taskId === 'line_bisection'
+    ? 'Right here looks centered.'
+    : trial.taskId === 'double_task'
+      ? trial.expectedResponse.split('"')[1] ?? trial.expectedResponse
+      : trial.expectedResponse;
+  if (trial.stimulusType === 'motor') return null;
+
+  const carrier = trial.taskId === 'do80_naming' ? 'This is a' : '';
+  const words = trial.sequence ?? (carrier ? [carrier, trial.target.toLowerCase() + '.'] : expected.split(' '));
+  const joiner = trial.sequence ? ', ' : ' ';
+  const frames = words.map((word, index) => ({
+    word,
+    start: carrier ? [0.18, 2.05][index] : 0.18 + index * (3.45 / words.length),
+  }));
+  return {
+    textAt(sec) {
+      const spoken = frames.filter(({ start }) => sec >= start);
+      if (!spoken.length) return '…';
+      const last = spoken.at(-1);
+      const progress = Math.min(last.word.length, 1 + Math.floor((sec - last.start) * 24));
+      const text = [...spoken.slice(0, -1).map(({ word }) => word), last.word.slice(0, progress)].join(joiner);
+      return text + (spoken.length < frames.length ? '…' : '');
+    },
+    audioAt(sec) {
+      if (carrier || trial.sequence) return frames.findLast(({ start }) => sec >= start) ?? null;
+      return sec >= frames[0].start ? { start: frames[0].start, word: expected } : null;
+    },
+  };
+}
+
+export function previewLiveInterruption(trial, result, spoken) {
+  if (!result?.deficitTriggered || result.falseNegative || result.activeTaskId !== trial.taskId) return null;
+  const { deficitType } = result;
+  const naming = trial.taskId === 'do80_naming';
+  const target = trial.target?.toLowerCase() ?? trial.targetWord
+    ?? (trial.taskId === 'double_task' ? trial.expectedResponse.split('"')[1] : null)
+    ?? trial.expectedResponse;
+  const carrier = naming ? 'This is a… ' : '';
+  let text;
+  let speech = '';
+  switch (deficitType) {
+    case 'speech_arrest':
+    case 'motor_arrest':
+      text = trial.stimulusType === 'motor'
+        ? 'The hand stops mid-tap.'
+        : `${spoken.replace(/[.…,\s]+$/u, '')}— [silent]`;
+      break;
+    case 'articulatory_slur': {
+      const onset = target[0]?.toLowerCase() ?? 'h';
+      speech = `${onset}-${onset}-${target.slice(0, 3)}…`;
+      text = carrier + speech;
+      break;
+    }
+    case 'semantic_paraphasia':
+      speech = trial.taskId === 'pptt_semantic'
+        ? `${trial.cue} goes with ${trial.wrongChoice.toLowerCase()}.`
+        : `${(trial.semanticFoil ?? 'table').toLowerCase()}.`;
+      text = carrier + speech;
+      break;
+    case 'phonological_paraphasia':
+      speech = `${(trial.phonologicalError ?? trial.phonologicalFoil ?? 'bra-ti-no').toLowerCase()}.`;
+      text = carrier + speech;
+      break;
+    case 'anomia':
+      speech = 'Uh… I know it, I can’t say it…';
+      text = carrier + speech;
+      break;
+    default:
+      return null;
+  }
+  const completedCount = trial.sequence
+    ? spoken.replace(/…$/, '').split(', ').filter((word, index) => word === trial.sequence[index]).length
+    : 0;
+  const remaining = trial.sequence?.slice(completedCount).join(', ') || target;
+  const resumed = trial.stimulusType === 'motor'
+    ? 'The hand resumes tapping.'
+    : `…${remaining.replace(/[.!?]$/, '')}. Sorry, it stopped for a second.`;
+  return { text, speech, recovery: resumed, deficitType };
+}
