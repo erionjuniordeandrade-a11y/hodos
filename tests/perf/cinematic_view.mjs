@@ -217,7 +217,7 @@ try {
   await litReady(l.page, lessonEntry);
   s = await state(l.page);
   assert.equal(s.on, true); assert.deepEqual(s.selected, lessonEntry, 'entry during a lesson follows the entry selection rule');
-  assert.equal(s.view, 'cinematic', 'entry during a lesson writes view=');
+  assert.equal(s.view, null, 'lesson URL stays clean');
   await l.page.locator('#lessonRestore').click();
   await l.page.waitForFunction(() => !window.__atlasTest.cinematic.on);
   s = await state(l.page);

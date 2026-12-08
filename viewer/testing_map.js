@@ -81,6 +81,18 @@ const tract = (id, view, hemi, targetId, group, untestable, shortLabel, keys) =>
   });
 };
 
+const extraMedial = h =>
+  [
+    ['cbt', 'cbt-bilateral', 'Projection', false, 'CBT', ['CBT']],
+    ['ml', 'ml-bilateral', 'Projection', false, 'ML', ['ML']],
+    ['cc', 'cc-commissural', 'Commissural', true, 'CC', ['CC']],
+    ['cingulum', 'cingulum-bilateral', 'Association', true, 'Cingulum', ['C_FP', 'C_PH']],
+    ['cnii', 'cnii-bilateral', 'Projection', true, 'CN II', ['CNII']],
+    ['cniii', 'cniii-bilateral', 'Projection', false, 'CN III', ['CNIII']],
+    ['cnv', 'cnv-bilateral', 'Projection', false, 'CN V', ['CNV']],
+    ['cnvii', 'cnvii-bilateral', 'Projection', false, 'CN VII', ['CNVII']],
+  ].map(([k, t, g, u, l, f]) => tract(`${h === 'L' ? 'lm' : 'rm'}-${k}`, 'medial', h, t, g, u, l, f.map(x => `${x}-${h}-medial`)));
+
 export const MAP_REGIONS = Object.freeze([
   cortex('ll-pmfg', 'lateral', 'L', 'ctx-pmfg-left', 'pMFG 55b'),
   cortex('ll-precentral', 'lateral', 'L', 'ctx-precentral-left', 'M1 / vPMC'),
@@ -103,6 +115,7 @@ export const MAP_REGIONS = Object.freeze([
   tract('ll-or', 'lateral', 'L', 'or-bilateral', 'Projection', false, 'OR', ['OR-L-lateral']),
   cortex('lm-sma', 'medial', 'L', 'ctx-sma-psfg-left', 'SMA / pSFG'),
   tract('lm-cst', 'medial', 'L', 'cst-bilateral', 'Projection', false, 'CST', ['CST-L-medial']),
+  ...extraMedial('L'),
   tract('lm-fat', 'medial', 'L', 'fat-left', 'Association', false, 'FAT', ['FAT-L-medial']),
   tract('lm-slf1', 'medial', 'L', 'slf1-bilateral', 'Association', false, 'SLF I', ['SLF1-L-medial']),
   tract('lm-fornix', 'medial', 'L', 'fornix-bilateral', 'Projection', true, 'Fornix', ['F-L-medial']),
@@ -114,25 +127,12 @@ export const MAP_REGIONS = Object.freeze([
   tract('rl-ifof', 'lateral', 'R', 'ifof-right', 'Association', false, 'Right IFOF', ['IFOF-R-lateral']),
   tract('rl-or', 'lateral', 'R', 'or-bilateral', 'Projection', false, 'OR', ['OR-R-lateral']),
   tract('rm-cst', 'medial', 'R', 'cst-bilateral', 'Projection', false, 'CST', ['CST-R-medial']),
+  ...extraMedial('R'),
   tract('rm-fat', 'medial', 'R', 'fat-right', 'Association', false, 'Right FAT', ['FAT-R-medial']),
   tract('rm-slf1', 'medial', 'R', 'slf1-bilateral', 'Association', false, 'SLF I', ['SLF1-R-medial']),
   tract('rm-fornix', 'medial', 'R', 'fornix-bilateral', 'Projection', true, 'Fornix', ['F-R-medial']),
   tract('rm-tra', 'medial', 'R', 'tra-bilateral', 'Projection', true, 'TR_A', ['TR_A-R-medial']),
   tract('rm-drtt', 'medial', 'R', 'drtt-bilateral', 'Projection', true, 'DRTT', ['DRTT-R-medial']),
-  ...['L', 'R'].flatMap(h =>
-    [
-      ['cbt', 'cbt-bilateral', 'Projection', false, 'CBT', ['CBT']],
-      ['ml', 'ml-bilateral', 'Projection', false, 'ML', ['ML']],
-      ['cc', 'cc-commissural', 'Commissural', true, 'CC', ['CC']],
-      ['cingulum', 'cingulum-bilateral', 'Association', true, 'Cingulum', ['C_FP', 'C_PH']],
-      ['cnii', 'cnii-bilateral', 'Projection', true, 'CN II', ['CNII']],
-      ['cniii', 'cniii-bilateral', 'Projection', false, 'CN III', ['CNIII']],
-      ['cnv', 'cnv-bilateral', 'Projection', false, 'CN V', ['CNV']],
-      ['cnvii', 'cnvii-bilateral', 'Projection', false, 'CN VII', ['CNVII']],
-    ].map(([key, target, group, untestable, label, fams]) =>
-      tract(`${h === 'L' ? 'lm' : 'rm'}-${key}`, 'medial', h, target, group, untestable, label, fams.map(f => `${f}-${h}-medial`)),
-    ),
-  ),
 ]);
 
 export function validateMapCoverage(protocols) {
