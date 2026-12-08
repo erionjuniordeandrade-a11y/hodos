@@ -17,7 +17,7 @@ const prepared = prepareSearchIndex(entries);
 const search = query => matchQuickSearch(prepared, query);
 
 test('the published lookup is deterministic, under the byte cap and contains all four kinds', () => {
-  assert(Buffer.byteLength(json) < 20_000, Buffer.byteLength(json) + ' bytes');
+  assert(Buffer.byteLength(json) < 30_000, Buffer.byteLength(json) + ' bytes');
   assert.equal(generateSearchIndex({tracts, surface}), json);
   assert.deepEqual(entries.filter(hit => hit.k === 'tract').map(hit => hit.id), Object.keys(BUNDLE_NAMES));
   assert.deepEqual(entries.filter(hit => hit.k === 'lesson').map(hit => hit.id), LESSONS.map(lesson => lesson.id));

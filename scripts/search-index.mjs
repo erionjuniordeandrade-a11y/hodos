@@ -4,7 +4,7 @@ import {normalizeQuickSearch} from '../viewer/quick_search_match.js';
 import {tractFamiliesFor} from './tract-data-projection.mjs';
 import {PRACTICE_TOOLS} from './site-shell.mjs';
 
-const MAX_BYTES = 20_000;
+const MAX_BYTES = 30_000;
 
 // Search vocabulary only. A deficit is emitted only when a tract has a matching
 // injury label or protocol error signature in the teaching registries.

@@ -8,6 +8,30 @@ import {
   TRACT_CENTERLINES,
 } from './testing_map_geometry.js';
 
+// Centerlines for the Wave 3 brainstem, commissural and cingulum cards, generated with the
+// extract-testing-map-geom.mjs helpers (medoid streamline; CC uses the binned midline crossing arch).
+const EXTRA_TRACT_CENTERLINES = Object.freeze({
+  "CBT-L-medial": {"d":"M188.7 246.2Q202.8 223.3 212.2 204.3Q221.6 185.3 224.1 177.4Q226.5 169.4 229.6 149.6Q232.6 129.8 234.2 128.9Q235.7 128.1 237.5 128.9Q239.3 129.8 247.1 139.6L254.9 149.3","anchor":[228.2,160.9]},
+  "CBT-R-medial": {"d":"M249.8 245.8Q235.1 222.7 226.1 203.2Q217.1 183.6 214.8 175.3Q212.5 166.9 209.6 146.1Q206.7 125.3 205.4 124.1Q204.1 123 202.3 123.9Q200.4 124.9 191.7 133.5L183 142.1","anchor":[210.9,158]},
+  "ML-L-medial": {"d":"M186.9 243.7Q190.7 214.9 199.5 196.8Q208.3 178.7 210.8 170.4Q213.3 162.2 210.9 143.2Q208.5 124.2 200.4 95.9Q192.3 67.5 191.9 57.9L191.6 48.4","anchor":[212.4,144.1]},
+  "ML-R-medial": {"d":"M257 244.6Q250.9 214.6 247.1 205.1Q243.3 195.5 240.9 191.1Q238.5 186.6 232.3 179.9Q226.1 173.1 224.7 169.5Q223.2 165.9 225.7 146.4Q228.2 127 236.1 98Q244.1 69 244 59.4L243.9 49.8","anchor":[224.3,147.2]},
+  "CNII-L-medial": {"d":"M254.9 197.5Q230.3 180.7 216.7 178.7Q203.2 176.6 198.6 174.7L194.1 172.8","anchor":[227.5,179.8]},
+  "CNII-R-medial": {"d":"M185.2 199.3Q207.2 180.2 221.3 178.6Q235.4 177 241.2 172.7L247 168.5","anchor":[212.6,178.8]},
+  "CNIII-L-medial": {"d":"M246.3 208Q220.3 192.4 217.5 192.8Q214.8 193.3 205.9 199L196.9 204.6","anchor":[222.8,193.3]},
+  "CNIII-R-medial": {"d":"M198.8 204.1Q207.1 201.1 213 195.7Q218.8 190.2 230.8 197.1L242.8 203.9","anchor":[218.8,190.2]},
+  "CNV-L-medial": {"d":"M220.9 213.5Q184.1 218.1 179.7 221.5L175.4 224.9","anchor":[194.7,216.5]},
+  "CNV-R-medial": {"d":"M221.1 215.4Q255.5 217.9 259.6 220.9L263.7 224","anchor":[245.9,217.3]},
+  "CNVII-L-medial": {"d":"M184.5 230.3Q191.5 229 200 224.7L208.5 220.4","anchor":[198.9,225.7]},
+  "CNVII-R-medial": {"d":"M232.5 219.7Q248.5 229.2 252.9 229.9L257.2 230.6","anchor":[243.8,226.5]},
+  "C_FP-L-medial": {"d":"M305.7 144.4Q270.5 123.2 260.5 120.5Q250.5 117.8 222.6 117.7Q194.7 117.7 187.8 118.7Q181 119.8 174.8 122.5L168.6 125.3","anchor":[236.5,117.3]},
+  "C_FP-R-medial": {"d":"M147.5 128.4Q180.7 112 186.9 111.4Q193 110.7 208.6 111.9Q224.1 113.1 233 112.3Q242 111.4 247.1 108.7Q252.3 106.1 257.2 99.3L262.2 92.5","anchor":[211.7,112.2]},
+  "C_PH-L-medial": {"d":"M221 214.1Q213.1 206.3 205.6 194.4Q198.1 182.6 191.6 175L185.2 167.5","anchor":[202.7,189.7]},
+  "C_PH-R-medial": {"d":"M218.3 212.4L248.3 170.6","anchor":[234,190.6]},
+  "CC-L-medial": {"d":"M187.5 139.9Q194.9 134.3 198.2 133.6Q201.6 132.9 205.2 129.8Q208.8 126.7 228.6 126.1Q248.4 125.6 256.6 128.5Q264.8 131.4 268.2 133.7Q271.6 136 275.4 141.2Q279.1 146.3 282.7 147.8L286.4 149.2","anchor":[241.2,126.3]},
+  "CC-R-medial": {"d":"M252.5 139.9Q245.1 134.3 241.8 133.6Q238.4 132.9 234.8 129.8Q231.2 126.7 211.4 126.1Q191.6 125.6 183.4 128.5Q175.2 131.4 171.8 133.7Q168.4 136 164.6 141.2Q160.9 146.3 157.3 147.8L153.6 149.2","anchor":[198.8,126.3]},
+});
+const centerline = key => TRACT_CENTERLINES[key] ?? EXTRA_TRACT_CENTERLINES[key];
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const {width: CANVAS_WIDTH, height: CANVAS_HEIGHT} = MAP_VIEWBOX;
 const LEFT_COL_X = 46;
@@ -36,7 +60,7 @@ const cortex = (id, view, hemi, targetId, shortLabel) => {
 
 const tract = (id, view, hemi, targetId, group, untestable, shortLabel, keys) => {
   const parts = keys.map(k => {
-    const geom = TRACT_CENTERLINES[k];
+    const geom = centerline(k);
     if (!geom) throw new Error(`Missing tract geometry for ${k}`);
     return geom;
   });
@@ -95,6 +119,20 @@ export const MAP_REGIONS = Object.freeze([
   tract('rm-fornix', 'medial', 'R', 'fornix-bilateral', 'Projection', true, 'Fornix', ['F-R-medial']),
   tract('rm-tra', 'medial', 'R', 'tra-bilateral', 'Projection', true, 'TR_A', ['TR_A-R-medial']),
   tract('rm-drtt', 'medial', 'R', 'drtt-bilateral', 'Projection', true, 'DRTT', ['DRTT-R-medial']),
+  ...['L', 'R'].flatMap(h =>
+    [
+      ['cbt', 'cbt-bilateral', 'Projection', false, 'CBT', ['CBT']],
+      ['ml', 'ml-bilateral', 'Projection', false, 'ML', ['ML']],
+      ['cc', 'cc-commissural', 'Commissural', true, 'CC', ['CC']],
+      ['cingulum', 'cingulum-bilateral', 'Association', true, 'Cingulum', ['C_FP', 'C_PH']],
+      ['cnii', 'cnii-bilateral', 'Projection', true, 'CN II', ['CNII']],
+      ['cniii', 'cniii-bilateral', 'Projection', false, 'CN III', ['CNIII']],
+      ['cnv', 'cnv-bilateral', 'Projection', false, 'CN V', ['CNV']],
+      ['cnvii', 'cnvii-bilateral', 'Projection', false, 'CN VII', ['CNVII']],
+    ].map(([key, target, group, untestable, label, fams]) =>
+      tract(`${h === 'L' ? 'lm' : 'rm'}-${key}`, 'medial', h, target, group, untestable, label, fams.map(f => `${f}-${h}-medial`)),
+    ),
+  ),
 ]);
 
 export function validateMapCoverage(protocols) {
