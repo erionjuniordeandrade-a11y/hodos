@@ -136,7 +136,7 @@ const language=lecture('language-networks','Language networks · dorsal, ventral
     surgical:'During a dominant frontotemporal or insular case discussion, a semantic substitution is a different finding from a phonological error, articulatory failure or absent response. The error type helps define the anatomical question.',
     question:'A patient says “cat” for a picture of a dog. Why should this not be reported only as “speech arrest”?',
     answer:'Speech occurred, with a meaning-related substitution. Describe the semantic error and its reproducibility, then relate the localized observation to the relevant ventral anatomy. Speech arrest would conceal that task-specific information.',
-    sources:['N5','N6'],evidenceClass:'functional_measurement',scene:languageScene({regions:cortex(75,129),bundles:['IFOF','EMC'],ghost:['AF'],surface:.1}),
+    sources:['N5','N6'],evidenceClass:'functional_measurement',scene:languageScene({regions:cortex(75,129),bundles:['IFOF','EMC'],ghost:['AF'],surface:.1,referencePlateBundles:['IFOF']}),
     targets:[tract('IFOF','Inferior fronto-occipital'),tract('EMC','Extreme capsule'),tract('AF','Arcuate · comparison')],
   },
   {
@@ -148,7 +148,7 @@ const language=lecture('language-networks','Language networks · dorsal, ventral
     surgical:'A naming error should prompt characterization of the input and output components, not automatic attribution to semantics. Individual visual, recognition and language observations help interpret the lesion relationship.',
     question:'Why can failure to name a picture be less localizing than a reproducible semantic substitution with preserved picture recognition?',
     answer:'No naming response can arise at several stages, including perceiving or recognizing the picture, retrieving a word, initiating a response or producing speech. Preserved recognition and a characterized substitution narrow the question without identifying a single tract by themselves.',
-    sources:['N15','R3','N6'],scene:languageScene({bundles:['ILF','UF'],ghost:['IFOF'],regions:cortex(172,133),surface:.12}),
+    sources:['N15','R3','N6'],scene:languageScene({bundles:['ILF','UF'],ghost:['IFOF'],regions:cortex(172,133),surface:.12,referencePlateBundles:['UF']}),
     targets:[parcel(172,'TGv · anterior temporal'),parcel(133,'TE1p · posterior temporal'),tract('ILF','Inferior longitudinal'),tract('UF','Uncinate'),tract('IFOF','Inferior fronto-occipital')],
   },
   {

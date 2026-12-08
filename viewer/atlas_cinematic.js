@@ -25,9 +25,9 @@ export function fibreControl({profile,reducedMotion=false,cinematic=false}){
   if(cinematic)return {enabled:false,reason:'Cinematic view draws static streamlines. Turn Cinematic view off in the Views menu to animate fibre paths.'};
   return {enabled:true,reason:''};
 }
-/** Whether Explore shows the lit default now. A lesson or a Klingler step owns the scene while it lasts; only the learner's own
- * opt-out (Views menu off, a slice, view=layers or a layered link) keeps Explore layered once the scene is handed back. */
-export const exploreWantsLit=({optedOut=false,inLesson=false,dissecting=false}={})=>!optedOut&&!inLesson&&!dissecting;
+/** Explore and Lesson 01 default to lit unless the learner opted out or is dissecting. */
+export const exploreWantsLit=({optedOut=false,lessonId=null,dissecting=false}={})=>
+  !optedOut&&!dissecting&&(lessonId===null||lessonId==='evidence-classes');
 
 /** Cortex look in Cinematic view: one of three modes and one slider whose meaning follows the mode.
  * Peel dissolves the cortex with a noisy sweep (the slider is the peel percent), Glass keeps a translucent whole cortex over

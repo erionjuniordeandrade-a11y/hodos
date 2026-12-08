@@ -215,7 +215,7 @@ def main():
             "testing",
             "Testing Guide",
             "How to test it: monitoring vs mapping.",
-            "26 anatomical protocols, 17 DuLIP tasks, modality cards and 5 clinical trap drills.",
+            "34 anatomical protocols, 17 DuLIP tasks, modality cards and 5 clinical trap drills.",
             "hodosatlas.com/testing",
             VIEWER / "media" / "landing" / "family-language-loop-20260926.jpg",
         ),

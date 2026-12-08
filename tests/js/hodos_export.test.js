@@ -94,7 +94,7 @@ test('Hodos publishes a complete atlas with working public navigation and attrib
   }
   assert.doesNotMatch(atlas,/<input id="pathwayFilter"[^>]*\bdisabled\b/);
   assert.match(atlas,/id="quickSearchResults"[\s\S]*id="anatomyResults"/);
-  assert((await readFile(path.join(out,'search-index.json'))).length<20_000);
+  assert((await readFile(path.join(out,'search-index.json'))).length<30_000);
   assert.doesNotMatch(await readFile(path.join(out,'quick_search.bundle.js'),'utf8'),/from\s*["']|\bTHREE\b/);
   assert(sitemapLocs.includes('https://hodosatlas.com/testing'));
   assert(sitemapLocs.includes('https://hodosatlas.com/labs/awake-sim'));

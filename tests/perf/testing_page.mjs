@@ -63,7 +63,7 @@ try {
 
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto(new URL('/testing?test=1', base).href, {waitUntil: 'networkidle'});
-  assert.equal(await page.evaluate(() => window.__testingTest.visibleCount), 26);
+  assert.equal(await page.evaluate(() => window.__testingTest.visibleCount), 34);
 
   await page.locator('[data-target="ifof-left"]').click();
   assert.equal(await page.evaluate(() => document.activeElement?.dataset?.target), 'ifof-left', 'Selecting a target row preserves keyboard focus');
@@ -76,13 +76,13 @@ try {
     'URL target updates synchronously with filtered selection',
   );
   await page.locator('[data-filter-kind="tract"]').click();
-  assert.equal(await page.evaluate(() => window.__testingTest.visibleCount), 16);
+  assert.equal(await page.evaluate(() => window.__testingTest.visibleCount), 24);
   await page.locator('[data-filter-hemi="R"]').click();
   assert(await page.locator('[data-target="slf2-right"]').isVisible());
   await page.locator('[data-filter-hemi="all"]').click();
   await page.locator('[data-filter-kind="all"]').click();
   await page.locator('#modeSelect').selectOption('untestable-anatomy-only');
-  assert.equal(await page.evaluate(() => window.__testingTest.visibleCount), 4);
+  assert.equal(await page.evaluate(() => window.__testingTest.visibleCount), 7);
   await page.locator('#modeSelect').selectOption('all');
   await page.locator('#targetSearch').fill('55b');
   assert.equal(await page.evaluate(() => window.__testingTest.visibleCount), 1);
@@ -262,7 +262,7 @@ try {
   await page.locator('[data-preset="third-ventricle"]').click();
   await page.waitForFunction(() => window.__lesionLabTest.hemi === 'L' && !window.__lesionLabTest.loading && window.__lesionLabTest.preset === 'third-ventricle' && window.__lesionLabTest.lens === 'tailored');
   labState = await page.evaluate(() => window.__lesionLabTest);
-  assert.equal(labState.interrogatedProtocols.length, 0);
+  assert.deepEqual(labState.interrogatedProtocols, ['cbt-bilateral']);
   assert(labState.blindSpotProtocols.includes('fornix-bilateral'));
   assert(labState.blindSpotProtocols.includes('tra-bilateral'));
   assert(labState.blindSpotProtocols.includes('drtt-bilateral'));

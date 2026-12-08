@@ -3,6 +3,14 @@ import assert from 'node:assert/strict';
 
 export async function checkLitDefault({open, withTest, ready, menu, litReady, newFrame, state, near, ENTRY, report}) {
   let s;
+  const assertLesson = async (page, id, lit) => {
+    await page.waitForFunction(id => window.__atlasTest.lesson.lessonId === id && document.getElementById('lessonExplore'), id);
+    const scene = await state(page);
+    assert.equal(scene.on, lit, `${id}: expected Cinematic view ${lit ? 'on' : 'off'}`);
+    assert.deepEqual(scene.params.filter(key => ['tracts', 'cam', 'view', 'cortex', 'opacity'].includes(key)), [], `${id}: lesson URL stays clean`);
+    if (lit) await litReady(page, ENTRY);
+    else assert.deepEqual(scene.lit, [], `${id}: no lit streamlines`);
+  };
   // 1b. view=layers opens the layered cortex with nothing selected; the Views menu enters with the same 6 default Bundles.
   const lay = await open('layers');
   await lay.page.goto(withTest('/atlas.html?view=layers'), {waitUntil: 'domcontentloaded'});
@@ -26,9 +34,7 @@ export async function checkLitDefault({open, withTest, ready, menu, litReady, ne
   const x = await open('lesson to explore');
   await x.page.goto(withTest('/atlas.html?lesson=motor-cst'), {waitUntil: 'domcontentloaded'});
   await ready(x.page);
-  await x.page.waitForFunction(() => window.__atlasTest.lesson.lessonId === 'motor-cst' && document.getElementById('lessonExplore'));
-  s = await state(x.page);
-  assert.equal(s.on, false, 'a lesson boots with its own scene, not lit'); assert.equal(s.view, null, 'a lesson link carries no view=');
+  await assertLesson(x.page, 'motor-cst', false);
   await x.page.locator('#lessonExplore').click();
   await x.page.waitForFunction(() => window.__atlasTest.cinematic.on);
   s = await state(x.page);
@@ -38,16 +44,26 @@ export async function checkLitDefault({open, withTest, ready, menu, litReady, ne
   assert.deepEqual((await state(x.page)).selected, ENTRY, 'a lesson that opened with no Explore selection returns to the 6 default Bundles');
   report.checks.push(`lesson to Explore returns to the lit default (selection ${JSON.stringify(s.selected)})`);
   await x.context.close();
-  // Starting a lesson from the lit Explore leaves a clean lesson URL: no tracts=, cam= or view=.
+  const intro = await open('direct Lesson 01');
+  await watchFirstPaint(intro.page);
+  await intro.page.goto(withTest('/atlas?lesson=evidence-classes'), {waitUntil: 'domcontentloaded'});
+  await ready(intro.page);
+  await assertLesson(intro.page, 'evidence-classes', true);
+  await newFrame(intro.page);
+  await assertFirstPaintLit(intro.page, report);
+  await intro.page.locator('#lessonExplore').click();
+  await litReady(intro.page, ENTRY);
+  assert.equal((await state(intro.page)).view, 'cinematic', 'leaving Lesson 01 restores lit Explore');
+  await intro.context.close();
+
   const z = await open('lesson start from lit');
   await z.page.goto(withTest('/atlas.html'), {waitUntil: 'domcontentloaded'});
   await ready(z.page); await litReady(z.page, ENTRY);
   await z.page.locator('#lessonStart').click();
-  await z.page.waitForFunction(() => window.__atlasTest.lesson.lessonId);
-  await newFrame(z.page);
-  const lessonKeys = await z.page.evaluate(() => [...new URLSearchParams(location.search).keys()].filter(k => ['tracts', 'cam', 'view'].includes(k)));
-  assert.deepEqual(lessonKeys, [], 'a lesson started from the lit Explore carries no tracts=, cam= or view=');
-  report.checks.push('lesson start from lit Explore: URL has no tracts=, cam= or view=');
+  await assertLesson(z.page, 'evidence-classes', true);
+  await z.page.locator('#lessonSelect').selectOption('motor-cst');
+  await assertLesson(z.page, 'motor-cst', false);
+  report.checks.push('Lesson 01 opens lit directly and from Start lesson 01; switching to motor-cst restores its authored look and both lesson URLs stay clean');
   await z.context.close();
   // A case link owns its scene: it never writes view=.
   const k = await open('case link');
@@ -61,13 +77,20 @@ export async function checkLitDefault({open, withTest, ready, menu, litReady, ne
   await y.page.goto(withTest('/atlas.html?view=layers'), {waitUntil: 'domcontentloaded'});
   await ready(y.page);
   await y.page.locator('#lessonStart').click();
-  await y.page.waitForFunction(() => window.__atlasTest.lesson.lessonId && document.getElementById('lessonExplore'));
+  await assertLesson(y.page, 'evidence-classes', false);
   await y.page.locator('#lessonExplore').click();
   await y.page.waitForFunction(() => !window.__atlasTest.lesson.lessonId);
   await newFrame(y.page);
   s = await state(y.page);
   assert.equal(s.on, false, 'a learner who opted out stays layered after a lesson'); assert.equal(s.view, 'layers');
   report.checks.push('lesson to Explore keeps the opt-out');
+  await y.page.goto(withTest('/atlas?lesson=evidence-classes&view=layers'), {waitUntil: 'domcontentloaded'});
+  await ready(y.page);
+  await assertLesson(y.page, 'evidence-classes', false);
+  await y.page.reload({waitUntil: 'domcontentloaded'});
+  await ready(y.page);
+  await assertLesson(y.page, 'evidence-classes', false);
+  report.checks.push('Lesson 01 honors a direct view=layers opt-out and keeps it across a reload with a clean URL');
   await y.context.close();
 
 }

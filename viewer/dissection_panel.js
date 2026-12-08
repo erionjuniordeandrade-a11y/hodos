@@ -1,7 +1,7 @@
 /** The atlas Dissections panel: every Rhoton plate in one dialog, the plates linked to the selection first.
  * The link is not new data. A plate is linked to the tracts and parcels of the lesson relationship that already cites it
- * (a lesson step names its `referencePlate` and the bundles and regions it shows); nothing here pairs a plate with a tract
- * by hand. Pure parts first (no DOM), then one mount function that renders the state. */
+ * (a lesson step names its `referencePlate` and the bundles and regions it shows; an optional `scene.referencePlateBundles` on that
+ * step narrows the tracts to those the plate itself dissects). Nothing in this file pairs a plate with a tract by hand. Pure parts first (no DOM), then one mount function that renders the state. */
 import {LESSONS} from './lesson_content.js';
 import {resolveBundleId} from './atlas_data.js';
 import {DISSECTION_PLATES,DISSECTION_ORIENTATION,DISSECTION_INDEPENDENCE,dissectionPhoto,dissectionCredit} from './dissection_references.js';
@@ -29,7 +29,7 @@ export function dissectionLinks(lessons=LESSONS){
   for(const lesson of lessons)for(const [index,step] of lesson.steps.entries()){
     const id=step.referencePlate;if(id==null)continue;
     const scene=step.scene??{},sides=scene.side==='L'||scene.side==='R'?[scene.side]:['L','R'];
-    const tracts=[...new Set((scene.bundles??[]).flatMap(family=>sides.map(side=>resolveBundleId(family,side))))];
+    const tracts=[...new Set((scene.referencePlateBundles??scene.bundles??[]).flatMap(family=>sides.map(side=>resolveBundleId(family,side))))];
     (links[id]??=[]).push({lessonId:lesson.id,lessonTitle:lesson.title,step:index+1,tracts,regions:(scene.regions??[]).map(r=>({id:r.id,hemi:r.hemi==='follow'&&(scene.side==='L'||scene.side==='R')?scene.side:r.hemi}))});
   }
   return links;

@@ -20,7 +20,8 @@ const jsonLd=html=>[...html.matchAll(/<script type="application\/ld\+json">([\s\
 function publicPaths(receipt){
   const paths=new Set();
   for(const file of receipt.files){
-    if(!file.path.endsWith('.html')){paths.add(`/${file.path}`);continue;}
+    paths.add(`/${file.path}`);
+    if(!file.path.endsWith('.html'))continue;
     const route=file.path.slice(0,-5);
     paths.add(route==='index'?'/':`/${route}`);
   }
@@ -31,6 +32,9 @@ test('lesson page build emits 20 pages and an index with complete static teachin
   const temp=await mkdtemp(path.join(os.tmpdir(),'hodos-lesson-pages-'));
   t.after(()=>rm(temp,{recursive:true,force:true}));
   const out=path.join(temp,'site'),receipt=await buildHodos({root,out});
+  const {plates}=JSON.parse(await read(out,'media/tracts/manifest.json'));
+  const slugsByFamily=new Map(Object.entries(plates).flatMap(([slug,plate])=>
+    plate.bundles.map(bundle=>[bundle.replace(/_[LR]$/,''),slug])));
   const index=await read(out,'lessons.html');
   assert.equal(LESSONS.length,20);
   assert.match(index,/<h1>Lessons<\/h1>/);
@@ -51,6 +55,16 @@ test('lesson page build emits 20 pages and an index with complete static teachin
     assert.match(html,/Lesson text is an educational draft awaiting anatomical review\./);
     assert.match(html,new RegExp(`property="og:image" content="https://hodosatlas\\.com/brand/og/lesson-${lesson.id}\\.jpg"`));
     assert(receipt.files.some(f=>f.path===`brand/og/lesson-${lesson.id}.jpg`),`OG card exported: ${lesson.id}`);
+    const families=lesson.steps.flatMap(({scene})=>scene?.bundles?.length?scene.bundles:[scene?.bundle]);
+    const expectedPlates=[...new Set(families.filter(Boolean).map(id=>slugsByFamily.get(id.replace(/_[LR]$/,''))).filter(Boolean))].slice(0,2);
+    const strip=html.match(/<section class="lesson-plates"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+    assert.equal(Boolean(strip),expectedPlates.length>0,`tract plate strip: ${lesson.id}`);
+    if(strip){
+      const images=[...strip.matchAll(/<img src="\.\.\/media\/tracts\/([a-z0-9-]+)\.webp" width="900" height="600" loading="lazy" alt="[^"]+">/g)];
+      const links=[...strip.matchAll(/<figcaption><a href="\.\.\/tracts\/([a-z0-9-]+)\.html">[^<]+<\/a><\/figcaption>/g)];
+      assert.deepEqual(images.map(match=>match[1]),expectedPlates,`ordered, unique WebP plates: ${lesson.id}`);
+      assert.deepEqual(links.map(match=>match[1]),expectedPlates,`matching tract pages: ${lesson.id}`);
+    }
     for(const step of lesson.steps){
       assert(html.includes(escapeHTML(step.title)),`step title is present: ${lesson.id}/${step.title}`);
       for(const sourceId of sourceIdsForStep(step))assert(html.includes(SOURCES[sourceId].url),`source URL is present: ${lesson.id}/${sourceId}`);
@@ -72,7 +86,8 @@ test('lesson page build emits 20 pages and an index with complete static teachin
     for(const match of html.matchAll(/\b(?:href|src)="([^"]+)"/g)){
       const href=match[1];
       if(href.startsWith('#'))continue;
-      const url=new URL(href,'https://hodosatlas.com/');
+      const base=lesson.id==='index'?'https://hodosatlas.com/':`https://hodosatlas.com/lessons/${lesson.id}`;
+      const url=new URL(href,base);
       if(url.origin==='https://hodosatlas.com')assert(paths.has(url.pathname),`generated link is exported: ${lesson.id} -> ${url.pathname}`);
     }
   }

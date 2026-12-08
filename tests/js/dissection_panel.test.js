@@ -33,8 +33,8 @@ test('links: derived from the lessons that cite a plate, never from a hand-writt
     const lesson=LESSONS.find(l=>l.id===c.lessonId);assert.equal(lesson.steps[c.step-1].referencePlate,id,`${id} is cited at ${c.lessonId} relationship ${c.step}`);
   }
   assert(links['lateral-association'][0].tracts.includes('AF_L'));
-  assert(links.ifof[0].tracts.includes('IFOF_L')&&links.ifof[0].tracts.includes('EMC_L'));
-  assert(links.uncinate[0].tracts.includes('UF_L')&&links.uncinate[0].tracts.includes('ILF_L'));
+  assert(links.ifof[0].tracts.includes('IFOF_L')&&!links.ifof[0].tracts.includes('EMC_L'),'the IFOF plate does not claim the extreme capsule');
+  assert(links.uncinate[0].tracts.includes('UF_L')&&!links.uncinate[0].tracts.includes('ILF_L'),'the uncinate plate does not claim the ILF');
   assert(links['optic-radiation'][0].tracts.includes('OR_L')&&links['optic-radiation'][0].tracts.includes('OR_R'),'a follow side lists both hemispheres');
 });
 test('links: a tract matches only the plates whose lesson relationship shows it, on its own side',()=>{
@@ -48,6 +48,8 @@ test('links: a tract matches only the plates whose lesson relationship shows it,
   assert.deepEqual(right.related,[],'the language relationship is authored for the left side only');
   assert.deepEqual(right.others,ids);assert.match(right.note,/^No lesson links a Rhoton plate to Arcuate, right, so all 5 plates are shown\.$/);
   assert.deepEqual(panelContent({kind:'tract',id:'CC'}).related,[]);
+  assert.deepEqual(panelContent({kind:'tract',id:'EMC_L'}).related,[],'the extreme capsule has no plate of its own');
+  assert.deepEqual(panelContent({kind:'tract',id:'ILF_L'}).related,[],'the ILF has no plate of its own');
 });
 test('links: a parcel matches through the regions of the relationship that cites the plate',()=>{
   assert.deepEqual(panelContent({kind:'parcel',id:129,hemi:'L'}).related,['lateral-association','ifof'],'area 129 is shown by two relationships');

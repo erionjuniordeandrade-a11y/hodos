@@ -13,12 +13,31 @@ const localDir = process.argv.find(a => a.startsWith('--local-dir='))?.slice(12)
 const localSite = localDir && await openBuiltSite(localDir);
 const base=process.argv.find(v=>v.startsWith('--url='))?.slice(6) || (localSite && 'http://127.0.0.1');
 assert(base,'Pass --url for the built or published Hodos site');
+const {protocol,hostname}=new URL(base);
+const remoteHttps=!localSite&&protocol==='https:'&&!['localhost','127.0.0.1','[::1]'].includes(hostname);
 const out=process.argv.find(v=>v.startsWith('--out='))?.slice(6)||'output/hodos-publication-20260911/site';
 const releasePath=process.argv.find(v=>v.startsWith('--release='))?.slice(10)||'dist/hodos/release.json';
 const expected=JSON.parse(await readFile(releasePath,'utf8'));
 await mkdir(out,{recursive:true});
 const report={transport:localSite ? 'local files' : 'http',url:base,version:CONTENT_VERSION,assets:[],lessons:[],layouts:[],errors:[],failedRequests:[],externalRequests:[],checks:[]};
 const CF_ANALYTICS_BEACON=/<!-- Cloudflare Pages Analytics --><script defer src='https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js' data-cf-beacon='\{"token": "[0-9a-f]+"\}'><\/script><!-- Cloudflare Pages Analytics -->/g;
+const CF_EMAIL_LINK=/href="\/cdn-cgi\/l\/email-protection#([0-9a-f]{2})((?:[0-9a-f]{2})+)"/gi;
+const CF_EMAIL_DECODER=/<script (?:defer )?data-cfasync="false" src="\/cdn-cgi\/scripts\/[0-9a-f]+\/cloudflare-static\/email-decode\.min\.js"(?: defer)?><\/script>/g;
+function releaseBytes(served,path){
+  if(!remoteHttps||!path.endsWith('.html'))return served;
+  let html=served.toString('utf8');
+  // The Pages edge can rewrite the 404 footer. Decode that href and remove the injected script
+  // so the original link and the rest of the page still have to match the release SHA-256.
+  if(path==='404.html'&&html.includes('/cdn-cgi/l/email-protection#')){
+    html=html.replace(CF_EMAIL_LINK,(_,key,encoded)=>{
+      const bytes=Buffer.from(encoded,'hex'),mask=parseInt(key,16);
+      for(let i=0;i<bytes.length;i++)bytes[i]^=mask;
+      return `href="mailto:${bytes.toString('utf8')}"`;
+    }).replace(CF_EMAIL_DECODER,'');
+  }
+  // The decoder can be inserted inside the Pages Analytics comment block, so strip the beacon last.
+  return Buffer.from(html.replace(CF_ANALYTICS_BEACON,''),'utf8');
+}
 const http=localSite ? null : await request.newContext({baseURL:base,timeout:30000});
 async function get(url) {
   if (http) return http.get(url);
@@ -56,9 +75,7 @@ try{
     await Promise.all(assets.slice(start,start+6).map(async asset=>{
       const response=await get(`/${asset.path}?${cacheKey}`);
       assert.equal(response.status(),200,asset.path);
-      // Cloudflare Web Analytics injects its beacon into served HTML; strip exactly that block before comparing.
-      const served=await response.body();
-      const bytes=asset.path.endsWith('.html')?Buffer.from(served.toString('utf8').replace(CF_ANALYTICS_BEACON,''),'utf8'):served;
+      const bytes=releaseBytes(await response.body(),asset.path);
       assert.equal(bytes.length,asset.bytes,`${asset.path}: byte count`);
       assert.equal(createHash('sha256').update(bytes).digest('hex'),asset.sha256,`${asset.path}: SHA-256`);
       report.assets.push(asset.path);
@@ -224,11 +241,11 @@ try{
   assert.match(await drillsPage.text(),/<title>90-Second Puzzles · Hodos<\/title>/);
   assert.deepEqual(report.errors,[]);
   assert.deepEqual(report.failedRequests,[]);
-  // build-hodos.mjs already permits Pages' auto-injected Cloudflare analytics.
-  // Keep every observed URL in the report and reject any other external request.
+  // Pages can load its RUM beacon and send analytics from published HTTPS builds.
+  // Local builds must make zero external requests.
   report.analyticsRequests=report.externalRequests.filter(value=>{
     const url=new URL(value);
-    return url.protocol==='https:' && (
+    return remoteHttps && url.protocol==='https:' && (
       (url.hostname==='static.cloudflareinsights.com' && /^\/beacon\.min\.js(?:\/v[a-f0-9]+)?$/.test(url.pathname)) ||
       (url.hostname==='cloudflareinsights.com' && url.pathname==='/cdn-cgi/rum')
     );
