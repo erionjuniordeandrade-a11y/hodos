@@ -567,8 +567,10 @@ function renderCompareAndTouch(){
       const img=dissectionPhoto(plateId,plate);img.loading='eager';
       const enlarge=document.createElement('button');enlarge.type='button';enlarge.className='diptych-enlarge';enlarge.textContent='Enlarge plate';
       enlarge.addEventListener('click',()=>{
-        const dlg=$('diptychPlateDialog');if(!dlg)return;
-        dlg.replaceChildren();
+        $('diptychPlateDialog')?.remove();
+        const dlg=document.createElement('dialog');
+        dlg.id='diptychPlateDialog';dlg.className='dissection-dialog';
+        dlg.setAttribute('aria-labelledby','diptychDialogTitle');
         const head=document.createElement('div');head.className='dissection-dialog-head';
         const h2=document.createElement('h2');h2.id='diptychDialogTitle';h2.textContent=plate.title;
         const close=document.createElement('button');close.type='button';close.textContent='Close reference';close.addEventListener('click',()=>dlg.close());
@@ -577,6 +579,8 @@ function renderCompareAndTouch(){
         const pInd=document.createElement('p');pInd.textContent=DISSECTION_INDEPENDENCE;
         const pLim=document.createElement('p');pLim.textContent=plate.limits;
         dlg.append(head,large,pInd,pLim,dissectionCredit());
+        dlg.addEventListener('close',()=>{dlg.remove();if(enlarge.isConnected)enlarge.focus();});
+        document.body.append(dlg);
         dlg.showModal();close.focus();
       });
       wrap.append(img,tag,enlarge);
@@ -606,7 +610,7 @@ function renderCompareAndTouch(){
         ask.append(h,q);below.append(ask);
       }
       pane.append(below);
-    }else if(!showPane){renderedCompareKey='';}
+    }else if(!showPane){renderedCompareKey='';$('diptychPlateDialog')?.remove();}
   }
 }
 function inspectLessonTarget(target){
