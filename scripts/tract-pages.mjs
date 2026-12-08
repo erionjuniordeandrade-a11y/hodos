@@ -133,7 +133,18 @@ const groupDec = group => group === 'Association' ? 'association'
   : group === 'Commissural & Cerebellar' ? 'commissural' : '';
 const decAttr = group => { const dec = groupDec(group); return dec ? ' data-dec="' + dec + '"' : ''; };
 
-function tractBody(tract) {
+function tractPlateFigure(tract, plate) {
+  if (!plate) return '';
+  const src = `/media/tracts/${plate.file}?v=${plate.sha}`;
+  const alt = `${tract.title} (${plate.bundles.join(', ')}) in direction-encoded colour inside translucent glass cortex, ${plate.view.toLowerCase()}.`;
+  return '<figure class="tract-plate">' +
+    '<div class="tract-plate-frame"><img src="' + escape(src) + '" alt="' + escape(alt) + '" width="900" height="600" decoding="async"></div>' +
+    '<figcaption><strong>' + escape(plate.view) + '</strong> · HCP1065 ' +
+    plate.bundles.map(id => '<code>' + escape(id) + '</code>').join(' ') +
+    ' in direction-encoded colour (red left to right, green front to back, blue up to down) inside glass cortex. Group reference template, not patient-specific localization.</figcaption></figure>';
+}
+
+function tractBody(tract, plate) {
   const hasEvidence = tractHasEvidence(tract);
   const fidelityNote = SAMPLE_FIDELITY_NOTES[tract.id]
     ? '<p class="tract-fidelity-note">' + escape(SAMPLE_FIDELITY_NOTES[tract.id]) + '</p>'
@@ -147,7 +158,7 @@ function tractBody(tract) {
   const normQuote = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const lesionQuotes = new Set(tract.lesions.map(item => normQuote(item.quote)));
   const uniqueDeficits = tract.deficits.filter(item => !lesionQuotes.has(normQuote(item.quote)));
-  const content = '<div class="tract-content">' + fidelityNote +
+  const content = '<div class="tract-content">' + tractPlateFigure(tract, plate) + fidelityNote +
     (hasEvidence ? '' : '<p class="tract-empty">No quoted teaching-series evidence in current draft.</p>') +
     section('Intraoperative Mapping &amp; Monitoring Protocol', tract.protocols.map(protocol).join('')) +
     section('Reported Deficits &amp; Clinical Consequences', tract.lesions.map(lesionQuote).join('') +
@@ -162,20 +173,24 @@ function tractBody(tract) {
   return breadcrumbs(tract) + '<div class="tract-layout">' + rail + content + '</div>';
 }
 
-function tractCard(tract) {
+function tractCard(tract, plate) {
   const tags = [...new Set(tract.deficits.map(note => note.target))].slice(0, 3);
-  return '<div class="tract-card-head"><h3>' + link('/tracts/' + tract.slug, tract.title) + '</h3>' +
+  const thumb = plate
+    ? '<a class="tract-thumb" href="/tracts/' + escape(tract.slug) + '" tabindex="-1" aria-hidden="true"><img src="' +
+      escape(`/media/tracts/${plate.file}?v=${plate.sha}`) + '" alt="" width="900" height="600" loading="lazy" decoding="async"></a>'
+    : '';
+  return thumb + '<div class="tract-card-head"><h3>' + link('/tracts/' + tract.slug, tract.title) + '</h3>' +
     '<span class="tract-code"' + decAttr(tract.group) + '>' + escape(tract.id) + '</span></div>' +
     (tags.length ? list(tags, escape, 'tract-tags') : '');
 }
 
-function indexBody(tracts) {
+function indexBody(tracts, plates) {
   const bundleCount = tracts.reduce((n, t) => n + t.bundleIds.length, 0);
   const protocolCount = new Set(tracts.flatMap(t => t.protocols.map(p => p.id))).size;
   return breadcrumbs() +
     '<header class="tract-masthead">' +
     '<div class="tract-masthead-copy"><p class="tract-kicker">HCP1065 WHITE-MATTER REFERENCE ATLAS</p><h1>Tracts</h1>' +
-    '<p class="tract-lede">Every sampled white-matter family in Hodos: bundle IDs, intraoperative DES mapping protocols, quoted clinical deficits, and direct 3D atlas launch.</p></div>' +
+    '<p class="tract-lede">Every sampled white-matter family in Hodos: anatomical plates, bundle IDs, intraoperative DES mapping protocols, quoted clinical deficits, and direct 3D atlas launch.</p></div>' +
     '<dl class="tract-stats"><div><dt>' + tracts.length + '</dt><dd>tract families</dd></div>' +
     '<div><dt>' + bundleCount + '</dt><dd>HCP1065 bundles</dd></div>' +
     '<div><dt>' + protocolCount + '</dt><dd>protocols</dd></div></dl></header>' +
@@ -184,15 +199,15 @@ function indexBody(tracts) {
     TRACT_GROUPS.map(group => '<a href="#' + tractSlug(group) + '"' + decAttr(group) + '>' + escape(group) + '</a>').join('') + '</nav>' +
     TRACT_GROUPS.map(group => '<section class="tract-section" id="' + tractSlug(group) + '"' + decAttr(group) + '>' +
       '<h2>' + escape(group) + '</h2>' +
-      list(tracts.filter(tract => tract.group === group), tractCard, 'tract-grid') + '</section>').join('') + credit;
+      list(tracts.filter(tract => tract.group === group), tract => tractCard(tract, plates[tract.slug]), 'tract-grid') + '</section>').join('') + credit;
 }
 
-export function generateTractPages({tracts, headerSourceHTML, footerSourceHTML}) {
+export function generateTractPages({tracts, headerSourceHTML, footerSourceHTML, plates = {}}) {
   const header = rootAbsoluteMarkup(withCurrent(extractSingleElement(headerSourceHTML, 'header', 'atlas-sources header'), 'tracts'));
   const footer = rootAbsoluteMarkup(extractSingleElement(footerSourceHTML, 'footer', 'case-conference footer', 'source-footer'));
   const pages = new Map([['tracts.html', page({
     title: 'Tracts', description: 'Browse HCP1065 white matter tracts and Hodos teaching references.',
-    path: '/tracts', types: 'CollectionPage', header, footer, body: indexBody(tracts),
+    path: '/tracts', types: 'CollectionPage', header, footer, body: indexBody(tracts, plates),
   })]]);
   for (const tract of tracts) {
     const name = 'tracts/' + tract.slug;
@@ -200,7 +215,7 @@ export function generateTractPages({tracts, headerSourceHTML, footerSourceHTML})
     pages.set(name + '.html', page({
       title: tract.title,
       description: tract.title + ' (' + tract.id + ') in the Hodos HCP1065 reference atlas.',
-      path: '/' + name, types: ['MedicalWebPage', 'LearningResource'], header, footer, body: tractBody(tract),
+      path: '/' + name, types: ['MedicalWebPage', 'LearningResource'], header, footer, body: tractBody(tract, plates[tract.slug]),
       noindex: !tractHasEvidence(tract),
     }));
   }

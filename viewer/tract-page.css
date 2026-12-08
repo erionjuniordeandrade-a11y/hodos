@@ -90,6 +90,41 @@
 .tract-rail .lesson-draft-notice { margin: 0; background: var(--color-paper); }
 .tract-content { min-width: 0; }
 .tract-content > .tract-section:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.tract-plate {
+  margin: 0 0 var(--space-xl);
+  padding: var(--space-sm);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius);
+  background: var(--color-paper-2);
+  box-shadow: 0 12px 30px oklch(4% 0.01 248 / .35);
+}
+.tract-plate-frame {
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius);
+  background: var(--color-plate);
+  overflow: hidden;
+}
+.tract-plate-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
+}
+.tract-plate figcaption {
+  margin: var(--space-sm) var(--space-2xs) var(--space-3xs);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+.tract-plate figcaption strong { color: var(--color-ink); }
+.tract-plate figcaption code {
+  padding: 1px 4px;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius);
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
 .tract-fidelity-note {
   margin: 0 0 var(--space-lg);
   padding: var(--space-sm) var(--space-md);
@@ -266,6 +301,24 @@
     box-shadow: 0 10px 24px oklch(5% 0.01 248 / .35);
   }
 }
+.tract-thumb {
+  display: block;
+  margin: calc(-1 * var(--space-md)) calc(-1 * var(--space-lg)) var(--space-xs);
+  border-bottom: 1px solid var(--color-rule);
+  background: var(--color-plate);
+  overflow: hidden;
+}
+.tract-thumb img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  transition: transform var(--dur-short) var(--ease-out);
+}
+@media (hover: hover) {
+  .tract-grid > li:hover .tract-thumb img { transform: scale(1.02); }
+}
 .tract-card-head {
   display: flex;
   align-items: flex-start;
@@ -307,6 +360,6 @@
   .tract-rail { position: static; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tract-links a, .tract-grid > li { transition: none; }
-  .tract-links a:active, .tract-grid > li:hover { transform: none; }
+  .tract-links a, .tract-grid > li, .tract-thumb img { transition: none; }
+  .tract-links a:active, .tract-grid > li:hover, .tract-grid > li:hover .tract-thumb img { transform: none; }
 }

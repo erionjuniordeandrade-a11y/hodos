@@ -21,6 +21,9 @@ import {arterialSelection,arterialToSearchValue,arterialLabel} from './atlas_art
 import {networkWash,arterialWash,washOf,washLayers,washFromSearch,washReadout} from './cortex_wash.js';
 import {INITIAL_WORKSPACE,workspaceTransition,drawerOf} from './atlas_workspace.js';
 import {revealedSurfaceLevel,fibreControl,exploreWantsLit,INITIAL_CORTEX,cortexTransition,cortexLook,cortexSummary} from './atlas_cinematic.js';
+import {INITIAL_SELECTION_PANEL,selectionTransition,focusedBundleId,selectionCardVisible,pathwaysInViewVisible} from './selection_panel_state.js';
+import {INITIAL_TOUCH_LOCK,touchLockTransition,touchShieldActive,INITIAL_COMPARE_VIEW,compareViewTransition,resolveCompareMode} from './compare_touch_state.js';
+import {DISSECTION_PLATES,DISSECTION_INDEPENDENCE,dissectionPhoto,dissectionCredit} from './dissection_references.js';
 import {mountDissectionPanel} from './dissection_panel.js';
 import {KLINGLER_STRATA,INITIAL_KLINGLER,klinglerLayer,klinglerTransition} from './klingler_dissection.js';
 
@@ -40,7 +43,7 @@ let currentDeep=null,currentTract=null,catalog=[],cinematic=false;
 let litOptOut=false,authoredLink=bootParams.has('case')&&!bootParams.has('lesson'); // a case link owns its scene from the first write, so no `view` is ever put in its URL
 let sceneURLTimer=0;
 // Cortex look in Cinematic view (atlas_cinematic.js cortexTransition): Peel, Glass or Solid and the level of the current mode.
-let cortex=INITIAL_CORTEX,dissectionPanel=null;
+let cortex=INITIAL_CORTEX,dissectionPanel=null,selectionPanel=INITIAL_SELECTION_PANEL,touchLock=INITIAL_TOUCH_LOCK,compareView=INITIAL_COMPARE_VIEW,currentPhase='library',renderedCompareKey='';
 const option=(value,text)=>{const n=document.createElement('option');n.value=value;n.textContent=text;return n;};
 function syncURL(){clearTimeout(sceneURLTimer);const p=new URLSearchParams(location.search);p.set('profile',profile);
   // A lesson, a Klingler step or a case link owns the scene, so `view` is left out unless Cinematic view is on; Explore writes cinematic or layers.
@@ -91,6 +94,105 @@ function tractTestingProtocol(bundleId){
   const family=bundleId.replace(/_[LR]$/,''),side=bundleId.endsWith('_L')?'L':bundleId.endsWith('_R')?'R':null;
   return TRACT_PROTOCOLS.find(p=>p.families.includes(family)&&(p.hemi==='both'||(side&&p.hemi===side)))||null;
 }
+function decKeyForGroup(group){
+  const g=String(group||'').toLowerCase();
+  return g.includes('commissur')?'commissural':g.includes('project')?'projection':'association';
+}
+function renderSelectionPanel(){
+  const stage=document.querySelector('.atlas-stage');
+  if(stage)stage.dataset.selectionMode=selectionPanel.mode;
+  scene?.setFocusedBundle?.(currentLesson||klingler.active?null:focusedBundleId(selectionPanel));
+  const card=$('selectionCard'),inView=$('pathwaysInView');
+  if(!card||!inView)return;
+  const ctx={lessonActive:Boolean(currentLesson),klinglerActive:klingler.active};
+  const showCard=selectionCardVisible(selectionPanel,ctx);
+  card.hidden=!showCard;
+  if(showCard){
+    const p=selectionPanel.picked;
+    card.replaceChildren();
+    const head=document.createElement('div');head.className='sel-head';
+    const kicker=document.createElement('span');kicker.className='sel-kicker';
+    if(p.dec){const sw=document.createElement('i');sw.className='sel-swatch';sw.dataset.dec=p.dec;kicker.append(sw);}
+    kicker.append(document.createTextNode(p.group||(p.kind==='parcel'?'Cortex · HCP-MMP1':p.kind==='deep'?'Deep structure':'White matter tract')));
+    const closeBtn=document.createElement('button');closeBtn.type='button';closeBtn.className='sel-close';closeBtn.setAttribute('aria-label','Close selection');closeBtn.textContent='×';
+    closeBtn.addEventListener('click',()=>{if(selectionPanel.mode==='isolated'){const prior=selectionPanel.preIsolateBundles;sendSelection({type:'RESTORE_ALL'});if(prior?.length)applyBundles(prior);clearPick();}else clearPick();});
+    head.append(kicker,closeBtn);
+    const title=document.createElement('h3');title.textContent=p.label;
+    const desc=document.createElement('p');desc.className='sel-desc';desc.textContent=p.summary;
+    card.append(head,title,desc);
+    if(p.source){const src=document.createElement('p');src.className='sel-source';src.textContent=p.source;card.append(src);}
+    const acts=document.createElement('div');acts.className='sel-actions';
+    if(p.tractSlug){
+      const sheet=document.createElement('a');sheet.className='sel-primary';
+      sheet.href=location.pathname.endsWith('.html')?`./tracts/${p.tractSlug}.html`:`/tracts/${p.tractSlug}`;
+      sheet.textContent='Tract sheet';acts.append(sheet);
+    }
+    if(p.kind==='bundle'&&(selectionPanel.activeBundles.length>1||selectionPanel.mode==='isolated')){
+      const iso=document.createElement('button');iso.type='button';
+      if(selectionPanel.mode==='isolated'){
+        iso.textContent='Show all';
+        iso.addEventListener('click',()=>{
+          const prior=selectionPanel.preIsolateBundles;
+          clearTractActions();
+          sendSelection({type:'RESTORE_ALL'});
+          if(prior?.length){pauseForExploration();applyBundles(prior);}
+          clearPick();
+        });
+      }else{
+        iso.textContent='Isolate';
+        iso.addEventListener('click',()=>{
+          pauseForExploration();
+          sendSelection({type:'ISOLATE'});
+          applyBundles([p.id]);
+          ($('selectionCard')?.querySelector('button, a')||$('atlasCanvas')?.querySelector(':scope>canvas'))?.focus({preventScroll:true});
+        });
+      }
+      acts.append(iso);
+    }
+    const practiseHref=p.testingUrl||p.practiceUrl||(location.pathname.endsWith('.html')?'./practice.html':'/practice');
+    const practise=document.createElement('a');practise.className='sel-quiet';practise.href=practiseHref;
+    practise.textContent=p.testingUrl?'Practise · Testing':'Practise';acts.append(practise);
+    card.append(acts);
+  }
+  const showList=pathwaysInViewVisible(selectionPanel,ctx);
+  inView.hidden=!showList;
+  if(showList){
+    inView.replaceChildren();
+    const h=document.createElement('h3');h.textContent='Pathways in view';inView.append(h);
+    const list=selectionPanel.mode==='isolated'&&selectionPanel.preIsolateBundles?.length?selectionPanel.preIsolateBundles:selectionPanel.activeBundles;
+    const ul=document.createElement('ul');ul.className='inview-list';
+    const focusedId=selectionPanel.picked?.id;
+    const visibleItems=list.slice(0,6);
+    for(const id of visibleItems){
+      const li=document.createElement('li');
+      const btn=document.createElement('button');btn.type='button';btn.className='inview-row';
+      const isLit=id===focusedId;
+      btn.setAttribute('aria-pressed',String(isLit));
+      const dot=document.createElement('i');dot.className='inview-dot';dot.setAttribute('aria-hidden','true');
+      const nm=document.createElement('span');nm.textContent=bundleLabel(id);
+      btn.append(nm,dot);
+      btn.addEventListener('click',()=>{
+        if(selectionPanel.mode==='isolated'){const prior=selectionPanel.preIsolateBundles;sendSelection({type:'RESTORE_ALL'});if(prior?.length)applyBundles(prior);}
+        inspectTract(id);
+      });
+      li.append(btn);ul.append(li);
+    }
+    inView.append(ul);
+    const foot=document.createElement('div');foot.className='inview-foot';
+    const extra=list.length-visibleItems.length;
+    const note=document.createElement('span');note.textContent=extra>0?`${extra} more, dimmed`:`${list.length} pathways`;
+    const lightAll=document.createElement('button');lightAll.type='button';lightAll.textContent='Light all';
+    lightAll.addEventListener('click',()=>{
+      const prior=selectionPanel.mode==='isolated'?selectionPanel.preIsolateBundles:null;
+      clearTractActions();
+      sendSelection({type:'LIGHT_ALL'});
+      if(prior?.length){pauseForExploration();applyBundles(prior);}
+      clearPick();
+    });
+    foot.append(note,lightAll);inView.append(foot);
+  }
+}
+function sendSelection(event){selectionPanel=selectionTransition(selectionPanel,event);renderSelectionPanel();}
 function inspectTract(bundleId){
   currentPick=null;currentDeep=null;currentTract=bundleId;scene.select(null);scene.setDeepHighlight([]);
   $('deepRegion').value='';$('atlasArea').value='';
@@ -104,10 +206,20 @@ function inspectTract(bundleId){
   $('pickedDescription').textContent=`${linesText}${groupText}${countText}.`;
   const actions=$('tractQuickActions');actions.replaceChildren();
   const isSelected=selectedBundles.includes(bundleId);
-  if(isSelected&&selectedBundles.length>1){
+  if(selectionPanel.mode==='isolated'&&selectionPanel.preIsolateBundles?.length>1){
+    const showAll=document.createElement('button');showAll.type='button';showAll.textContent='Show all';
+    showAll.addEventListener('click',()=>{
+      const prior=selectionPanel.preIsolateBundles;
+      clearTractActions();sendSelection({type:'RESTORE_ALL'});
+      if(prior?.length){pauseForExploration();applyBundles(prior);}
+      clearPick();
+      $('atlasCanvas')?.querySelector(':scope>canvas')?.focus({preventScroll:true});
+    });
+    actions.append(showAll);
+  }else if(isSelected&&selectedBundles.length>1){
     const isolate=document.createElement('button');isolate.type='button';isolate.textContent='Isolate tract';
     isolate.addEventListener('click',()=>{
-      pauseForExploration();applyBundles([bundleId]);
+      pauseForExploration();sendSelection({type:'ISOLATE'});applyBundles([bundleId]);
       ($('tractQuickActions').querySelector('button, a')||$('atlasCanvas').querySelector(':scope>canvas'))?.focus({preventScroll:true});
     });
     actions.append(isolate);
@@ -126,13 +238,31 @@ function inspectTract(bundleId){
   sheet.textContent='Tract sheet';
   actions.append(sheet);
   const protocol=tractTestingProtocol(bundleId);
+  let testingUrl='';
   if(protocol){
     const link=document.createElement('a');
     const base=location.pathname.endsWith('.html')?'./testing.html':'./testing';
-    link.href=`${base}?target=${encodeURIComponent(protocol.id)}`;link.textContent='Testing card';
+    testingUrl=`${base}?target=${encodeURIComponent(protocol.id)}`;
+    link.href=testingUrl;link.textContent='Testing card';
     actions.append(link);
   }
-  actions.hidden=!actions.children.length;syncURL();
+  actions.hidden=!actions.children.length;
+  sendSelection({
+    type:'PICK',
+    activeBundles:selectedBundles,
+    pick:{
+      kind:'bundle',
+      id:bundleId,
+      label:bundleLabel(bundleId),
+      group:meta?.group?`${meta.group} tract`:'White matter tract',
+      dec:decKeyForGroup(meta?.group),
+      summary:protocol?.errorSignature||protocol?.execution||`${linesText}${groupText}.`,
+      source:`HCP1065 group sample ${bundleId}.`,
+      tractSlug:slug,
+      testingUrl,
+    },
+  });
+  syncURL();
 }
 function readRegion(hemi,id,vertex=null){
   if(!['L','R','both'].includes(hemi))return clearPick();
@@ -162,6 +292,21 @@ function readRegion(hemi,id,vertex=null){
   $('pickedNetwork').textContent=aid!=null?(aid===0?'Arterial atlas at this vertex: unlabelled':`Arterial atlas at this vertex: ${arterialLabel(scene.arterialRows,aid)} · group template, not an individual`)
     :nid==null?'':nid===0?'Yeo-7 at this vertex: medial wall (unlabelled)'
     :`Yeo-7 at this vertex: ${networkLabel(nid).replace(' · ',', ')} · group resting-state label, not an individual`;
+  if(id!==0){
+    const netNote=parcelNetworkNote(hemi,id).trim();
+    sendSelection({
+      type:'PICK',
+      activeBundles:selectedBundles,
+      pick:{
+        kind:'parcel',
+        id:`${hemi}:${id}`,
+        label:$('pickedName').textContent,
+        group:'Cortex · HCP-MMP1',
+        summary:netNote||'Group reference cortical parcel; individual function and tract endpoints require separate evidence.',
+        source:`HCP-MMP1 ${region.raw}. Group reference boundary.`,
+      },
+    });
+  }else sendSelection({type:'CLEAR'});
   syncURL();
 }
 /** Majority Yeo-7 label across a parcel's vertices: a group expectation, shown with its share. */
@@ -193,7 +338,7 @@ function clearPick(){
   // An empty picked panel always describes the current Wash.
   [$('pickedClass').textContent,$('pickedName').textContent,$('pickedDescription').textContent]=washReadout(washOf(scene.state),scene.arterialRows).picked;
   $('pickedNetwork').textContent='';
-  $('atlasArea').value='';syncURL();
+  $('atlasArea').value='';sendSelection({type:'CLEAR'});syncURL();
 }
 function showDeep(entry,{reveal=true}={}){
   clearTractActions();
@@ -208,6 +353,18 @@ function showDeep(entry,{reveal=true}={}){
   $('pickedName').textContent=`${entry.hemisphere==='L'?'Left':'Right'} · ${entry.name}`;
   $('pickedDescription').textContent=entry.name==='Thalamus'?'Merged thalamic atlas territory. No specific relay nucleus or circuit is identified.':
     'Group reference surface. Its appearance does not establish a functional state or connection.';
+  sendSelection({
+    type:'PICK',
+    activeBundles:selectedBundles,
+    pick:{
+      kind:'deep',
+      id:entry.id,
+      label:$('pickedName').textContent,
+      group:'Deep structure · Melbourne S1',
+      summary:$('pickedDescription').textContent,
+      source:'Melbourne subcortex group atlas.',
+    },
+  });
   syncURL();
 }
 /** Open a defined cortex so a picked pathway or deep structure shows. In Cinematic view the Peel owns
@@ -226,6 +383,7 @@ function applyBundles(ids,ghostIds=[]){
   }
   ids=selectedBundles;ghostIds=currentGhosts;
   scene.setBundles(ids,{ghost:ghostIds});
+  sendSelection({type:'SYNC_BUNDLES',activeBundles:ids});
   syncPicker();syncURL();
   if(!ids.length&&!ghostIds.length){
     $('pathwaySummary').textContent='Cortical reference · no pathway displayed';return;
@@ -363,6 +521,93 @@ function applyStep(lesson,step,{authored=false}={}){
   }
   lastResolvedTrace=resolved.trace;playing=lastResolvedTrace;motionUI();
   $('lessonSceneStatus').hidden=false;$('lessonSceneStatus').textContent='Lesson view, focus and neighbours';
+  touchLock=touchLockTransition(touchLock,{type:'STEP_CHANGE'});
+  compareView=compareViewTransition(compareView,{type:'STEP_CHANGE'});
+  renderSelectionPanel();renderCompareAndTouch();
+}
+const isPhoneViewport=()=>matchMedia('(max-width:760px)').matches;
+function renderCompareAndTouch(){
+  const stage=document.querySelector('.atlas-stage');
+  if(!stage)return;
+  const lessonActive=Boolean(currentLesson&&currentStep);
+  const phone=isPhoneViewport();
+  const plateId=currentStep?.referencePlate||null;
+  const plate=plateId?DISSECTION_PLATES[plateId]:null;
+  const canvasToolActive=klingler.active||Boolean(slicePanel?.state()?.open);
+  const compareMode=resolveCompareMode(compareView,{phase:currentPhase,hasPlate:Boolean(plate),isPhone:phone,canvasToolActive});
+  stage.dataset.touchLock=touchLock.mode;
+  stage.dataset.compareMode=compareMode;
+  const shield=$('canvasTouchShield'),lockBtn=$('canvasTouchLock');
+  const shieldOn=touchShieldActive(touchLock,{lessonActive,isPhone:phone})&&compareMode!=='plate';
+  if(shield)shield.hidden=!shieldOn;
+  if(lockBtn){
+    const showLock=lessonActive&&phone&&compareMode!=='plate';
+    lockBtn.hidden=!showLock;
+    lockBtn.setAttribute('aria-pressed',String(touchLock.mode==='interactive'));
+    lockBtn.textContent=touchLock.mode==='interactive'?'Done turning':'Turn the brain';
+  }
+  const tabs=$('compareTabs'),pane=$('comparePlatePane'),figA=$('figABadge');
+  const showTabs=phone&&(compareMode==='atlas'||compareMode==='plate');
+  if(tabs){
+    tabs.hidden=!showTabs;
+    for(const btn of tabs.querySelectorAll('[data-compare-tab]'))
+      btn.setAttribute('aria-selected',String(btn.dataset.compareTab===(compareMode==='plate'?'plate':'atlas')));
+  }
+  if(figA)figA.hidden=compareMode!=='diptych';
+  const showPane=compareMode==='diptych'||compareMode==='plate';
+  if(pane){
+    pane.hidden=!showPane;
+    const key=showPane?`${currentLesson?.id}:${currentStep?.title}:${plateId}`:'';
+    if(showPane&&key!==renderedCompareKey){
+      renderedCompareKey=key;
+      pane.replaceChildren();
+      const fig=document.createElement('figure');fig.className='diptych-fig';
+      const wrap=document.createElement('div');wrap.className='diptych-img-wrap';
+      const tag=document.createElement('span');tag.className='fig-badge';tag.textContent='b';tag.setAttribute('aria-hidden','true');
+      const img=dissectionPhoto(plateId,plate);img.loading='eager';
+      const enlarge=document.createElement('button');enlarge.type='button';enlarge.className='diptych-enlarge';enlarge.textContent='Enlarge plate';
+      enlarge.addEventListener('click',()=>{
+        const dlg=$('diptychPlateDialog');if(!dlg)return;
+        dlg.replaceChildren();
+        const head=document.createElement('div');head.className='dissection-dialog-head';
+        const h2=document.createElement('h2');h2.id='diptychDialogTitle';h2.textContent=plate.title;
+        const close=document.createElement('button');close.type='button';close.textContent='Close reference';close.addEventListener('click',()=>dlg.close());
+        head.append(h2,close);
+        const large=dissectionPhoto(plateId,plate);large.loading='eager';
+        const pInd=document.createElement('p');pInd.textContent=DISSECTION_INDEPENDENCE;
+        const pLim=document.createElement('p');pLim.textContent=plate.limits;
+        dlg.append(head,large,pInd,pLim,dissectionCredit());
+        dlg.showModal();close.focus();
+      });
+      wrap.append(img,tag,enlarge);
+      const cap=document.createElement('figcaption');
+      const strong=document.createElement('strong');strong.textContent='Fig. b ';
+      const titleSpan=document.createElement('span');titleSpan.textContent=`${plate.title}. Untouched specimen photograph. `;
+      cap.append(strong,titleSpan,dissectionCredit());
+      fig.append(wrap,cap);
+      pane.append(fig);
+      const below=document.createElement('div');below.className='diptych-below';
+      if(currentStep?.targets?.length){
+        const leg=document.createElement('div');leg.className='diptych-legend';
+        const h=document.createElement('h4');h.textContent='Compare structures';leg.append(h);
+        const ol=document.createElement('ol');
+        for(const [idx,t] of currentStep.targets.slice(0,4).entries()){
+          const li=document.createElement('li');
+          const num=document.createElement('span');num.className='diptych-num';num.textContent=String(idx+1);
+          const lbl=document.createElement('span');lbl.textContent=t.label||t.id;
+          li.append(num,lbl);ol.append(li);
+        }
+        leg.append(ol);below.append(leg);
+      }
+      if(currentStep?.question){
+        const ask=document.createElement('div');ask.className='diptych-ask';
+        const h=document.createElement('h4');h.textContent='Your turn';
+        const q=document.createElement('p');q.textContent=currentStep.question;
+        ask.append(h,q);below.append(ask);
+      }
+      pane.append(below);
+    }else if(!showPane){renderedCompareKey='';}
+  }
 }
 function inspectLessonTarget(target){
   if(!currentLesson||!currentStep)return;
@@ -477,9 +722,9 @@ function sendKlingler(event){
   klingler=klinglerTransition(klingler,event);
   if(!prev.active&&klingler.active&&scene){
     klinglerReturn={hemi:$('atlasHemisphere').value,surface:Number($('surfaceLevel').value),deep:$('deepStructures').checked,
-      bundles:[...selectedBundles],ghosts:[...currentGhosts],dec:scene.state.cinematic.tractDirectionColor,mode:workspace.mode,expanded:workspace.expanded};
+      bundles:[...selectedBundles],ghosts:[...currentGhosts],dec:scene.state.cinematic.tractDirectionColor,mode:workspace.mode,expanded:workspace.expanded,selection:selectionPanel};
     setMode('explore');if(!workspace.expanded)sendWorkspace({type:'expand'});
-    renderKlinglerUI();applyKlinglerScene({orient:true});syncURL();return;
+    renderKlinglerUI();renderSelectionPanel();renderCompareAndTouch();applyKlinglerScene({orient:true});syncURL();return;
   }
   if(prev.active&&!klingler.active&&scene){
     renderKlinglerUI();
@@ -490,13 +735,16 @@ function sendKlingler(event){
       scene.setTractDirectionColor(klinglerReturn.dec);
       $('atlasDirectionColor')?.setAttribute('aria-pressed',String(klinglerReturn.dec));
       $('cinematicLegend').hidden=!(cinematic||klinglerReturn.dec);
+      const savedSel=klinglerReturn.selection;
       applyBundles(klinglerReturn.bundles,klinglerReturn.ghosts);
+      if(savedSel)sendSelection({type:'RESTORE_SNAPSHOT',snapshot:savedSel});
       if(klinglerReturn.mode&&workspace.mode!==klinglerReturn.mode)setMode(klinglerReturn.mode);
       if(workspace.expanded!==klinglerReturn.expanded)sendWorkspace({type:'expand'});
       klinglerReturn=null;
     }
     syncURL();
     relightExplore();
+    renderSelectionPanel();renderCompareAndTouch();
     return;
   }
   renderKlinglerUI();
@@ -504,7 +752,7 @@ function sendKlingler(event){
   syncURL();
 }
 /** Explore's scene, kept while a Lesson owns the atlas. The scene snapshot has no arterial layer, so the Wash rides along. */
-const exploreSnapshot=()=>({...scene.snapshot(),wash:washOf(scene.state)});
+const exploreSnapshot=()=>({...scene.snapshot(),wash:washOf(scene.state),selection:selectionPanel});
 function pauseForExploration(){
   playing=false;motionUI();
   $('explorationStatus').hidden=!currentLesson;
@@ -522,7 +770,10 @@ function restoreExploration({retain=false}={}){
   }
   scene.highlight(exploration.highlighted||[]);scene.setDeepHighlight(exploration.deepHighlight||[]);scene.setDeep(exploration.deepVisible);
   applyWash(exploration.wash);
-  applyBundles(exploration.bundles||[],exploration.ghostBundles||[]);playing=false;if(!retain)exploration=null;
+  const savedSel=exploration.selection;
+  applyBundles(exploration.bundles||[],exploration.ghostBundles||[]);
+  if(savedSel)sendSelection({type:'RESTORE_SNAPSHOT',snapshot:savedSel});
+  playing=false;if(!retain)exploration=null;
   $('explorationStatus').hidden=true;syncMedialLabel();
   relightExplore();motionUI(); // the lit default returns unless the learner opted out; a lesson that is still open keeps its own look
 }
@@ -539,6 +790,7 @@ function renderWorkspace(){
   $('anatomyDrawer').open=drawerOpen;
   $('atlasWorkspace').dataset.lessonHidden=String(mode==='explore');$('toggleLesson').setAttribute('aria-expanded',String(mode!=='explore'));
   $('learnHome').setAttribute('aria-current',mode==='explore'?'false':'page');$('toggleLesson').setAttribute('aria-current',mode==='explore'?'page':'false');
+  renderSelectionPanel();
 }
 function sendWorkspace(event){workspace=workspaceTransition(workspace,event);renderWorkspace();}
 function setMode(mode){
@@ -766,13 +1018,35 @@ try{
   const bootSlice=bootCinematic?null:sliceFromSearch(bootParams.get('slice'));
   if(bootSlice)slicePanel.applyState(bootSlice,{face:bootExplore&&!bootCam});
   for(const b of document.querySelectorAll('[data-slice-open]'))b.addEventListener('click',()=>{
-    litOptOut=true;if(klingler.active)sendKlingler({type:'exit'});setCinematic(false);slicePanel.setAxis(b.dataset.sliceOpen);slicePanel.setOpen(true);b.closest('details').open=false;});
-  $('slicePanel').querySelector('[data-slice-close]').addEventListener('click',()=>{slicePanel.setOpen(false);viewMenu.querySelector('summary').focus();});
+    litOptOut=true;if(klingler.active)sendKlingler({type:'exit'});setCinematic(false);slicePanel.setAxis(b.dataset.sliceOpen);slicePanel.setOpen(true);renderCompareAndTouch();b.closest('details').open=false;});
+  $('slicePanel').querySelector('[data-slice-close]').addEventListener('click',()=>{slicePanel.setOpen(false);renderCompareAndTouch();viewMenu.querySelector('summary').focus();});
   player=mountAnatomyLessons($('lessonPanel'),{
     readOnlyProgress:caseReference,
-    onStep:applyStep,onMode:setMode,onInspect:inspectLessonTarget,onCompare:compareLecture,
+    onStep:applyStep,
+    onPhase:(lesson,step,phase)=>{
+      const prevPhase=currentPhase;
+      currentPhase=phase;
+      if(!lesson){touchLock=touchLockTransition(touchLock,{type:'EXIT_LESSON'});}
+      if(prevPhase!==phase)compareView=compareViewTransition(compareView,{type:'PHASE_CHANGE'});
+      renderCompareAndTouch();
+    },
+    onMode:setMode,onInspect:inspectLessonTarget,onCompare:compareLecture,
     onRestore:()=>applyStep(currentLesson,currentStep),onExplore:restoreExploration,
   });
+  $('canvasTouchLock')?.addEventListener('click',()=>{touchLock=touchLockTransition(touchLock,{type:'TOGGLE'});renderCompareAndTouch();});
+  const compareTabButtons=[...document.querySelectorAll('#compareTabs [data-compare-tab]')];
+  for(const [idx,btn] of compareTabButtons.entries()){
+    btn.addEventListener('click',()=>{compareView=compareViewTransition(compareView,{type:'TAB',tab:btn.dataset.compareTab});renderCompareAndTouch();});
+    btn.addEventListener('keydown',e=>{
+      if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+      e.preventDefault();
+      const next=compareTabButtons[(idx+(e.key==='ArrowRight'?1:-1)+compareTabButtons.length)%compareTabButtons.length];
+      compareView=compareViewTransition(compareView,{type:'TAB',tab:next.dataset.compareTab});renderCompareAndTouch();next.focus();
+    });
+  }
+  const phoneMQ=matchMedia('(max-width:760px)');
+  phoneMQ.addEventListener?.('change',renderCompareAndTouch);
+  renderCompareAndTouch();
   scene.setProfile(profile);motionUI();
   // Explore opens lit: view absent or `cinematic`. The Peel slider starts at BOOT_PEEL (the atlas.html default). Lessons and cases keep their own scene.
   if(bootCinematic){
@@ -821,7 +1095,7 @@ try{
     // can exercise SCENE GRAMMAR v2 (bundles/ghost/regions/camera/deepRegions) in isolation.
     applyScene:sceneInput=>applySceneEffects(resolveScene({scene:{...DEFAULT_SCENE,...sceneInput}},currentHemisphere()),{authored:true}),
     togglePathway,projectBundleVertex:scene.projectBundleVertex,setGhost:scene.setGhost,slicePanel:slicePanel.state(),selectedBundles:[...selectedBundles],learningPhase:player.phase,
-    workspace:{...workspace,drawer:drawerOf(workspace,drawerOverlay())},cortex:{...cortex,look:cortexLook(cortex)},dissectionPanel:{...dissectionPanel.state()}})});
+    workspace:{...workspace,drawer:drawerOf(workspace,drawerOverlay())},cortex:{...cortex,look:cortexLook(cortex)},dissectionPanel:{...dissectionPanel.state()},selectionPanel:{...selectionPanel,focusedBundle:focusedBundleId(selectionPanel)},touchLock:touchLock.mode,compareMode:document.querySelector('.atlas-stage')?.dataset.compareMode||'off'})});
   window.addEventListener('pagehide',()=>{dissectionPanel.dispose();clearTimeout(wheelHintTimer);clearTimeout(sceneURLTimer);clearTimeout(camTimer);slicePanel.dispose();scene.dispose();player.dispose();},{once:true});
 }catch(error){
   $('atlasLoading').hidden=false;$('atlasLoading').textContent=`Reference atlas unavailable: ${String(error.message).replace(/\.$/,'')}. Reload to retry.`;

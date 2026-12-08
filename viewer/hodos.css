@@ -715,7 +715,8 @@ main{padding-top:var(--space-md)}
 .atlas-view-menu>summary{cursor:pointer;list-style:none}
 .atlas-view-menu>summary::-webkit-details-marker{display:none}
 .atlas-view-menu[open]>summary{color:var(--color-ink);border-color:var(--color-rule-2)}
-.atlas-view-menu .views{width:11rem;max-width:none;max-height:calc(100dvh - 10rem);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--color-rule-2) transparent;padding:var(--space-2xs);gap:0;grid-template-columns:1fr;background:var(--color-paper-2);border:1px solid var(--color-rule);border-radius:var(--radius);box-shadow:var(--shadow-pop);z-index:var(--z-dropdown);top:calc(100% + var(--space-2xs))}
+.atlas-view-menu .views{width:11rem;max-width:none;max-height:calc(100dvh - 10rem);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--color-rule-2) transparent;padding:var(--space-2xs);gap:0;grid-template-columns:1fr;background:color-mix(in oklab,var(--color-paper-2) 94%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--color-rule);border-radius:var(--radius);box-shadow:0 12px 30px oklch(4% 0.01 248 / .52),inset 0 1px 0 oklch(100% 0 0 / .06);z-index:var(--z-dropdown);top:calc(100% + var(--space-2xs));transform-origin:top right;transition:opacity 180ms cubic-bezier(0.23,1,0.32,1),transform 180ms cubic-bezier(0.23,1,0.32,1)}
+@starting-style{.atlas-view-menu[open] .views{opacity:0;transform:translateY(-4px) scale(0.97)}}
 .views button{min-height:2.25rem;padding:0 var(--space-sm);border:0;background:transparent;color:var(--color-ink);font-size:var(--text-sm);font-weight:400;text-align:left;border-radius:var(--radius)}
 #atlasCanvas{min-height:0;height:auto;overflow:hidden}
 #atlasHover{font:400 var(--text-sm)/1.3 var(--font-body);background:var(--color-paper-2);color:var(--color-ink);border:1px solid var(--color-rule-2);border-radius:var(--radius)}
@@ -741,7 +742,8 @@ main{padding-top:var(--space-md)}
 .scene-details>summary{font:500 var(--text-xs)/1 var(--font-body);color:var(--color-muted);min-height:2.25rem;padding:0 var(--space-sm);border:1px solid transparent;border-radius:var(--radius);display:inline-flex;align-items:center;cursor:pointer;list-style:none;white-space:nowrap}
 .scene-details>summary::-webkit-details-marker{display:none}
 .scene-details[open]>summary{color:var(--color-ink);border-color:var(--color-rule-2)}
-.scene-details-body{position:absolute;right:var(--space-md);bottom:calc(100% + var(--space-xs));left:auto;width:min(28rem,calc(100% - 2 * var(--space-md)));max-height:min(24rem,55dvh);overflow:auto;overscroll-behavior:contain;padding:var(--space-md) var(--space-lg);background:var(--color-paper-2);border:1px solid var(--color-rule);border-radius:var(--radius);box-shadow:var(--shadow-pop);z-index:var(--z-dropdown)}
+.scene-details-body{position:absolute;right:var(--space-md);bottom:calc(100% + var(--space-xs));left:auto;width:min(28rem,calc(100% - 2 * var(--space-md)));max-height:min(24rem,55dvh);overflow:auto;overscroll-behavior:contain;padding:var(--space-md) var(--space-lg);background:color-mix(in oklab,var(--color-paper-2) 95%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--color-rule);border-radius:var(--radius);box-shadow:0 12px 30px oklch(4% 0.01 248 / .52),inset 0 1px 0 oklch(100% 0 0 / .06);z-index:var(--z-dropdown);transform-origin:bottom right;transition:opacity 180ms cubic-bezier(0.23,1,0.32,1),transform 180ms cubic-bezier(0.23,1,0.32,1)}
+@starting-style{.scene-details[open] .scene-details-body{opacity:0;transform:translateY(4px) scale(0.97)}}
 .scene-details-body p,.scene-details-body .scene-footer{font:400 var(--text-sm)/1.5 var(--font-body);color:var(--color-muted);margin:var(--space-xs) 0}
 .scene-details-body .parcel-legend{color:var(--color-muted)}
 .focus-key{color:var(--color-parcel-focus);font-weight:600}
@@ -980,7 +982,8 @@ body.sources main,.sources-page main{max-width:none}
   .readout-head #lessonProfile{min-height:var(--control-height);font-size:1rem;padding:0 var(--space-md) 0 var(--space-xs);background-position:calc(100% - 10px) 50%,calc(100% - 5px) 50%}
   .scene-details-body{right:var(--space-xs);bottom:calc(100% + var(--space-2xs));width:min(22rem,calc(100vw - 2 * var(--space-xs)));max-height:60dvh}
   /* The base .views max-width:100% resolves against the trigger-sized details box; size to the viewport. */
-  .atlas-view-menu .views{width:19rem;max-width:calc(100vw - 2 * var(--space-xs));max-height:min(16.5rem,calc(100dvh - 10rem));overflow-y:auto;overscroll-behavior:contain;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
+  .atlas-view-menu .views{width:19rem;max-width:calc(100vw - 2 * var(--space-xs));max-height:min(22.5rem,calc(100dvh - 10rem));overflow-y:auto;overscroll-behavior:contain;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
+  body[data-mode=lesson] .atlas-view-menu .views{max-height:min(16.5rem,calc(100dvh - 10rem))}
   /* Anchor the menu to the tool row, not the trigger, so three columns stay inside a 320 px screen. */
   .stage-tools{position:relative}
   .atlas-view-menu{position:static}
@@ -1091,18 +1094,100 @@ h1,h1 span{text-wrap:balance}
 .atlas-parcel-label{width:max-content}.atlas-parcel-label span{overflow-wrap:anywhere}
 @media screen and (max-width:760px){.atlas-parcel-label{font-size:11px}}
 /* Cinematic view: Direction colour legend; the DEC tokens equal DIRECTION_COLOUR_HEX in viewer/lit_streamlines.js. */
-.cinematic-legend{position:absolute;right:12px;top:12px;z-index:3;padding:8px 10px;border:1px solid var(--stage-line);border-radius:var(--radius);background:var(--stage);color:var(--stage-ink);font-size:12px;line-height:1.4;pointer-events:none;max-width:calc(100% - 24px)}
+.cinematic-legend{position:absolute;right:12px;top:12px;z-index:3;display:flex;align-items:center;gap:10px;padding:6px 10px;border:1px solid color-mix(in srgb,var(--stage-line) 75%,transparent);border-radius:var(--radius);background:color-mix(in oklab,var(--color-plate) 82%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 8px 22px oklch(4% 0.01 248 / .45),inset 0 1px 0 oklch(100% 0 0 / .06);color:var(--stage-ink);font-size:11px;line-height:1.25;pointer-events:none;max-width:calc(100% - 24px)}
 .cinematic-legend[hidden]{display:none}
-.cinematic-legend p{margin:0 0 4px;font-weight:600}
-.cinematic-legend ul{margin:0;padding:0;list-style:none;display:grid;gap:2px}
-.cinematic-legend li{display:flex;align-items:center;gap:6px}
-.cinematic-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;flex:none}
+.cinematic-legend p{margin:0;font-weight:600;color:var(--color-muted);white-space:nowrap}
+.cinematic-legend ul{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.cinematic-legend li{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.cinematic-legend i{display:inline-block;width:12px;height:3px;border-radius:1px;flex:none}
 .cinematic-legend .dir-x{background:var(--color-dec-commissural)}.cinematic-legend .dir-y{background:var(--color-dec-association)}.cinematic-legend .dir-z{background:var(--color-dec-projection)}
-@media screen and (max-width:760px){.cinematic-legend{right:8px;top:8px;padding:6px 8px;font-size:11px}}
+@media screen and (max-width:760px){.cinematic-legend{right:8px;top:8px;flex-direction:column;align-items:flex-start;gap:4px;padding:6px 8px;font-size:11px}}
 #atlasCinematic[aria-pressed=true]{border-color:var(--accent);color:var(--accent-strong);font-weight:650}
+/* Floating Selection Panel & Pathways in View (Item 4, ADR 0001 selection_panel_state.js) */
+.selection-card{position:absolute;left:12px;top:12px;z-index:4;width:min(18.5rem,calc(100% - 24px));max-height:calc(100% - 24px);overflow-y:auto;overscroll-behavior:contain;padding:10px 12px;border:1px solid var(--color-rule-2);border-radius:var(--radius);background:color-mix(in oklab,var(--color-plate) 90%,var(--color-paper));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 14px 36px oklch(4% 0.01 248 / .58),inset 0 1px 0 oklch(100% 0 0 / .07);color:var(--color-ink);transform-origin:top left;transition:opacity 180ms cubic-bezier(0.23,1,0.32,1),transform 180ms cubic-bezier(0.23,1,0.32,1)}
+.selection-card[hidden]{display:none}
+@starting-style{.selection-card:not([hidden]){opacity:0;transform:translateY(-4px) scale(0.97)}}
+.sel-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.sel-kicker{display:inline-flex;align-items:center;gap:6px;font:600 var(--text-xs)/1.2 var(--font-body);color:var(--color-muted)}
+.sel-swatch{display:inline-block;width:12px;height:3px;border-radius:1px;flex:none;background:var(--color-accent)}
+.sel-swatch[data-dec=association]{background:var(--color-dec-association)}
+.sel-swatch[data-dec=projection]{background:var(--color-dec-projection)}
+.sel-swatch[data-dec=commissural]{background:var(--color-dec-commissural)}
+.sel-close{min-width:28px;min-height:28px;padding:0;border:1px solid transparent;border-radius:var(--radius);background:transparent;color:var(--color-muted);font-size:16px;line-height:1}
+@media(hover:hover){.sel-close:hover{color:var(--color-ink);border-color:var(--color-rule-2);background:var(--color-control)}}
+.selection-card h3{margin:0 0 6px;font:700 var(--text-md)/1.2 var(--font-display);font-variation-settings:"wdth" 112;color:var(--color-ink);text-wrap:balance}
+.sel-desc{margin:0;font-size:var(--text-xs);line-height:1.5;color:var(--color-muted);text-wrap:pretty}
+.sel-source{margin:6px 0 0;font:500 11px/1.35 var(--font-outlier);color:var(--color-faint)}
+.sel-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.sel-actions a,.sel-actions button{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 12px;border:1px solid var(--color-rule-2);border-radius:var(--radius);background:var(--color-control);color:var(--color-ink);font:600 var(--text-xs)/1 var(--font-body);text-decoration:none}
+.sel-actions a.sel-primary{background:var(--color-ink);border-color:var(--color-ink);color:var(--color-paper)}
+.sel-actions a.sel-quiet{background:transparent;border-color:transparent;color:var(--color-muted);padding-inline:8px}
+@media(hover:hover){.sel-actions a:hover,.sel-actions button:hover{background:var(--color-control-hover);border-color:var(--color-ink)}.sel-actions a.sel-primary:hover{background:var(--color-accent-strong);border-color:var(--color-accent-strong);color:var(--color-accent-ink)}.sel-actions a.sel-quiet:hover{color:var(--color-ink);border-color:transparent;background:transparent}}
+.pathways-in-view{position:absolute;right:12px;top:44px;z-index:4;width:min(14.75rem,calc(100% - 24px));max-height:calc(100% - 60px);overflow-y:auto;overscroll-behavior:contain;padding:8px 10px;border:1px solid var(--color-rule);border-radius:var(--radius);background:color-mix(in oklab,var(--color-plate) 88%,var(--color-paper));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 12px 30px oklch(4% 0.01 248 / .5),inset 0 1px 0 oklch(100% 0 0 / .06);transform-origin:top right;transition:opacity 180ms cubic-bezier(0.23,1,0.32,1),transform 180ms cubic-bezier(0.23,1,0.32,1)}
+.pathways-in-view[hidden]{display:none}
+@starting-style{.pathways-in-view:not([hidden]){opacity:0;transform:translateY(-4px) scale(0.97)}}
+.pathways-in-view h3{margin:0 0 4px;font:600 11px/1.3 var(--font-body);color:var(--color-faint);letter-spacing:.03em}
+.inview-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--color-rule)}
+.inview-list li{border-bottom:1px solid var(--color-rule)}
+.inview-row{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:36px;padding:4px 2px;border:0;border-radius:0;background:transparent;color:var(--color-muted);font:500 var(--text-xs)/1.25 var(--font-body);text-align:left;white-space:normal}
+.inview-row[aria-pressed=true]{color:var(--color-ink);font-weight:600}
+@media(hover:hover){.inview-row:hover{color:var(--color-ink);background:transparent}}
+.inview-dot{width:8px;height:8px;border-radius:50%;border:1px solid var(--color-muted);flex:none}
+.inview-row[aria-pressed=true] .inview-dot{background:var(--color-ink);border-color:var(--color-ink)}
+.inview-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:6px;font-size:11px;color:var(--color-faint)}
+.inview-foot button{min-height:28px;padding:0 4px;border:0;background:transparent;color:var(--color-muted);font-size:11px;text-decoration:underline;text-underline-offset:.2em}
+@media(hover:hover){.inview-foot button:hover{color:var(--color-ink);background:transparent}}
+@media screen and (max-width:760px){.selection-card{display:none}.pathways-in-view{display:none}}
+@media screen and (min-width:761px){.atlas-stage[data-selection-mode=focused] #tractQuickActions,.atlas-stage[data-selection-mode=isolated] #tractQuickActions{display:none}}
+/* ---- Wave 2: Compare Phase Diptych (Item 6), Mobile Touch Lock (Item 5), and Lesson Beats ---- */
+.stage-viewport{display:grid;grid-template-columns:minmax(0,1fr);min-height:0;min-width:0;height:100%;position:relative;overflow:hidden}
+.atlas-stage[data-compare-mode=diptych] .stage-viewport{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1px;background:var(--color-rule)}
+.atlas-stage[data-compare-mode=plate] #atlasCanvas{display:none}
+.atlas-stage:has(#compareTabs:not([hidden])){grid-template-rows:auto auto minmax(0,1fr) auto}
+.compare-fig-tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--color-rule);background:var(--color-paper)}
+.compare-fig-tabs[hidden]{display:none}
+.compare-fig-tabs button{min-height:var(--control-height);border:0;border-radius:0;background:transparent;color:var(--color-muted);font:600 var(--text-xs)/1 var(--font-body)}
+.compare-fig-tabs button:first-child{border-right:1px solid var(--color-rule)}
+.compare-fig-tabs button[aria-selected=true]{background:var(--color-paper-3);color:var(--color-ink)}
+.fig-badge{position:absolute;left:10px;top:8px;z-index:3;font:700 var(--text-sm)/1 var(--font-display);font-variation-settings:"wdth" 112;color:var(--color-ink);text-shadow:0 1px 4px var(--color-plate);pointer-events:none}
+.fig-badge[hidden]{display:none}
+.compare-plate-pane{min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;background:var(--color-plate);padding:10px 12px;display:flex;flex-direction:column;gap:10px;color:var(--color-ink)}
+.compare-plate-pane[hidden]{display:none}
+.diptych-fig{margin:0;display:flex;flex-direction:column;gap:6px}
+.diptych-img-wrap{position:relative;border:1px solid var(--color-rule);border-radius:var(--radius);background:#000;overflow:hidden}
+.diptych-img-wrap img{display:block;width:100%;max-height:42dvh;height:auto;object-fit:contain}
+@media screen and (max-width:760px){.compare-plate-pane{padding:6px}.diptych-img-wrap img{max-height:175px}}
+.diptych-enlarge{position:absolute;right:8px;bottom:8px;min-height:32px;padding:0 10px;border:1px solid var(--color-rule-2);border-radius:var(--radius);background:color-mix(in oklab,var(--color-plate) 88%,transparent);color:var(--color-ink);font:600 11px/1 var(--font-body);backdrop-filter:blur(8px)}
+@media(hover:hover){.diptych-enlarge:hover{background:var(--color-control-hover);border-color:var(--color-ink)}}
+.diptych-fig figcaption{font-size:11px;line-height:1.45;color:var(--color-muted)}
+.diptych-fig figcaption strong{color:var(--color-ink)}
+.diptych-fig figcaption .dissection-credit{display:inline;margin:0;font-size:11px}
+.diptych-below{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;border-top:1px solid var(--color-rule);padding-top:8px}
+.diptych-legend h4,.diptych-ask h4{margin:0 0 4px;font:600 11px/1.2 var(--font-body);color:var(--color-faint);text-transform:uppercase;letter-spacing:.04em}
+.diptych-legend ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.diptych-legend li{display:flex;align-items:center;gap:8px;font-size:var(--text-xs);color:var(--color-ink)}
+.diptych-num{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--color-ink);color:var(--color-plate);font:700 10px/1 var(--font-body);flex:none}
+.diptych-ask{border-top:1px solid var(--color-ink);padding-top:6px}
+.diptych-ask p{margin:0;font:600 var(--text-sm)/1.35 var(--font-display);color:var(--color-ink);text-wrap:pretty}
+/* Mobile touch lock shield & button (Item 5) */
+.canvas-touch-shield{position:absolute;inset:0;z-index:2;touch-action:pan-y;background:transparent}
+.canvas-touch-shield[hidden]{display:none}
+.canvas-touch-lock{position:absolute;right:8px;top:8px;z-index:4;min-height:var(--control-height);padding:0 12px;border:1px solid var(--color-rule-2);border-radius:var(--radius);background:color-mix(in oklab,var(--color-plate) 88%,var(--color-paper));backdrop-filter:blur(10px);color:var(--color-ink);font:600 var(--text-xs)/1 var(--font-body);box-shadow:0 6px 18px oklch(4% 0.01 248 / .45)}
+.canvas-touch-lock[aria-pressed=true]{background:var(--color-ink);border-color:var(--color-ink);color:var(--color-paper)}
+.canvas-touch-lock[hidden]{display:none}
+/* Lesson step progress bar & beat indicator */
+.lesson-step-progress{display:flex;gap:3px;margin:var(--space-xs) 0 0}
+.lesson-step-progress i{flex:1 1 0;height:2px;background:var(--color-rule);border-radius:1px}
+.lesson-step-progress i.done{background:var(--color-muted)}
+.lesson-step-progress i.now{background:var(--color-ink)}
+.lesson-beat-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 var(--space-xs);font:500 var(--text-xs)/1.2 var(--font-body);color:var(--color-muted)}
+.beat-dots{display:inline-flex;gap:5px;align-items:center}
+.beat-dots i{width:7px;height:7px;border-radius:50%;border:1px solid var(--color-muted)}
+.beat-dots i.done{background:var(--color-muted)}
+.beat-dots i.now{background:var(--color-ink);border-color:var(--color-ink)}
 /* Cinematic view: the Cortex control (Peel | Glass | Solid and one slider) sits bottom-left over the canvas, above the orientation axes
  * (80px, bottom centre). At phone width it folds to one 44 px button that opens the same body above it. */
-.cinematic-peel{position:absolute;left:12px;bottom:96px;z-index:3;display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:8px 10px;border:1px solid var(--stage-line);border-radius:var(--radius);background:var(--stage);color:var(--stage-ink);font-size:12px;max-width:calc(100% - 24px)}
+.cinematic-peel{position:absolute;left:12px;bottom:96px;z-index:3;display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:8px 10px;border:1px solid color-mix(in srgb,var(--stage-line) 80%,transparent);border-radius:var(--radius);background:color-mix(in oklab,var(--color-plate) 86%,var(--color-paper));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 10px 26px oklch(4% 0.01 248 / .48),inset 0 1px 0 oklch(100% 0 0 / .06);color:var(--stage-ink);font-size:12px;max-width:calc(100% - 24px)}
 .cinematic-peel[hidden]{display:none}
 .cortex-toggle{display:none}
 .cortex-body{display:flex;flex-direction:column;gap:6px}
@@ -1170,7 +1255,7 @@ h1,h1 span{text-wrap:balance}
     border:1px solid var(--color-rule-2);
     box-shadow:0 12px 36px oklch(5% 0.01 248 / .45);
   }
-  #atlasWorkspace .stage-head{border-bottom:1px solid color-mix(in srgb,var(--color-rule) 70%,transparent);background:color-mix(in oklab,var(--color-plate) 78%,transparent)}
+  #atlasWorkspace .stage-head{border-bottom:1px solid color-mix(in srgb,var(--color-rule) 70%,transparent);background:color-mix(in oklab,var(--color-plate) 78%,transparent);gap:var(--space-xs);padding:var(--space-xs) var(--space-sm)}
   #atlasWorkspace .scene-readout{background:color-mix(in oklab,var(--color-plate) 82%,transparent)}
   #atlasWorkspace #lessonPanel,#atlasWorkspace #lessonPanel[data-active-lesson=true],body[data-mode=library] #atlasWorkspace #lessonPanel{
     height:100%;min-height:0;max-height:none;
@@ -1196,6 +1281,8 @@ h1,h1 span{text-wrap:balance}
   }
   body[data-expanded=true] #atlasWorkspace #lessonPanel,body[data-expanded=true] #atlasWorkspace .anatomy-drawer{display:none}
 }
+
+@media screen and (min-width:761px) and (max-width:1380px){.stage-head p,#sceneOrientation{font-size:var(--text-xs)}.stage-tools>button,.atlas-view-menu>summary{padding:0 var(--space-xs);font-size:var(--text-xs)}.workspace-mode>button{padding:0 var(--space-xs)}}
 
 /* ---- Klingler Stepwise Fiber Dissection HUD ---- */
 .klingler-hud{
@@ -1263,3 +1350,7 @@ h1,h1 span{text-wrap:balance}
 @media(max-width:760px){.klingler-actions>.klingler-more{display:inline-flex;align-items:center}}
 body>.practice-crumb{margin:var(--space-2xs) var(--page-gutter) 0}
 .lab-hud-title .practice-crumb{display:flex;min-height:2rem}
+@media(prefers-reduced-motion:reduce){
+  .atlas-view-menu .views,.scene-details-body,.selection-card,.pathways-in-view{transition:opacity 120ms ease-out}
+  @starting-style{.atlas-view-menu[open] .views,.scene-details[open] .scene-details-body,.selection-card:not([hidden]),.pathways-in-view:not([hidden]){transform:none}}
+}
