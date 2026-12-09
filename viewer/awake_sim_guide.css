@@ -1,0 +1,114 @@
+/* The guide has its own row so no canvas control or target sits beneath it. */
+.sim-tutorial-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+  gap: 6px 20px;
+  flex: none;
+  max-height: 38svh;
+  overflow-y: auto;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--color-rule-2);
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+  font-size: 12px;
+  line-height: 1.3;
+}
+#tutorialCoachCard:not([hidden]) + .sim-workspace {
+  height: auto;
+  min-height: 0;
+}
+.sim-tutorial-heading p,
+.sim-tutorial-reference p { margin: 0; }
+.sim-tutorial-location {
+  color: var(--color-muted);
+  font: 600 11px/1.3 var(--font-outlier);
+}
+#tutorialCoachTitle {
+  margin: 2px 0 4px;
+  font: 600 15px/1.2 var(--font-display);
+}
+#tutorialCoachCue { margin-top: 5px; color: var(--color-ink); font-weight: 600; }
+#tutorialCoachExplanation { color: var(--color-muted); }
+
+.sim-tutorial-checklist {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sim-tutorial-checklist li {
+  display: grid;
+  grid-template-columns: 1em minmax(0, 1fr);
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: var(--radius);
+  color: var(--color-muted);
+}
+.sim-tutorial-checklist [data-done=true] .sim-tutorial-marker { color: var(--color-dec-association); }
+.sim-tutorial-checklist [aria-current=step] {
+  background: var(--color-control-hover);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.sim-tutorial-checklist [data-urgent=true] .sim-tutorial-marker { color: var(--color-corridor-a); }
+
+.sim-tutorial-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 5px;
+}
+.sim-tutorial-btn {
+  min-height: 27px;
+  padding: 0 9px;
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius);
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+  font-size: 11px;
+}
+.sim-tutorial-btn[aria-disabled=true] { color: var(--color-muted); cursor: default; }
+.sim-tutorial-btn-primary { background: var(--color-ink); color: var(--color-paper); }
+.sim-tutorial-controls { margin-left: auto; min-width: 0; }
+.sim-tutorial-controls[open] { flex: 1 1 100%; }
+.sim-tutorial-controls summary {
+  width: max-content;
+  margin-left: auto;
+  padding-block: 5px;
+  cursor: pointer;
+}
+.sim-tutorial-reference {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 8px 16px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  background: var(--color-paper);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius);
+}
+.sim-tutorial-reference h3 { margin: 0 0 3px; font-size: 12px; }
+.sim-tutorial-reference ul { margin: 0; padding-left: 16px; }
+.sim-tutorial-reference li + li,
+.sim-tutorial-reference p + p { margin-top: 3px; }
+
+.sim-tutorial-focus:not(#simViewport) {
+  outline: 2px solid var(--color-corridor-a);
+  outline-offset: 2px;
+  scroll-margin-block: 8px;
+}
+@media (max-width: 860px) {
+  .sim-tutorial-card { grid-template-columns: minmax(0, 1fr); padding-inline: 10px; }
+  .sim-tutorial-reference { grid-template-columns: minmax(0, 1fr); }
+}
+@media print {
+  .sim-tutorial-card { display: none; }
+}
+@media (max-width: 860px) {
+  .sim-page:has(#tutorialCoachCard:not([hidden])) { height: 100svh; overflow: hidden; }
+  .sim-main:has(#tutorialCoachCard:not([hidden])) { flex: 1; overflow: hidden; }
+  #tutorialCoachCard:not([hidden]) + .sim-workspace { flex: 1; overflow-y: auto; }
+}

@@ -114,13 +114,6 @@
 .sim-delivery-row .sim-segmented-compact button{min-height:28px}
 .sim-delivery-row #resetViewBtn{margin-left:4px}
 .sim-hold-timer{border-color:var(--color-rule-2);border-radius:12px;background:var(--color-paper-2);color:var(--color-ink)}
-.sim-tutorial-card{position:absolute;z-index:7;left:16px;bottom:118px;width:min(320px,calc(100% - 32px));padding:14px 16px;border:1px solid color-mix(in srgb,var(--color-rule-2) 70%,transparent);border-radius:var(--radius);background:color-mix(in srgb,var(--color-stage) 92%,transparent);backdrop-filter:blur(14px);box-shadow:var(--shadow-pop);color:var(--color-ink)}
-.sim-tutorial-progress{margin:0 0 6px;color:var(--color-muted);font:10px/1.3 var(--font-outlier)}
-.sim-tutorial-title{margin:0 0 6px;font:600 15px/1.2 var(--font-display)}
-.sim-tutorial-copy,.sim-tutorial-cue{margin:0 0 8px;color:var(--color-muted);font-size:12px;line-height:1.4}
-.sim-tutorial-actions{display:flex;gap:6px;flex-wrap:wrap}
-.sim-tutorial-btn{min-height:30px;padding:0 9px;border:1px solid var(--color-rule);border-radius:var(--radius);background:var(--color-paper-2);color:var(--color-ink);font-size:11px}
-.sim-tutorial-btn-primary{background:var(--color-ink);color:var(--color-paper)}
 .sim-workspace[data-drawer-collapsed=true]{grid-template-columns:minmax(0,1fr) 0}
 .sim-workspace[data-drawer-collapsed=true] .sim-clinical-drawer{width:0;padding:0;border:0;overflow:hidden}
 .sim-workspace[data-drawer-collapsed=true] .sim-viewport-wrap{grid-column:1/-1}
@@ -161,8 +154,6 @@
   .sim-tools-row{grid-template-columns:repeat(2,minmax(0,1fr))}
   .sim-tool-btn{min-height:34px}
   .sim-delivery-row{flex-wrap:wrap;gap:6px}
-  .sim-tutorial-card{left:10px;bottom:145px;width:min(290px,calc(100% - 20px));padding:10px 12px}
-  .sim-tutorial-copy,.sim-tutorial-cue{font-size:11px}
   .sim-workspace[data-drawer-collapsed=true] .sim-clinical-drawer{display:none}
   .sim-workspace[data-drawer-collapsed=true] .sim-viewport-wrap{grid-column:auto}
 }

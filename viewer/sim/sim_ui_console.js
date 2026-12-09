@@ -18,7 +18,7 @@ export const TAG_LABEL_PRESETS = Object.freeze([
   'Negative Site',
 ]);
 
-export function createConsoleController({ dispatch, formatClock, onScenarioChange, onResetView }) {
+export function createConsoleController({ dispatch, formatClock, onScenarioChange, onResetView, onGuidanceChange }) {
   const hud = createHudRenderer({ formatClock });
 
   const scenarioSelect = $('scenarioSelect');
@@ -329,19 +329,31 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
     if (confirmCloseCavityBtn) confirmCloseCavityBtn.hidden = false;
     if (cancelCloseCavityBtn) cancelCloseCavityBtn.hidden = false;
     closeCavityBtn.hidden = true;
-    confirmCloseCavityBtn?.focus();
+    confirmCloseCavityBtn?.focus({ preventScroll: true });
+    onGuidanceChange?.();
   });
   confirmCloseCavityBtn?.addEventListener('click', () => {
     resetCloseConfirm();
     dispatch({ type: 'CLOSE_CAVITY' });
   });
-  cancelCloseCavityBtn?.addEventListener('click', resetCloseConfirm);
+  cancelCloseCavityBtn?.addEventListener('click', () => {
+    resetCloseConfirm();
+    closeCavityBtn.hidden = false;
+    closeCavityBtn.focus({ preventScroll: true });
+    onGuidanceChange?.();
+  });
   resetViewBtn?.addEventListener('click', () => onResetView?.());
   for (const btn of toolButtons) {
     btn.addEventListener('click', () => dispatch({ type: 'SET_TOOL', tool: btn.dataset.tool }));
   }
-  deliveryClickBtn.addEventListener('click', () => { deliveryMode = 'click'; if (latestState) renderToolPalette(latestState); });
-  deliveryHoldBtn.addEventListener('click', () => { deliveryMode = 'hold'; if (latestState) renderToolPalette(latestState); });
+  function setDeliveryMode(mode) {
+    deliveryMode = mode;
+    if (latestState) renderToolPalette(latestState);
+    onGuidanceChange?.();
+  }
+  deliveryClickBtn.addEventListener('click', () => setDeliveryMode('click'));
+  deliveryHoldBtn.addEventListener('click', () => setDeliveryMode('hold'));
+  stimDurationSelect.addEventListener('change', () => onGuidanceChange?.());
   simDrawerToggle?.addEventListener('click', () => {
     setDrawerCollapsed(simWorkspace?.dataset.drawerCollapsed !== 'true');
   });
@@ -378,6 +390,7 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
     setHoldTimer,
     setSuggestedTagLabel,
     getCurrentTagLabel,
+    isCloseConfirmPending: () => closeConfirmPending,
     getDeliveryMode: () => deliveryMode,
     getPresetDuration: () => Number(stimDurationSelect.value) || 3.5,
   };

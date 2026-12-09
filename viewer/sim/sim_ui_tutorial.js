@@ -1,5 +1,4 @@
-// Minimal canvas coach. The DOM renders the pure lifecycle in sim_tutorial.js.
-
+// Keep the coach controls mounted while checklist state and target highlights change.
 import {
   createTutorialState,
   getTutorialStep,
@@ -8,98 +7,126 @@ import {
 } from './sim_tutorial.js';
 
 const $ = (id) => document.getElementById(id);
-function makeButton(label, action, primary = false) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = primary
-    ? 'sim-tutorial-btn sim-tutorial-btn-primary'
-    : 'sim-tutorial-btn';
-  button.dataset.tutorialAction = action;
-  button.textContent = label;
-  return button;
+
+function renderSignature(guide, sim) {
+  const ischemia = sim?.perforatorIschemia;
+  return JSON.stringify([
+    guide.status, guide.stepId, guide.phase, sim?.stage, sim?.mode,
+    sim?.activeTool ?? sim?.tool, sim?.deliveryMode, sim?.presetDuration,
+    sim?.calibration?.calibrated, sim?.lastStimulation?.classified, sim?.lastStimulation?.deficitTriggered,
+    sim?.lastStimulation?.point3, sim?.simState, sim?.hemostasis?.active,
+    sim?.stimulator?.amplitudeMa, sim?.lastStimulation?.amplitudeMa,
+    sim?.calibration?.postAdStepDownPending, ischemia?.active, ischemia?.mapBoostActive,
+    sim?.stimHistory?.length, sim?.tags?.length, sim?.resectedVoxelIds?.length,
+    sim?.selectedTaskIds?.length, sim?.batteryOverBudget, sim?.closeConfirmPending,
+  ]);
 }
 
-export function createTutorialController({ onStartPractice, onHintPoint } = {}) {
-  const startButtons = [
-    $('startTutorialBtn'),
-    ...document.querySelectorAll('.sim-guide-shortcut'),
-  ].filter(Boolean);
+function checklistRow(item, urgent) {
+  const row = document.createElement('li');
+  row.dataset.done = String(item.done);
+  const marker = document.createElement('span');
+  marker.className = 'sim-tutorial-marker';
+  marker.setAttribute('aria-hidden', 'true');
+  marker.textContent = item.done ? '✓' : item.active ? '→' : '·';
+  if (item.active) {
+    row.setAttribute('aria-current', 'step');
+    row.dataset.urgent = String(urgent);
+  }
+  if (item.done) {
+    const status = document.createElement('span');
+    status.className = 'sr-only';
+    status.textContent = 'Done. ';
+    row.append(status);
+  }
+  const label = document.createElement('span');
+  label.textContent = item.label;
+  row.prepend(marker);
+  row.append(label);
+  return row;
+}
+
+export function createTutorialController({ onStartPractice, onHintPoint, onRevealDrawer, getControlState } = {}) {
+  const startButtons = [$('startTutorialBtn'), ...document.querySelectorAll('.sim-guide-shortcut')].filter(Boolean);
   const coachCard = $('tutorialCoachCard');
+  const checklist = $('tutorialCoachChecklist');
+  const cue = $('tutorialCoachCue');
+  const reference = coachCard.querySelector('details');
+  const back = coachCard.querySelector('[data-tutorial-action="back"]');
+  const next = coachCard.querySelector('[data-tutorial-action="next"]');
   let tutorialState = createTutorialState();
   let latestSimState = null;
   let focusTarget = null;
+  let hintPoint = null;
   let returnFocus = null;
-  let lastRenderedState = null;
-  let lastRenderedStage = null;
+  let lastSignature = null;
+  let lastAnnouncement = '';
 
-  if (coachCard) {
-    coachCard.tabIndex = -1;
-    coachCard.setAttribute('aria-label', 'Guided walkthrough');
-    coachCard.classList.add('sim-tutorial-card');
+  function updateTarget(step) {
+    const target = step?.targetSelector ? document.querySelector(step.targetSelector) : null;
+    if (focusTarget !== target) {
+      focusTarget?.classList.remove('sim-tutorial-focus');
+      focusTarget = target;
+      target?.classList.add('sim-tutorial-focus');
+      if (target?.closest('#simClinicalDrawer')) {
+        onRevealDrawer?.();
+        target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } else if (target && window.matchMedia('(max-width: 860px)').matches) {
+        const scrollTarget = target.id === 'simViewport' ? target.parentElement : target;
+        scrollTarget.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+    const point = step?.hintWorldPoint3 ?? null;
+    if (point?.join() !== hintPoint?.join()) {
+      hintPoint = point;
+      onHintPoint?.(point ? [...point] : null);
+    }
   }
 
-  function clearFocusAndHint() {
-    focusTarget?.classList.remove('sim-tutorial-focus');
-    focusTarget = null;
-    onHintPoint?.(null);
-  }
-
-  function setFocusAndHint(step) {
-    focusTarget?.classList.remove('sim-tutorial-focus');
-    focusTarget = step?.targetSelector ? document.querySelector(step.targetSelector) : null;
-    focusTarget?.classList.add('sim-tutorial-focus');
-    onHintPoint?.(step?.hintWorldPoint3 ? [...step.hintWorldPoint3] : null);
-  }
-
-  function renderCoach() {
-    const stage = latestSimState?.stage;
-    const step = getTutorialStep(tutorialState, stage, latestSimState);
-    const visible = tutorialState.status === 'active' && latestSimState?.mode === 'practice';
-    document.body.dataset.tutorialState = visible ? tutorialState.stepId : tutorialState.status;
-    if (!coachCard) return;
-    coachCard.hidden = !visible;
-    if (!step || !visible) {
-      clearFocusAndHint();
-      coachCard.replaceChildren();
+  function renderCoach(step) {
+    coachCard.hidden = !step;
+    if (!step) {
+      reference.open = false;
       return;
     }
+    const position = TUTORIAL_STEP_IDS.indexOf(step.id);
+    $('tutorialCoachProgress').textContent = `Step ${position + 1} of ${TUTORIAL_STEP_IDS.length}`;
+    $('tutorialCoachWhere').textContent = step.where;
+    $('tutorialCoachTitle').textContent = step.title;
+    $('tutorialCoachExplanation').textContent = step.explanation;
+    const active = step.checklist.find((item) => item.active);
+    cue.hidden = Boolean(active);
+    cue.textContent = active ? '' : step.actionCue;
+    checklist.replaceChildren(...step.checklist.map((item) => checklistRow(item, step.urgent)));
+    back.setAttribute('aria-disabled', String(position === 0));
+    next.textContent = step.id === 'debrief' ? 'Finish' : 'Next · Skip';
+  }
 
-    setFocusAndHint(step);
-    const progress = document.createElement('span');
-    progress.className = 'sim-tutorial-progress';
-    progress.textContent = `${TUTORIAL_STEP_IDS.indexOf(step.id) + 1} / ${TUTORIAL_STEP_IDS.length}`;
+  function update() {
+    const sim = latestSimState ? { ...latestSimState, ...getControlState?.(latestSimState) } : null;
+    const signature = renderSignature(tutorialState, sim);
+    const changed = signature !== lastSignature;
+    if (!changed && (!focusTarget || focusTarget.isConnected)) return;
+    const visible = tutorialState.status === 'active' && sim?.mode === 'practice';
+    const step = visible ? getTutorialStep(tutorialState, sim.stage, sim) : null;
+    if (!changed) {
+      // A panel can replace a control even when its simulation state stays the same.
+      updateTarget(step);
+      return;
+    }
+    lastSignature = signature;
+    document.body.dataset.tutorialState = visible ? tutorialState.stepId : tutorialState.status;
+    renderCoach(step);
+    updateTarget(step);
 
-    const header = document.createElement('div');
-    header.className = 'sim-tutorial-head';
-    const label = document.createElement('p');
-    label.className = 'sim-tutorial-kicker';
-    label.textContent = 'Guided walkthrough';
-    header.append(label, progress);
-
-    const title = document.createElement('h2');
-    title.className = 'sim-tutorial-title';
-    title.id = 'tutorialCoachTitle';
-    title.textContent = step.title;
-    const explanation = document.createElement('p');
-    explanation.className = 'sim-tutorial-copy';
-    explanation.textContent = step.explanation;
-    const cue = document.createElement('p');
-    cue.className = 'sim-tutorial-cue';
-    cue.textContent = step.actionCue;
-    const content = document.createElement('div');
-    content.className = 'sim-tutorial-content';
-    content.append(title, explanation, cue);
-
-    const actions = document.createElement('div');
-    actions.className = 'sim-tutorial-actions';
-    actions.append(
-      makeButton('Back', 'back'),
-      makeButton(step.id === 'debrief' ? 'Finish' : 'Next · Skip', 'next', true),
-      makeButton('Exit', 'exit'),
-    );
-    actions.firstElementChild.disabled = step.id === TUTORIAL_STEP_IDS[0];
-    coachCard.setAttribute('aria-labelledby', title.id);
-    coachCard.replaceChildren(header, content, actions);
+    const active = step?.checklist.find((item) => item.active);
+    const announcement = step
+      ? `${step.title}. ${active?.label ?? step.actionCue}`
+      : tutorialState.status === 'completed'
+        ? 'Walkthrough complete. Review the four-dimension Scorecard, X-Ray tracts, and 3D Timeline Replay.'
+        : '';
+    if (announcement && announcement !== lastAnnouncement) $('simAnnounce').textContent = announcement;
+    lastAnnouncement = announcement;
   }
 
   function render(simState, simEvent = null) {
@@ -109,50 +136,33 @@ export function createTutorialController({ onStartPractice, onHintPoint } = {}) 
         type: 'OBSERVE', simState: latestSimState, simEvent,
       }).state;
     }
-
-    if (tutorialState !== lastRenderedState || lastRenderedStage !== latestSimState?.stage) {
-      const focusedAction = coachCard?.contains(document.activeElement)
-        ? document.activeElement.dataset?.tutorialAction
-        : null;
-      renderCoach();
-      const step = getTutorialStep(tutorialState, latestSimState?.stage, latestSimState);
-      if (step) $('simAnnounce')?.replaceChildren(document.createTextNode(`${step.title}. ${step.actionCue}`));
-      else if (tutorialState.status === 'completed') {
-        $('simAnnounce')?.replaceChildren(document.createTextNode('Walkthrough complete. Review the debrief and replay.'));
-      }
-      if (focusedAction) {
-        coachCard?.querySelector(`[data-tutorial-action="${focusedAction}"]`)?.focus({ preventScroll: true });
-      }
-      lastRenderedState = tutorialState;
-      lastRenderedStage = latestSimState?.stage;
-    }
+    update();
   }
 
   function move(action) {
     tutorialState = tutorialTransition(tutorialState, { type: action }).state;
-    render(latestSimState);
+    update();
+    return tutorialState;
   }
 
   function startTutorial(trigger = null) {
     if (tutorialState.status === 'active') {
-      coachCard?.focus({ preventScroll: true });
+      coachCard.focus({ preventScroll: true });
       return tutorialState;
     }
     returnFocus = trigger && trigger !== document.body ? trigger : startButtons[0];
     if (onStartPractice?.(latestSimState) === false) return tutorialState;
-    tutorialState = tutorialTransition(tutorialState, { type: 'START' }).state;
-    render(latestSimState);
-    coachCard?.focus({ preventScroll: true });
+    move('START');
+    coachCard.focus({ preventScroll: true });
     return tutorialState;
   }
 
   function exitTutorial({ restoreFocus = true } = {}) {
-    tutorialState = tutorialTransition(tutorialState, { type: 'EXIT' }).state;
-    render(latestSimState);
+    move('EXIT');
     const target = returnFocus?.isConnected && returnFocus.getClientRects().length
       ? returnFocus
       : startButtons.find((button) => button.isConnected && button.getClientRects().length) || startButtons[0];
-    if (restoreFocus) target?.focus?.({ preventScroll: true });
+    if (restoreFocus) target?.focus({ preventScroll: true });
     return tutorialState;
   }
 
@@ -164,10 +174,11 @@ export function createTutorialController({ onStartPractice, onHintPoint } = {}) 
   }
   function onCoachClick(event) {
     if (!(event.target instanceof Element)) return;
-    const action = event.target.closest('[data-tutorial-action]')?.dataset.tutorialAction;
-    if (action === 'back') move('BACK');
-    if (action === 'next') move('NEXT');
-    if (action === 'exit') exitTutorial();
+    const button = event.target.closest('[data-tutorial-action]');
+    if (button?.getAttribute('aria-disabled') === 'true') return;
+    if (button?.dataset.tutorialAction === 'back') move('BACK');
+    if (button?.dataset.tutorialAction === 'next') move('NEXT');
+    if (button?.dataset.tutorialAction === 'exit') exitTutorial();
   }
   function onKeyDown(event) {
     if (event.key === 'Escape' && tutorialState.status === 'active' && !document.querySelector('dialog[open]')) {
@@ -177,30 +188,22 @@ export function createTutorialController({ onStartPractice, onHintPoint } = {}) 
   }
 
   document.addEventListener('click', onStartClick);
-  coachCard?.addEventListener('click', onCoachClick);
+  coachCard.addEventListener('click', onCoachClick);
   document.addEventListener('keydown', onKeyDown);
 
   return {
     render,
+    update,
     startTutorial,
     getTutorialState: () => tutorialState,
-    getHintPoint: () => {
-      const step = getTutorialStep(tutorialState, latestSimState?.stage, latestSimState);
-      return tutorialState.status === 'active' && latestSimState?.mode === 'practice' && step?.hintWorldPoint3
-        ? [...step.hintWorldPoint3]
-        : null;
-    },
-    advanceTutorial: () => {
-      tutorialState = tutorialTransition(tutorialState, { type: 'NEXT' }).state;
-      render(latestSimState);
-      return tutorialState;
-    },
+    getHintPoint: () => hintPoint ? [...hintPoint] : null,
+    advanceTutorial: () => move('NEXT'),
     exitTutorial,
     destroy() {
       document.removeEventListener('click', onStartClick);
-      coachCard?.removeEventListener('click', onCoachClick);
+      coachCard.removeEventListener('click', onCoachClick);
       document.removeEventListener('keydown', onKeyDown);
-      clearFocusAndHint();
+      updateTarget(null);
     },
   };
 }

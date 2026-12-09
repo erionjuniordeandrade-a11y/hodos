@@ -31,12 +31,6 @@ body[data-stage=PREOP_BATTERY] #patientPanel,body[data-stage=PREOP_BATTERY] #sti
 .sim-vp-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #viewportHoverReadout{opacity:0;transition:opacity var(--dur-short)}
 .sim-viewport-wrap:hover #viewportHoverReadout,.sim-viewport-wrap:focus-within #viewportHoverReadout{opacity:.8}
-.sim-tutorial-card{left:14px;bottom:174px;width:min(260px,calc(100% - 28px));padding:10px 12px}
-.sim-tutorial-progress{margin:0 0 4px;font-size:9px}
-.sim-tutorial-title{margin:0 0 4px;font-size:13px}
-.sim-tutorial-copy,.sim-tutorial-cue{margin:0 0 5px;font-size:11px;line-height:1.3}
-.sim-tutorial-actions{gap:4px}
-.sim-tutorial-btn{min-height:27px;font-size:10px}
 @media (min-width:861px) and (max-width:1023px){
   .sim-mode-bar{padding-inline:12px}
   .sim-mode-row{gap:8px}
@@ -62,14 +56,12 @@ body[data-stage=PREOP_BATTERY] #patientPanel,body[data-stage=PREOP_BATTERY] #sti
   .sim-preop-panel .sim-preop-actions .sim-btn-primary{min-height:34px;padding-inline:4px;font-size:11px;white-space:nowrap}
   .sim-preop-panel .sim-preop-actions .sim-btn-ghost{min-height:32px;padding-inline:4px;font-size:10px;white-space:nowrap}
   .sim-stage-strip{display:none}
-  .sim-tutorial-card{left:12px;bottom:160px;width:min(260px,calc(100% - 24px))}
 }
 @media (max-width:860px){
   .sim-page{height:auto;min-height:100svh;overflow:visible}
   .sim-main{flex:none;min-height:0;overflow:visible}
   .sim-workspace{height:auto;min-height:0;flex:none}
   .sim-clinical-drawer>.source-footer{margin-top:16px}
-  .sim-tutorial-card{left:10px;bottom:150px;width:min(260px,calc(100% - 20px))}
 }
 @media print{
   .sim-page{height:auto;overflow:visible}
@@ -90,6 +82,7 @@ body[data-stage=DEBRIEF] #patientPanel,body[data-stage=DEBRIEF] #stimEcogPanel{d
 .sim-tool-btn{flex:1 1 0;min-width:0;min-height:36px;padding:4px 5px;white-space:nowrap}
 .tool-name{font-size:10px;white-space:nowrap}
 .tool-meta{display:none}
+.sim-tool-btn[data-tool=aspirator]{display:flex;flex-direction:column}
 #aspiratorStageBadge:not([hidden]){display:inline-flex;padding:1px 4px;border:1px solid var(--color-rule-2);border-radius:10px;color:var(--color-muted);font-size:9px}
 .sim-delivery-row{display:flex;flex:0 0 auto;align-items:center;flex-wrap:nowrap;gap:6px;padding:0;border:0}
 .sim-delivery-group,.sim-tag-controls{display:flex;flex-wrap:nowrap;align-items:center;gap:5px}
@@ -112,3 +105,11 @@ body[data-stage=DEBRIEF] #patientPanel,body[data-stage=DEBRIEF] #stimEcogPanel{d
 .sim-hemostasis-banner[hidden]{display:none}
 #simAlertBanner:not([hidden]) + .sim-hemostasis-banner{top:108px}
 #applyCottonoidBtn{min-height:28px;white-space:normal;text-align:left}
+
+@media (max-width:860px){
+  .sim-tool-palette{flex-direction:column;align-items:stretch;gap:5px}
+  .sim-tool-btn,.sim-tool-btn .tool-name{white-space:normal}
+  .sim-tool-btn{flex-direction:column;padding-inline:3px}
+  .sim-delivery-row,.sim-tag-controls{flex-wrap:wrap}
+  .sim-delivery-row .sim-inline-label{display:inline}
+}
