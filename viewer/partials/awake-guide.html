@@ -1,0 +1,42 @@
+<section id="tutorialCoachCard" class="sim-tutorial-card" aria-labelledby="tutorialCoachTitle" tabindex="-1" hidden>
+  <div class="sim-tutorial-heading">
+    <p class="sim-tutorial-location"><span id="tutorialCoachProgress"></span> · <span id="tutorialCoachWhere"></span></p>
+    <h2 id="tutorialCoachTitle"></h2>
+    <p id="tutorialCoachExplanation"></p>
+    <p id="tutorialCoachCue" hidden></p>
+  </div>
+  <ol id="tutorialCoachChecklist" class="sim-tutorial-checklist" aria-label="Step checklist"></ol>
+  <div class="sim-tutorial-actions">
+    <button type="button" class="sim-tutorial-btn" data-tutorial-action="back">Back</button>
+    <button type="button" class="sim-tutorial-btn sim-tutorial-btn-primary" data-tutorial-action="next">Next · Skip</button>
+    <button type="button" class="sim-tutorial-btn" data-tutorial-action="exit">Exit</button>
+    <details class="sim-tutorial-controls">
+      <summary class="sim-tutorial-btn">? Controls</summary>
+      <div class="sim-tutorial-reference">
+        <section>
+          <h3>3D View</h3>
+          <p>Drag = rotate · Scroll = zoom · R = reset · Space = next DuLIP item</p>
+          <p>On mobile, the right panel is below the 3D view.</p>
+        </section>
+        <section>
+          <h3>5 Tools · Bottom bar</h3>
+          <ul>
+            <li><strong>60 Hz Bipolar</strong> · Awake language and cortical mapping</li>
+            <li><strong>Monopolar HF</strong> · CST motor mapping, 1 mA ≈ 1 mm</li>
+            <li><strong>Aspirator</strong> · Resect tumor in Stage 3</li>
+            <li><strong>Sterile Tag</strong> · Mark a confirmed site</li>
+            <li><strong>Bipolar Cautery</strong> · Pial bleeders only</li>
+          </ul>
+        </section>
+        <section>
+          <h3>3 OR Emergencies</h3>
+          <ul>
+            <li><strong>Cold Ringer's Irrigation</strong> · Right panel, ECoG. Stop stimulation and clear 3 Hz AD. Step down once quiet.</li>
+            <li><strong>Cottonoid + Warm Irrigation</strong> · Above the brain when bleeding. Works for pial and deep perforator bleeds in the simulator.</li>
+            <li><strong>Raise MAP + Pause</strong> · Right panel, Direct Cortical MEP. At ≤50% of baseline, pause resection and watch for recovery.</li>
+          </ul>
+        </section>
+      </div>
+    </details>
+  </div>
+</section>

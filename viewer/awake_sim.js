@@ -3,6 +3,7 @@
 // 3D surgical viewport, and modular stage UI controllers.
 
 import { buildTractSpatialIndex } from './sim/sim_spatial.js';
+import { dist3 } from './sim/sim_neurophys_core.js';
 import { createInitialState, simTransition, exportSessionLog } from './sim/sim_fsm.js';
 import { SCENARIOS, getScenarioById } from './sim/sim_scenarios.js';
 import { DULIP_TASKS, createSimAudio } from './sim/sim_dulip.js';
@@ -73,6 +74,7 @@ const preopUi = createPreopController({
   scenarios: SCENARIOS,
   formatClock,
   onStartMapping: (taskIds, taskCosts) => dispatch({ type: 'SELECT_BATTERY', taskIds, taskCosts }),
+  onGuidanceChange: () => tutorialUi?.update(),
 });
 
 const consoleUi = createConsoleController({
@@ -80,6 +82,7 @@ const consoleUi = createConsoleController({
   formatClock,
   onScenarioChange: (scenarioId) => loadCase(scenarioId),
   onResetView: () => viewport?.resetCamera?.(),
+  onGuidanceChange: () => tutorialUi?.update(),
 });
 
 const patientUi = createPatientController({
@@ -114,6 +117,15 @@ const { handleRejectedEvent, handleAcceptedEvent } = createEventHandlers({
 });
 
 tutorialUi = createTutorialController({
+  getControlState(sim) {
+    return {
+      ...(sim.stage === 'PREOP_BATTERY' ? preopUi.getBatteryDraft() : {}),
+      deliveryMode: consoleUi.getDeliveryMode(),
+      presetDuration: consoleUi.getPresetDuration(),
+      closeConfirmPending: consoleUi.isCloseConfirmPending(),
+    };
+  },
+  onRevealDrawer: () => consoleUi.setDrawerCollapsed(false),
   onStartPractice() {
     const inSurgery = state.stage === 'CORTICAL_MAPPING' || state.stage === 'SUBCORTICAL_RESECTION';
     if (inSurgery && !window.confirm('Start a fresh guided practice case and discard the current mapping session?')) return false;
@@ -271,9 +283,16 @@ async function initViewport() {
         }
         if (state.tool !== 'tag') return;
         if (state.stage !== 'CORTICAL_MAPPING' && state.stage !== 'SUBCORTICAL_RESECTION') return;
+        // The guide's pulsing ring extends to 6.5 mm from the sampled site.
+        const guidedSite = tutorialUi.getTutorialState().stepId === 'classify_tag' && state.lastStimulation?.classified
+          ? tutorialUi.getHintPoint()
+          : null;
+        const point3 = guidedSite && hitInfo.surface === 'cortical' && dist3(guidedSite, hitInfo.point3) <= 6.5
+          ? guidedSite
+          : hitInfo.point3;
         dispatch({
           type: 'PLACE_TAG',
-          point3: hitInfo.point3,
+          point3,
           label: consoleUi.getCurrentTagLabel(),
           classifiedDeficit: patientUi.getLastClassifiedId() || undefined,
         });

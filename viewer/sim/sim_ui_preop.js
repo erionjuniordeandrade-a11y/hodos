@@ -16,7 +16,7 @@ export const BATTERY_TASK_COSTS = Object.freeze(
   Object.fromEntries(AWAKE_BATTERY_TASKS.map((t) => [t.id, t.timeCostSec])),
 );
 
-export function createPreopController({ scenarios, formatClock, onStartMapping }) {
+export function createPreopController({ scenarios, formatClock, onStartMapping, onGuidanceChange }) {
   const scenarioSelect = $('scenarioSelect');
   const preopPanel = $('preopPanel');
   if (preopPanel && !$('preopMriStrip')) {
@@ -94,7 +94,7 @@ export function createPreopController({ scenarios, formatClock, onStartMapping }
     mriLightboxLegend.textContent = MRI_PREVIEW_LEGEND;
   }
 
-  let draftTaskIds = new Set();
+  let draftTaskIds = null;
   let t1TemplateData = null;
   let lastState = null;
 
@@ -144,6 +144,7 @@ export function createPreopController({ scenarios, formatClock, onStartMapping }
   }
 
   function render(state) {
+    const enteringPractice = lastState?.mode !== 'practice' && state.mode === 'practice';
     lastState = state;
     const inPreop = state.stage === 'PREOP_BATTERY';
     preopPanel.hidden = !inPreop;
@@ -153,10 +154,10 @@ export function createPreopController({ scenarios, formatClock, onStartMapping }
     const isPractice = state.mode === 'practice';
 
     // In Practice Mode, auto-sync checkboxes to the optimal 4-task loadout (275/360 s)
-    if (isPractice && draftTaskIds.size === 0) {
-      const preset = state.selectedTaskIds?.length > 0
-        ? state.selectedTaskIds
-        : (sc.optimal_loadout || sc.recommended_tasks || []);
+    if (!draftTaskIds || (enteringPractice && draftTaskIds.size === 0)) {
+      const preset = isPractice
+        ? (state.selectedTaskIds?.length ? state.selectedTaskIds : sc.optimal_loadout || sc.recommended_tasks || [])
+        : [];
       draftTaskIds = new Set(preset);
     }
 
@@ -244,6 +245,7 @@ export function createPreopController({ scenarios, formatClock, onStartMapping }
           const nextIds = applyDoubleTaskSwap([...draftTaskIds], task.id, cb.checked);
           draftTaskIds = new Set(nextIds);
           if (lastState) render(lastState);
+          onGuidanceChange?.();
         });
 
         const info = document.createElement('span');
@@ -283,7 +285,7 @@ export function createPreopController({ scenarios, formatClock, onStartMapping }
   }
 
   function reset(scenario) {
-    draftTaskIds = new Set();
+    draftTaskIds = null;
     batteryTaskList.dataset.renderedScenario = '';
     if (mriDialog?.open) mriDialog.close();
     renderMri(scenario);
@@ -313,6 +315,7 @@ export function createPreopController({ scenarios, formatClock, onStartMapping }
     const preset = lastState?.scenario?.optimal_loadout || lastState?.scenario?.recommended_tasks || [];
     draftTaskIds = new Set(preset);
     if (lastState) render(lastState);
+    onGuidanceChange?.();
   });
 
   return {
@@ -322,6 +325,10 @@ export function createPreopController({ scenarios, formatClock, onStartMapping }
     openMriLightbox,
     reset,
     showBudgetError,
+    getBatteryDraft: () => ({
+      selectedTaskIds: [...(draftTaskIds ?? [])],
+      batteryOverBudget: Boolean(draftTaskIds?.size && startMappingBtn.disabled),
+    }),
     isT1Ready: () => Boolean(t1TemplateData?.ok),
   };
 }
