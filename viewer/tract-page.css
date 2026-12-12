@@ -354,10 +354,15 @@
 }
 
 @media (max-width: 960px) {
-  .tract-masthead { grid-template-columns: 1fr; gap: var(--space-md); }
-  .tract-stats { width: 100%; box-sizing: border-box; }
+  .tract-masthead { grid-template-columns: minmax(0, 1fr); gap: var(--space-md); }
+  .tract-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tract-layout { grid-template-columns: 1fr; gap: var(--space-xl); }
   .tract-rail { position: static; }
+}
+@media (max-width: 480px) {
+  .tract-stats { gap: var(--space-xs); padding-inline: var(--space-sm); }
+  .tract-stats > div + div { padding-left: var(--space-xs); }
+  .tract-stats dd { overflow-wrap: anywhere; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tract-links a, .tract-grid > li, .tract-thumb img { transition: none; }

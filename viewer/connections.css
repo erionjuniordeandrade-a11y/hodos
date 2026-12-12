@@ -49,7 +49,7 @@
 .connections-inspector>p{color:var(--color-muted);margin:0 0 var(--space-md)}
 .connections-inspector .how{border-left:2px solid var(--color-rule-2);padding-left:var(--space-md)}
 .type-tag{display:inline-flex;align-items:center;gap:var(--space-xs);font-size:var(--text-xs);color:var(--color-muted);letter-spacing:.04em}
-.node-link{background:none;border:0;border-radius:0;padding:0;font:inherit;color:var(--color-ink);text-decoration:underline;text-decoration-color:var(--color-rule-2);text-underline-offset:4px;cursor:pointer;display:inline-flex;align-items:center;min-height:var(--control-height);min-width:var(--control-height);margin-block:calc((var(--text-sm) * var(--lh-body) - var(--control-height)) / 2);text-align:left}
+.node-link{max-width:100%;white-space:normal;overflow-wrap:anywhere;background:none;border:0;border-radius:0;padding:0;font:inherit;color:var(--color-ink);text-decoration:underline;text-decoration-color:var(--color-rule-2);text-underline-offset:4px;cursor:pointer;display:inline-flex;align-items:center;min-height:var(--control-height);min-width:var(--control-height);margin-block:calc((var(--text-sm) * var(--lh-body) - var(--control-height)) / 2);text-align:left}
 @media(hover:hover){.node-link:hover{background:none;text-decoration-color:var(--color-accent)}}
 .node-list{list-style:none;margin:0;padding:0;columns:2;column-gap:var(--space-md)}
 .node-list li{break-inside:avoid;padding:var(--space-3xs) 0}
@@ -81,4 +81,5 @@
   #viewList button,#viewList button small{white-space:normal}
   .connections-stage{height:62dvh;min-height:380px}
   .node-list{columns:1}
+  .node-link{margin-block:0}
 }

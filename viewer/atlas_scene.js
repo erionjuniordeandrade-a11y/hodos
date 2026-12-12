@@ -212,6 +212,12 @@ export async function createAtlasScene(mount,{onPick=()=>{},onHover=()=>{},onSta
     resize();
   }
   const observer=new ResizeObserver(resize);observer.observe(mount);
+  // A disclosure or a wrapped legend can resize without moving the camera.
+  const overlays=mount.querySelectorAll('.cinematic-peel, .cinematic-legend');
+  const overlayObserver=new ResizeObserver(()=>{
+    if(annotations.length){annotationStamp='';requestDraw();}
+  });
+  for(const overlay of overlays)overlayObserver.observe(overlay);
   function onMountWheel(event){
     if(event.target!==renderer.domElement)return;
     if(event.ctrlKey){
@@ -229,7 +235,7 @@ export async function createAtlasScene(mount,{onPick=()=>{},onHover=()=>{},onSta
     mount.addEventListener('wheel',onMountWheel,{capture:true,passive:false});
     renderer.domElement.addEventListener('dblclick',onDblClick);
   }
-  function disposeBase(){disposed=true;cameraTransition=null;cancelAnimationFrame(frame);observer.disconnect();controls.dispose();
+  function disposeBase(){disposed=true;cameraTransition=null;cancelAnimationFrame(frame);observer.disconnect();overlayObserver.disconnect();controls.dispose();
     if(scrollZoom==='modifier'){
       mount.removeEventListener('wheel',onMountWheel,{capture:true});
       renderer.domElement.removeEventListener('dblclick',onDblClick);
@@ -617,10 +623,12 @@ export async function createAtlasScene(mount,{onPick=()=>{},onHover=()=>{},onSta
       a.width=Math.ceil(a.node.getBoundingClientRect().width);if(!fitLabels)a.width=Math.max(128,a.width);
       a.node.style.width=`${a.width}px`;a.height=a.node.offsetHeight;
     }
-    // Placement (atlas_labels.js): two edge columns, wrapped deep-structure names at their real height,
-    // nothing over the orientation marker. The marker is measured, not assumed, in the layer's frame.
-    const frame=annotationLayer.getBoundingClientRect(),marker=orientation.getBoundingClientRect();
-    const obstacles=[{left:marker.left-frame.left,top:marker.top-frame.top,right:marker.right-frame.left,bottom:marker.bottom-frame.top}];
+    // Use the same local coordinates for projected labels and for the controls above the canvas.
+    const frame=annotationLayer.getBoundingClientRect();
+    const obstacles=[orientation,...overlays].map(element=>{
+      const box=element.getBoundingClientRect();
+      return {left:box.left-frame.left,top:box.top-frame.top,right:box.right-frame.left,bottom:box.bottom-frame.top};
+    });
     const placed=placeLabels({width:w,height:h,labels:annotations,obstacles,gap});
     for(const [i,a] of annotations.entries()){
       const {left,top,side}=placed[i];
