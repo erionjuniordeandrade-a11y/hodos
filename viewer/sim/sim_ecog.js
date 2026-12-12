@@ -190,8 +190,9 @@ export function createEcogStrip(canvasEl, { bufferLength = 240, channels = 4, sc
 
   function syncCanvasSize() {
     const dpr = Math.max(1, Math.min(2, Number(globalThis.window?.devicePixelRatio) || 1));
-    const cssW = Math.max(160, canvasEl.clientWidth || canvasEl.width || 480);
-    const cssH = Math.max(96, canvasEl.clientHeight || canvasEl.height || 168);
+    // A hidden canvas has no layout size. Its backing store already includes DPR.
+    const cssW = Math.max(160, canvasEl.clientWidth || 480);
+    const cssH = Math.max(96, canvasEl.clientHeight || 168);
     const targetW = Math.round(cssW * dpr);
     const targetH = Math.round(cssH * dpr);
     if (canvasEl.width !== targetW) canvasEl.width = targetW;
@@ -407,8 +408,8 @@ export function createMepMonitor(canvasEl, { baselineLatencyMs = 22, sampleCount
 
   function syncSize() {
     const dpr = Math.max(1, Math.min(2, Number(globalThis.window?.devicePixelRatio) || 1));
-    const cssW = Math.max(140, canvasEl.clientWidth || canvasEl.width || 320);
-    const cssH = Math.max(54, canvasEl.clientHeight || canvasEl.height || 74);
+    const cssW = Math.max(140, canvasEl.clientWidth || 320);
+    const cssH = Math.max(54, canvasEl.clientHeight || 74);
     const targetW = Math.round(cssW * dpr);
     const targetH = Math.round(cssH * dpr);
     if (canvasEl.width !== targetW) canvasEl.width = targetW;

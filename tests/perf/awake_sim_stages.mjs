@@ -253,7 +253,7 @@ export async function verifyCorticalMapping(page, { report, captureWindowScreens
     for (const cand of [[-40, -78, 12], [-30, -85, 0], [-45, -60, 30], [-20, 40, 45]]) {
       const c = await page.evaluate((p3) => window.__awakeSimTest.projectWorldPointToClient(p3), cand);
       if (c && Number.isFinite(c.x) && Number.isFinite(c.y)) {
-        const box = await page.locator('#simCanvas canvas, canvas').first().boundingBox();
+        const box = await page.locator('#simViewport > canvas').boundingBox();
         if (box && c.x > box.x + 5 && c.x < box.x + box.width - 5 && c.y > box.y + 5 && c.y < box.y + box.height - 5) { pt = c; break; }
       }
     }

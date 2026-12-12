@@ -47,6 +47,7 @@ export async function mountSurgicalViewport(container, options = {}) {
     onOutsideWindowClick = null,
     onMissSurfaceClick = null,
     onTagClick = null,
+    isPaused = null,
     onReady = null,
     onError = null,
   } = options;
@@ -465,6 +466,7 @@ export async function mountSurgicalViewport(container, options = {}) {
   function renderFrame(now = performance.now()) {
     if (disposed || contextLost) return;
     rafId = requestAnimationFrame(renderFrame);
+    if (isPaused?.()) { lastFrameMs = now; return; }
 
     const dt = lastFrameMs ? Math.min((now - lastFrameMs) / 1000, 0.05) : 0.016;
     lastFrameMs = now;

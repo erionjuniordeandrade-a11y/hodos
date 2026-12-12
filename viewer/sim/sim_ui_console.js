@@ -18,7 +18,7 @@ export const TAG_LABEL_PRESETS = Object.freeze([
   'Negative Site',
 ]);
 
-export function createConsoleController({ dispatch, formatClock, onScenarioChange, onResetView, onGuidanceChange }) {
+export function createConsoleController({ dispatch, formatClock, onScenarioChange, onResetView, onGuidanceChange, onReview }) {
   const hud = createHudRenderer({ formatClock });
 
   const scenarioSelect = $('scenarioSelect');
@@ -322,8 +322,12 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
     dispatch({ type: 'SET_STIMULATOR', amplitudeMa: rec });
   });
   coldIrrigationBtn.addEventListener('click', () => dispatch({ type: 'APPLY_COLD_IRRIGATION' }));
-  advanceStageBtn.addEventListener('click', () => { resetCloseConfirm(); dispatch({ type: 'ADVANCE_STAGE', stage: 'SUBCORTICAL_RESECTION' }); });
+  advanceStageBtn.addEventListener('click', () => {
+    resetCloseConfirm();
+    if (!onReview?.('handoff')) dispatch({ type: 'ADVANCE_STAGE', stage: 'SUBCORTICAL_RESECTION' });
+  });
   closeCavityBtn.addEventListener('click', () => {
+    if (onReview?.('signout')) return;
     closeConfirmPending = true;
     closeCavityBtn.dataset.confirm = 'true';
     if (confirmCloseCavityBtn) confirmCloseCavityBtn.hidden = false;
@@ -359,7 +363,7 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
   });
 
   window.addEventListener('keydown', (ev) => {
-    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (ev.metaKey || ev.ctrlKey || ev.altKey || document.querySelector('dialog[open]')) return;
     const tag = document.activeElement?.tagName;
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
     const st = latestState?.stage;

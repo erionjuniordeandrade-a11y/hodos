@@ -375,7 +375,7 @@ export function createPatientController({
       }
       return;
     }
-    classifier.handleShortcut(event);
+    if (!document.querySelector('dialog[open]')) classifier.handleShortcut(event);
   });
   audioToggleBtn.addEventListener('click', () => {
     const nextMuted = !simAudio.isMuted();

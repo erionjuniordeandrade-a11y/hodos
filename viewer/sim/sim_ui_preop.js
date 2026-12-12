@@ -35,7 +35,7 @@ export function createPreopController({ scenarios, formatClock, onStartMapping, 
       '<div id="batterySynergyRow" hidden><span id="batterySynergyPill" class="sim-synergy-pill">Replaces #2 + #5 · saves 30 s</span></div>' +
       '<p id="batteryValidation" class="sim-help" role="status" aria-live="polite">Select tasks tailored to the eloquent corridor within the awake budget.</p></div>' +
       '<p class="sim-task-legend">★ Recommended</p><div id="batteryTaskList" class="sim-task-checklist" role="group" aria-label="Multimodal awake mapping tasks"></div>' +
-      '<div class="sim-preop-actions"><button type="button" id="startMappingBtn" class="sim-btn-primary" disabled>Start Cortical Mapping</button><button type="button" id="selectRecommendedBtn" class="sim-btn-ghost">Load Optimal</button></div>' +
+      '<div class="sim-preop-actions"><button type="button" id="startMappingBtn" class="sim-btn-primary" disabled>Start Cortical Mapping</button><button type="button" id="startRehearsalBtn" class="sim-btn-secondary" aria-haspopup="dialog" disabled>Rehearse surgery</button><button type="button" id="selectRecommendedBtn" class="sim-btn-ghost">Load Optimal</button></div>' +
       '<details class="sim-risk-details"><summary>Corridor &amp; Eloquent Risk Brief &amp; Objectives</summary><div class="sim-risk-box"><p id="caseRiskBrief" class="sim-risk-text"></p><ul id="caseObjectives" class="sim-objectives"></ul></div></details>',
     );
   }
@@ -222,6 +222,7 @@ export function createPreopController({ scenarios, formatClock, onStartMapping, 
     }
 
     startMappingBtn.disabled = draftTaskIds.size === 0 || over;
+    $('startRehearsalBtn').disabled = startMappingBtn.disabled;
     selectRecommendedBtn.hidden = !isPractice;
     const legendEl = preopPanel?.querySelector('.sim-task-legend');
     if (legendEl) legendEl.hidden = !isPractice;
@@ -322,6 +323,7 @@ export function createPreopController({ scenarios, formatClock, onStartMapping, 
     initT1,
     render,
     renderMri,
+    renderTeamMri: (canvases) => renderTumorMriSlices(t1TemplateData, lastState.scenario, canvases),
     openMriLightbox,
     reset,
     showBudgetError,

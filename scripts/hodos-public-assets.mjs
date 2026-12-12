@@ -15,6 +15,7 @@ export const modules=[
   'sim/sim_ecog.js','sim/sim_emg.js','sim/sim_mri_preview.js',
   'sim/sim_viewport.js','sim/sim_viewport_cortex.js','sim/sim_viewport_shader.js','sim/sim_viewport_tumor.js','sim/sim_viewport_hemostasis.js','sim/sim_viewport_tracts.js','sim/sim_viewport_overlays.js','sim/sim_viewport_input.js','sim/sim_probes.js',
   'sim/sim_tutorial.js','sim/sim_ui_tutorial.js',
+  'sim/sim_rehearsal.js','sim/sim_rehearsal_view.js','sim/sim_ui_rehearsal.js',
   'sim/sim_ui_preop.js','sim/sim_ui_hud.js','sim/sim_ui_console.js','sim/sim_ui_monitoring.js','sim/sim_ui_patient.js','sim/sim_ui_classifier.js','sim/sim_ui_stimulus.js','sim/sim_ui_debrief.js','sim/sim_ui_events.js',
   'testing_sources_data.js','testing_tasks_data.js','testing_protocol_data.js','testing_tracts_data.js','testing_cortex_data.js','testing_targets_data.js','testing_presets_data.js','testing_lens_model.js','testing_sheet_model.js','testing_map_geometry.js','testing_map.js','testing_sheet.js','testing_model.js','testing.js',
   'case_content.js','case_state.js','case_audio.js','case_conference.js','case_reference.js','case_lesions.js',
@@ -36,7 +37,7 @@ export const modules=[
 export const supportingFiles=[
   'case-images/medial-frontal.webp','case-images/insular.webp','case-images/temporoparietal.webp','case-images/right-medial-frontal.webp',
   'case-images/medial-frontal-t1c.webp','case-images/insular-t1c.webp','case-images/temporoparietal-t1c.webp','case-images/right-medial-frontal-t1c.webp','case-images/README.md',
-  'case_conference.css','mips.css','connections.css','lesion-lab.css','testing.css','testing_sheet.css','awake_sim.css','awake_sim_panels.css','awake_sim_canvas.css','awake_sim_layout.css','awake_sim_guide.css','awake_sim_print.css','landing_hero.css','drills.css',
+  'case_conference.css','mips.css','connections.css','lesion-lab.css','testing.css','testing_sheet.css','awake_sim.css','awake_sim_panels.css','awake_sim_canvas.css','awake_sim_layout.css','awake_sim_guide.css','awake_sim_rehearsal.css','awake_sim_print.css','landing_hero.css','drills.css',
   'vendor/vis-data.min.js','vendor/vis-network.min.js','vendor/vis-LICENSE.md',
   'tokens.css','hodos.css','landing.css','lesson-page.css','tract-page.css','quick_search.css','practice.css',
   'media/landing/hero-blender-s1-1080-20261107.jpg','media/landing/hero-blender-s1-880-20261107.jpg',
