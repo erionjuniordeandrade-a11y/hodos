@@ -59,6 +59,20 @@ async function narrowScorecard() {
       await checkScorecard(page);
       assert.ok(await rendered() > before, 'Redraw the field after resizing');
     }
+    const canvas = page.locator('#simViewport canvas');
+    await canvas.scrollIntoViewIfNeeded();
+    await canvas.hover();
+    const beforeZoom = await rendered();
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -40);
+    await page.keyboard.up('Control');
+    await page.waitForFunction(n => window.__awakeSimTest.getViewportDebug().renderedFrames > n, beforeZoom);
+    const beforeReplay = await rendered();
+    await page.locator('#debriefPlayBtn').click();
+    await page.waitForFunction(n => {
+      const view = window.__awakeSimTest.getViewportDebug();
+      return view.replayFrameIndex !== null && view.renderedFrames > n;
+    }, beforeReplay);
     await page.locator('#retryCaseBtn').click();
     await page.locator('body[data-stage="PREOP_BATTERY"]').waitFor();
     assert.deepEqual(errors, []);
@@ -213,6 +227,7 @@ async function rehearse(mobile) {
     if (mobile) await page.setViewportSize(viewport);
     await phase('debrief');
     assert.equal(await stage(), 'DEBRIEF');
+    assert.equal(await page.locator('#hemostasisBanner').isVisible(), false);
     await click('#orRecord summary');
     await shot('08-debrief');
     await checkScorecard(page);

@@ -71,8 +71,10 @@ export function createMonitoringController(dispatch) {
     const perfusionStatus = ischemia.resectionPaused ? ' · Resection paused' : '';
     const label = `MAP ${ischemia.mapMmHg} mmHg${perfusionStatus}`;
     if (mapStatus.textContent !== label) mapStatus.textContent = label;
+  }
 
-    hemostasisBanner.hidden = !inResection || !state.hemostasis?.active;
+  function renderFieldAlert(state) {
+    hemostasisBanner.hidden = state.stage !== 'SUBCORTICAL_RESECTION' || !state.hemostasis?.active;
     if (!hemostasisBanner.hidden) {
       const instructions = state.hemostasis.kind === 'pial'
         ? 'Active pial bleeder — coagulate with Bipolar Cautery or pack with Cottonoid.'
@@ -99,6 +101,7 @@ export function createMonitoringController(dispatch) {
 
   return {
     render,
+    renderFieldAlert,
     frame,
     triggerEmg: emgScope.trigger,
     releaseEmg: emgScope.release,

@@ -290,6 +290,8 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
     latestState = state;
     hud.renderModeBar(state);
     hud.renderHud(state);
+    // The field alert lives outside the monitoring panel and must clear even when it closes.
+    monitoringUi.renderFieldAlert(state);
     renderStimEcogPanel(state);
     renderToolPalette(state);
   }

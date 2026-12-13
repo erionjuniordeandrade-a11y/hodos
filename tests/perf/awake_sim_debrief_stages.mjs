@@ -194,6 +194,7 @@ export async function verifySubcorticalAndDebrief(page, { scenario, slf3Site, cs
   assert.equal(debriefCheck.state.xrayVisible, true, 'Debrief must unlock and enable X-ray tracts');
   assert.equal(debriefCheck.vp.xrayVisible, true, 'Viewport X-ray must be visible in Debrief');
   assert.equal(debriefCheck.vp.debriefReveal, true, 'Viewport debrief pial-strip reveal must be active');
+  assert.equal(await page.locator('#hemostasisBanner').isVisible(), false, 'Field actions must leave the viewport on closure');
 
   assert.equal(await page.locator('#debriefScorecard .sim-score-card').count(), 4, 'Expected 4 primary scorecard dimensions');
   const cardTitles = await page.locator('#debriefScorecard .sim-score-name').allInnerTexts();
