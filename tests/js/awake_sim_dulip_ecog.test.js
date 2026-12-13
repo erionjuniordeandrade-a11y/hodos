@@ -490,3 +490,26 @@ test('generateMepTrace scales CMAP amplitude, prolongs latency below 70%, and cr
   assert.ok(drawnLabels.includes('>50% drop'));
   mon.destroy();
 });
+
+test('Hidden IOM panels never rescale their own backing pixels on high-DPI displays', () => {
+  const mock = new Proxy({}, { get: () => () => {} });
+  const previous = globalThis.window;
+  try {
+    globalThis.window = { devicePixelRatio: 2 };
+    for (const createDisplay of [createEcogStrip, createMepMonitor]) {
+      const canvas = { width: 360, height: 128, clientWidth: 0, clientHeight: 0, getContext: () => mock };
+      const display = createDisplay(canvas);
+      display.render();
+      const size = [canvas.width, canvas.height];
+      display.render();
+      assert.deepEqual([canvas.width, canvas.height], size);
+      canvas.clientWidth = 400;
+      canvas.clientHeight = 148;
+      display.render();
+      assert.deepEqual([canvas.width, canvas.height], [800, 296]);
+    }
+  } finally {
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  }
+});

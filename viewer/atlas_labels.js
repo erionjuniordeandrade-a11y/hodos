@@ -23,7 +23,7 @@ export function placeLabels({width:w,height:h,labels,obstacles=[],gap=6,margin=8
   }
   const capacity=(side,list)=>{const {ceiling,floor}=room(side,list);return floor-ceiling;};
   // Move labels across the frame only when their preferred column cannot fit them.
-  for(const [side,list] of columns.entries())while(list.length>1&&columnHeight(list)>capacity(side,list)){
+  for(const [side,list] of columns.entries())while(list.length&&columnHeight(list)>capacity(side,list)){
     const other=columns[1-side],move=[...list].sort((a,b)=>Math.abs(a.x-w/2)-Math.abs(b.x-w/2))
       .find(a=>columnHeight([...other,a])<=capacity(1-side,[...other,a]));
     if(!move)break;list.splice(list.indexOf(move),1);other.push(move);

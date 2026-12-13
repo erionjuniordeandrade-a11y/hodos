@@ -70,10 +70,12 @@
 .stim-pptt-choice{padding:6px 8px;border:1px solid var(--color-rule-2);border-radius:var(--radius);background:var(--color-paper);font-size:0.78rem;color:var(--color-ink)}
 .stim-line-wrap{width:100%;display:flex;flex-direction:column;gap:6px;padding:6px 4px}
 .stim-line-bar{position:relative;height:28px;display:flex;align-items:center}
-.stim-line-rule{width:100%;height:3px;background:var(--color-ink);border-radius:2px}
-.stim-line-true-mid{position:absolute;left:50%;top:4px;bottom:4px;width:1px;background:var(--color-faint);opacity:.6}
-.stim-line-mark{position:absolute;top:2px;bottom:2px;width:3px;background:var(--color-dec-association);transform:translateX(-50%);border-radius:1px}
-.stim-line-mark[data-shifted="true"]{background:var(--color-dec-commissural)}
+.stim-line-svg{width:100%;height:100%;display:block}
+.stim-line-svg line{vector-effect:non-scaling-stroke;stroke-width:2px}
+.stim-line-baseline{stroke:var(--color-ink)}
+.stim-line-center{stroke:var(--color-muted);stroke-dasharray:3 2}
+.stim-line-svg .stim-line-mark{stroke:var(--color-dec-association);stroke-width:3px}
+.stim-line-mark[data-shifted="true"]{stroke:var(--color-dec-commissural)}
 .stim-quad-grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:4px;width:140px;height:90px}
 .stim-quad-cell{display:grid;place-items:center;border:1px solid var(--color-rule);border-radius:var(--radius);background:var(--color-paper);font:600 0.72rem/1 var(--font-outlier);color:var(--color-faint)}
 .stim-quad-cell[data-active="true"]{border-color:var(--color-parcel-focus);background:color-mix(in srgb,var(--color-parcel-focus) 22%,var(--color-paper));color:var(--color-accent-strong)}
@@ -142,7 +144,7 @@
 .sim-score-card,.sim-diag-card{padding:9px 10px;border:1px solid var(--color-rule);border-radius:var(--radius);background:var(--color-paper-2);display:flex;flex-direction:column;gap:4px}
 .sim-diag-card{border-color:var(--color-rule-2);border-left:3px solid var(--color-parcel-focus)}
 .sim-diag-mistakes{margin:4px 0 0;padding-left:1.1rem;font-size:0.72rem;color:var(--color-muted);display:flex;flex-direction:column;gap:2px}
-.sim-score-head{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.sim-score-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px}
 .sim-score-name{font-size:0.76rem;font-weight:700;color:var(--color-ink)}
 .sim-score-num{font:700 1rem/1 var(--font-outlier);font-variant-numeric:tabular-nums;color:var(--color-ink)}
 .sim-score-num[data-tier="good"]{color:var(--color-dec-association)}

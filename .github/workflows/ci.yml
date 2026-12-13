@@ -34,6 +34,7 @@ jobs:
           node tests/perf/cinematic_view.mjs --url=http://127.0.0.1:51038 --out=output/ci/cinematic-view
           node tests/perf/tract_ranges.mjs --url=http://127.0.0.1:51038 --out=output/ci/tract-ranges
           node tests/perf/visual_regression.mjs --url=http://127.0.0.1:51038 --out=output/ci/visual
+          node tests/perf/responsive_controls.mjs --url=http://127.0.0.1:51038
           node tests/perf/landing_gate.mjs --url=http://127.0.0.1:51038 --out=output/ci/landing
           node tests/perf/case_conference.mjs --url=http://127.0.0.1:51038/ --out=output/ci/case-conference
           node tests/perf/atlas_dissection.mjs --url=http://127.0.0.1:51038 --out=output/ci/dissection
@@ -44,4 +45,27 @@ jobs:
         with:
           name: publication-report
           path: output/ci
+          if-no-files-found: ignore
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build -- --out=dist/ci
+      - run: npx playwright install --with-deps chromium
+      - name: Run the awake rehearsal on desktop and phone
+        run: |
+          python3 scripts/serve-hodos.py --port 51038 --bind 127.0.0.1 --directory dist/ci &
+          sleep 2
+          node tests/perf/awake_rehearsal.mjs --url=http://127.0.0.1:51038 --out=output/ci/rehearsal
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rehearsal-report
+          path: output/ci/rehearsal
           if-no-files-found: ignore

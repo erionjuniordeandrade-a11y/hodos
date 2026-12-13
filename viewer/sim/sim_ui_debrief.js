@@ -10,6 +10,7 @@ const $ = (id) => document.getElementById(id);
 export function createDebriefController({
   getState,
   getViewport,
+  getSessionLog,
   onRetryCase,
   onNextCase,
   announce,
@@ -325,7 +326,7 @@ export function createDebriefController({
 
   exportJsonBtn.addEventListener('click', () => {
     const state = getState();
-    const log = exportSessionLog(state);
+    const log = getSessionLog?.() ?? exportSessionLog(state);
     const blob = new Blob([JSON.stringify(log, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

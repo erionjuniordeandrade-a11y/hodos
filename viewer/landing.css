@@ -44,6 +44,7 @@ main.landing{max-width:none;margin:0;padding:0}
 .hero-copy{grid-column:1;grid-row:2;align-self:center;min-width:0;max-width:900px;padding:var(--space-lg) var(--page-gutter) var(--space-lg);display:flex;flex-direction:column;gap:var(--space-md)}
 .hero-copy .lede{font-size:var(--text-md);line-height:1.45;color:var(--color-muted);max-width:34ch}
 .hero-actions{display:flex;flex-wrap:wrap;gap:var(--space-sm)}
+.hero-copy #resumeTitle{font-weight:600;color:var(--color-ink);text-wrap:balance}
 .hero .hero-foot{grid-column:1 / -1;grid-row:3;justify-self:stretch;display:flex;align-items:center;justify-content:flex-end;gap:var(--space-sm);min-width:0;padding:0 var(--page-gutter) var(--space-lg)}
 .hero .hero-caption{margin:0;max-width:36ch;text-align:right;font-size:var(--text-xs);color:var(--color-muted);background:var(--color-plate);padding:var(--space-xs) var(--space-sm);border-radius:var(--radius)}
 
@@ -224,6 +225,10 @@ footer.source-footer>div{min-width:0}
   .practice-case img,.practice-lab img{aspect-ratio:4/3}
   .practice-copy .cta{padding-inline:var(--space-md)}
   .closing{padding-block:var(--space-2xl)}
+}
+@media (max-width:380px){
+  .practice-copy{padding-inline:var(--space-sm)}
+  .landing .practice-copy .cta{max-width:100%;padding-inline:var(--space-xs);font-variation-settings:"wdth" 88;white-space:normal;text-align:center;line-height:1.25}
 }
 @media (max-width:700px) and (prefers-reduced-motion:no-preference){
   /* Keep the caption in place when the film becomes playable or its label changes. */

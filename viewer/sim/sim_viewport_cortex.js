@@ -142,6 +142,16 @@ export function computeCraniotomyConfig(scenario) {
   return { hemi, center, normal, radiusMm, cameraPos, cameraTarget, minDistance, maxDistance };
 }
 
+export function frameScenarioCamera(cfg, { controls, keyLight, debriefReveal, animate }) {
+  const target = cfg.cameraTarget;
+  const position = debriefReveal ? target.clone().addScaledVector(cfg.normal, 300) : cfg.cameraPos;
+  controls.minDistance = debriefReveal ? 75 : cfg.minDistance;
+  controls.maxDistance = debriefReveal ? 420 : cfg.maxDistance;
+  controls.setLookAt(position.x, position.y, position.z, target.x, target.y, target.z, animate);
+  keyLight.position.copy(cfg.cameraPos).add(new THREE.Vector3(0, 35, 75));
+  controls.update(0);
+}
+
 export function applyCortexOpacityMode({
   hemis,
   cortexUniforms,

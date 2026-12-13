@@ -1,0 +1,39 @@
+<section id="orTeam" class="or-team" aria-label="Operating room team" hidden>
+  <div class="or-id"><strong id="orStep"></strong><span id="orSignals" class="hud-mono"></span></div>
+  <p aria-live="polite" aria-atomic="true"><strong id="orSpeaker"></strong> <span id="orCall"></span></p>
+  <div class="or-tools">
+    <button type="button" class="sim-btn-ghost" id="orLocate">Show</button>
+    <button type="button" class="sim-btn-secondary" id="orCheck">Team check</button>
+  </div>
+</section>
+<dialog id="orDialog" class="or-dialog" aria-labelledby="orTitle">
+  <header class="or-head">
+    <div><p class="sim-kicker" id="orLocation"></p><h2 id="orTitle" tabindex="-1"></h2></div>
+    <button class="sim-btn-ghost" id="orBack" type="button">Back to plan</button>
+  </header>
+  <div class="or-body">
+    <section class="or-plate" aria-label="Case observations">
+      <h3 id="orCase"></h3>
+      <div class="or-images" id="orImages">
+        <canvas width="300" height="300" id="orAxial" aria-label="Axial MRI with simulated target"></canvas>
+        <canvas width="300" height="300" id="orCoronal" aria-label="Coronal MRI with simulated target"></canvas>
+        <canvas width="300" height="300" id="orSagittal" aria-label="Sagittal MRI with simulated target"></canvas>
+      </div>
+      <div class="sim-stimulus-visual" id="orStimulus" hidden></div>
+      <div id="orTraces" hidden>
+        <canvas id="orEcog" width="420" height="120" aria-label="Simulated four-channel ECoG"></canvas>
+        <canvas id="orMep" width="420" height="104" aria-label="Reference and current direct cortical MEP"></canvas>
+      </div>
+      <p id="orCaption" class="hud-mono"></p>
+    </section>
+    <div class="or-exchange">
+      <div id="orDialogue" aria-live="polite" aria-atomic="true"></div>
+      <div id="orChoices"></div>
+      <p id="orFeedback" role="status"></p>
+    </div>
+  </div>
+  <footer class="or-foot">
+    <span id="orClock"></span>
+    <button id="orAudio" type="button" class="sim-btn-ghost" aria-pressed="false">Audio off</button>
+  </footer>
+</dialog>

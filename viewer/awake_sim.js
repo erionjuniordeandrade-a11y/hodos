@@ -13,6 +13,7 @@ import { createConsoleController } from './sim/sim_ui_console.js';
 import { createPatientController } from './sim/sim_ui_patient.js';
 import { createDebriefController } from './sim/sim_ui_debrief.js';
 import { createTutorialController } from './sim/sim_ui_tutorial.js';
+import { createRehearsalController } from './sim/sim_ui_rehearsal.js';
 import { createEventHandlers } from './sim/sim_ui_events.js';
 
 const $ = (id) => document.getElementById(id);
@@ -26,7 +27,9 @@ const simAnnounce = $('simAnnounce');
 
 const params = new URLSearchParams(location.search);
 const initialScenario = getScenarioById(params.get('case')) || SCENARIOS[0];
-const initialMode = params.get('mode') === 'practice' ? 'practice' : 'graded';
+const startInOr = params.get('rehearsal') === '1';
+const initialMode = params.get('mode') === 'practice' || (startInOr && !params.has('mode'))
+  ? 'practice' : 'graded';
 const explicitSeed = params.get('seed') && Number.isFinite(Number(params.get('seed')))
   ? Number(params.get('seed'))
   : undefined;
@@ -82,6 +85,7 @@ const consoleUi = createConsoleController({
   formatClock,
   onScenarioChange: (scenarioId) => loadCase(scenarioId),
   onResetView: () => viewport?.resetCamera?.(),
+  onReview: kind => rehearsalUi.review(kind),
   onGuidanceChange: () => tutorialUi?.update(),
 });
 
@@ -94,7 +98,20 @@ const patientUi = createPatientController({
   seed: state.seed,
 });
 
+const rehearsalUi = createRehearsalController({
+  getState: () => state, dispatch, preopUi, consoleUi, formatClock, simAudio,
+  isReady: () => viewportReady,
+  isGuided: () => tutorialUi?.getTutorialState().status === 'active',
+});
+
+function getSessionLog() {
+  const log = exportSessionLog(state);
+  const rehearsal = rehearsalUi.record();
+  return rehearsal ? { ...log, rehearsal } : log;
+}
+
 const debriefUi = createDebriefController({
+  getSessionLog,
   getState: () => state,
   getViewport: () => viewport,
   onRetryCase: () => loadCase(state.scenario.id, { mode: state.mode, seed: explicitSeed }),
@@ -148,12 +165,14 @@ function renderAll(event = null) {
   patientUi.render(state);
   debriefUi.render(state);
   tutorialUi.render(state, event);
+  rehearsalUi.render(event);
 }
 
 function dispatch(action) {
   const prevState = state;
   const { state: nextState, event } = simTransition(prevState, action, spatialIndex);
   state = nextState;
+  if (event.type === 'MODE_SWITCH_RESET') tickAccumSec = 0;
   if (prevState.hemostasis !== state.hemostasis) viewport?.setHemostasis(state.hemostasis);
   if (activeDelivery && state.simState !== 'STIMULATING') {
     activeDelivery = null;
@@ -172,6 +191,8 @@ function loadCase(scenarioId, { mode = state.mode, seed = explicitSeed } = {}) {
   if (tutorialUi?.getTutorialState().status === 'active') {
     tutorialUi.exitTutorial({ restoreFocus: false });
   }
+  rehearsalUi.reset();
+  tickAccumSec = 0;
   debriefUi.reset();
   activeDelivery = null;
   consoleUi.setHoldTimer(false);
@@ -213,6 +234,7 @@ async function initViewport() {
   try {
     viewport = await mountSurgicalViewport(simViewportEl, {
       assetBaseUrl: './atlas/',
+      isPaused: rehearsalUi.paused,
       onSurfaceHover(hitInfo) {
         if (!hitInfo) {
           consoleUi.setHoverReadout('Hover cortex or cavity · Ctrl+scroll to zoom · 1–5 tools · I irrigate · R reset');
@@ -345,6 +367,11 @@ function startAnimationLoop() {
       }
     }
 
+    if (rehearsalUi.paused()) {
+      rehearsalUi.frame(dt);
+      rafHandle = requestAnimationFrame(frame);
+      return;
+    }
     consoleUi.renderEcogFrame(state, dt);
     simAudio.tickStimMonitor(dt);
 
@@ -413,7 +440,7 @@ if (isTestHarnessAllowed) {
       bundleCount: spatialIndex?.bundleCount ?? 0,
       buildMs: spatialIndex?.buildMs ?? 0,
     }),
-    getExportLog: () => exportSessionLog(state),
+    getExportLog: getSessionLog,
     loadScenario: (scenarioId, opts) => { loadCase(scenarioId, opts); return state; },
   };
 }
@@ -422,6 +449,7 @@ window.addEventListener('beforeunload', () => {
   cancelAnimationFrame(rafHandle);
   debriefUi.stopReplayPlayback();
   consoleUi.destroy();
+  rehearsalUi.destroy();
   tutorialUi.destroy();
   simAudio.dispose();
   viewport?.dispose();
@@ -430,5 +458,6 @@ window.addEventListener('beforeunload', () => {
 patientUi.renderFeed();
 renderAll();
 startAnimationLoop();
-preopUi.initT1(state.scenario);
+preopUi.initT1(state.scenario).then(rehearsalUi.refreshMri);
+if (startInOr) rehearsalUi.start();
 initViewport();

@@ -109,5 +109,11 @@
     if(['orient','compare','explain'].includes(record.phase))params.set('phase',record.phase);
   }
   cta.setAttribute('href',base+'?'+params.toString());
-  cta.textContent=(num?'Continue lesson '+String(num).padStart(2,'0')+': ':'Continue: ')+title;
+  // Let a long lesson name wrap separately from the one-line action.
+  var resumeTitle=document.createElement('p');
+  resumeTitle.id='resumeTitle';
+  resumeTitle.textContent=title;
+  cta.parentElement.before(resumeTitle);
+  cta.textContent=num?'Continue lesson '+String(num).padStart(2,'0'):'Continue lesson';
+  cta.setAttribute('aria-labelledby','open resumeTitle');
 })();

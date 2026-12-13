@@ -16,6 +16,7 @@ import {
   STIM_MODES,
   STIM_POLARITIES,
   SIM_MODES,
+  gradedMappingBlock,
   clamp,
   snapAmplitudeMa,
   appendTimeline,
@@ -127,16 +128,9 @@ export function handleAdvanceStage(state, action) {
       return reject(state, 'STAGE_REJECTED', 'battery_not_selected');
     }
   }
-  if (state.mode === 'graded' && state.stage === 'CORTICAL_MAPPING' && target === 'SUBCORTICAL_RESECTION') {
-    const confirmedSites = Object.values(state.siteTrials ?? {}).filter((s) => s.confirmed).length;
-    const mapped = confirmedSites > 0 || (state.tags?.length ?? 0) > 0;
-    if (!state.calibration?.calibrated || !mapped) {
-      return reject(state, 'STAGE_REJECTED', 'mapping_incomplete_in_graded', {
-        calibrated: Boolean(state.calibration?.calibrated),
-        confirmedSites,
-        tagsPlaced: (state.tags ?? []).length,
-      });
-    }
+  if (target === 'SUBCORTICAL_RESECTION') {
+    const blocked = gradedMappingBlock(state);
+    if (blocked) return reject(state, 'STAGE_REJECTED', 'mapping_incomplete_in_graded', blocked);
   }
 
   const enteringDebrief = target === 'DEBRIEF';

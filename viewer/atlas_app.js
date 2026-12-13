@@ -824,9 +824,11 @@ $('anatomyDrawer').addEventListener('toggle',()=>{$('openAtlasTools').setAttribu
 // The skip link moves focus itself; following its fragment would add a history entry and fire popstate.
 document.querySelector('.skip-link').addEventListener('click',event=>{event.preventDefault();sendWorkspace({type:'skip'});$('atlasControls').focus();});
 const viewMenu=document.querySelector('.atlas-view-menu');
+// Keyboard users need a visible starting point after the active button is folded away.
+function closeViews(){viewMenu.open=false;viewMenu.querySelector('summary').focus({preventScroll:true});}
 document.addEventListener('pointerdown',event=>{if(viewMenu.open&&!viewMenu.contains(event.target))viewMenu.open=false;});
 document.addEventListener('keydown',event=>{if(event.key!=='Escape')return;
-  if(viewMenu.open){viewMenu.open=false;viewMenu.querySelector('summary').focus();}
+  if(viewMenu.open)closeViews();
   else if(!$('anatomySearch').hidden)closeSearch();
   else if(drawerOf(workspace,drawerOverlay())==='open'){sendWorkspace({type:'escape',overlay:drawerOverlay()});$('openAtlasTools').focus();}
 });
@@ -842,11 +844,11 @@ $('atlasCopyLink').addEventListener('click',async()=>{
     try{ok=document.execCommand('copy');}catch{}t.remove();}
   $('linkStatus').textContent=ok?'Link copied':'Could not copy the link. Copy it from the address bar.';
   setTimeout(()=>{$('linkStatus').textContent='';},4000);
-  const menu=$('atlasCopyLink').closest('details');menu.open=false;menu.querySelector('summary').focus();});
+  closeViews();});
 $('atlasFit').addEventListener('click',()=>{scene?.setView(scene.state.view);});
-$('atlasCinematic').addEventListener('click',()=>{litOptOut=cinematic;setCinematic(!cinematic);$('atlasCinematic').closest('details').open=false;});
-$('atlasKlingler')?.addEventListener('click',()=>{sendKlingler({type:klingler.active?'exit':'enter',step:klingler.active?klingler.step:1});$('atlasKlingler').closest('details').open=false;});
-$('atlasDirectionColor')?.addEventListener('click',()=>{if(!scene)return;const next=$('atlasDirectionColor').getAttribute('aria-pressed')!=='true';$('atlasDirectionColor').setAttribute('aria-pressed',String(next));scene.setTractDirectionColor(next);$('cinematicLegend').hidden=!(cinematic||next);$('atlasDirectionColor').closest('details').open=false;});
+$('atlasCinematic').addEventListener('click',()=>{litOptOut=cinematic;setCinematic(!cinematic);closeViews();});
+$('atlasKlingler')?.addEventListener('click',()=>{sendKlingler({type:klingler.active?'exit':'enter',step:klingler.active?klingler.step:1});closeViews();});
+$('atlasDirectionColor')?.addEventListener('click',()=>{if(!scene)return;const next=$('atlasDirectionColor').getAttribute('aria-pressed')!=='true';$('atlasDirectionColor').setAttribute('aria-pressed',String(next));scene.setTractDirectionColor(next);$('cinematicLegend').hidden=!(cinematic||next);closeViews();});
 // The level applies on every input, with no easing, so prefers-reduced-motion needs no separate path. Glass and Solid are written to the URL, the Peel percent is not.
 $('cinematicPeelRange').addEventListener('input',()=>sendCortex({type:'level',value:$('cinematicPeelRange').value}));
 for(const b of document.querySelectorAll('[data-cortex-mode]'))b.addEventListener('click',()=>sendCortex({type:'mode',mode:b.dataset.cortexMode}));
@@ -856,7 +858,7 @@ document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',(
   if(b.dataset.view==='medial'&&$('atlasHemisphere').value==='both'){
     $('atlasHemisphere').value='L';scene?.setHemisphere('L');if(currentPick)readRegion('L',currentPick.id);syncURL();}
   scene?.setView(b.dataset.view);
-  b.closest('details').open=false;
+  closeViews();
 }));
 
 let wheelHintTimer=0,wheelHintActive=false;
@@ -1025,7 +1027,7 @@ try{
   const bootSlice=bootCinematic?null:sliceFromSearch(bootParams.get('slice'));
   if(bootSlice)slicePanel.applyState(bootSlice,{face:bootExplore&&!bootCam});
   for(const b of document.querySelectorAll('[data-slice-open]'))b.addEventListener('click',()=>{
-    litOptOut=true;if(klingler.active)sendKlingler({type:'exit'});setCinematic(false);slicePanel.setAxis(b.dataset.sliceOpen);slicePanel.setOpen(true);renderCompareAndTouch();b.closest('details').open=false;});
+    litOptOut=true;if(klingler.active)sendKlingler({type:'exit'});setCinematic(false);slicePanel.setAxis(b.dataset.sliceOpen);slicePanel.setOpen(true);renderCompareAndTouch();closeViews();});
   $('slicePanel').querySelector('[data-slice-close]').addEventListener('click',()=>{slicePanel.setOpen(false);renderCompareAndTouch();viewMenu.querySelector('summary').focus();});
   player=mountAnatomyLessons($('lessonPanel'),{
     readOnlyProgress:caseReference,

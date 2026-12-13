@@ -24,6 +24,18 @@ test('labels: a full column spills its most central label into the other column'
   assert.deepEqual(placed.map(p=>p.side),[0,0,1],'the label nearest the centre moves right');
   assert(placed.every(p=>p.top>=8&&p.top+40<=h-8));
 });
+test('labels: a lone wrapped name can cross the frame to clear the Cortex button and legend',()=>{
+  const labels=[label(60,134,120,56)];
+  const obstacles=[
+    {left:8,top:117,right:128,bottom:161},
+    {left:16,top:169,right:84,bottom:237},
+    {left:16,top:8,right:278,bottom:71}
+  ];
+  const [p]=placeLabels({width:286,height:253,labels,obstacles});
+  assert.equal(p.side,1);
+  for(const box of obstacles)assert(!overlaps(rect(p,labels[0]),box));
+  assert(p.top>=8&&p.top+labels[0].height<=245);
+});
 // The confirmed defect (atlas_v1 gate, motor-cst step 4 compare, 390 x 844): "L · Globus pallidus" sat on the orientation marker.
 test('labels: a label avoids the orientation marker\'s rectangle as it avoids the frame edge',()=>{
   const w=358,h=560,obstacle=marker(w,h),labels=[label(60,540,150,26)];
