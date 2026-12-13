@@ -148,6 +148,28 @@ async function rehearse(mobile) {
     assert.equal(await stage(), 'DEBRIEF');
     await click('#orRecord summary');
     await shot('08-debrief');
+    // A score can cross into the next card even when the page width still fits.
+    const checkScorecard = async () => {
+      await nextFrames(page);
+      const heads = page.locator('#debriefScorecard .sim-score-head');
+      assert.equal(await heads.count(), 4);
+      const clipped = await heads.evaluateAll(rows => rows.filter(row => {
+        const box = row.getBoundingClientRect();
+        return [...row.children].some(child => {
+          const r = child.getBoundingClientRect();
+          return !r.width || r.left < box.left - 0.5 || r.right > box.right + 0.5;
+        });
+      }).map(row => row.innerText));
+      assert.deepEqual(clipped, [], 'Each score and label must stay inside its own heading');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+    };
+    await checkScorecard();
+    if (mobile) {
+      await page.setViewportSize({ ...viewport, width: 320 });
+      await checkScorecard();
+      await page.locator('#debriefScorecard').screenshot({ path: out + '/phone-09-scores-320.png', scale: 'css' });
+      await page.setViewportSize(viewport);
+    }
     const download = page.waitForEvent('download');
     await click('#exportJsonBtn');
     const { rehearsal, timeline } = JSON.parse(await readFile(await (await download).path(), 'utf8'));
