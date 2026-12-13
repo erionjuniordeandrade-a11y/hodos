@@ -13,6 +13,49 @@ const out = arg('out') || 'output/awake-rehearsal';
 await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 
+// A score can cross into the next card even when the page width still fits.
+async function checkScorecard(page) {
+  await nextFrames(page);
+  const heads = page.locator('#debriefScorecard .sim-score-head, #debriefDiagnosticScore .sim-score-head');
+  assert.equal(await heads.count(), 5);
+  const clipped = await heads.evaluateAll(rows => rows.filter(row => {
+    const box = row.getBoundingClientRect();
+    const card = row.parentElement.getBoundingClientRect();
+    if (box.left < card.left || box.right > card.right || row.children.length !== 2) return true;
+    return [...row.children].some(child => {
+      const r = child.getBoundingClientRect();
+      return !r.width || r.left < box.left - 0.5 || r.right > box.right + 0.5 || child.scrollWidth > child.clientWidth + 1;
+    });
+  }).map(row => row.innerText));
+  assert.deepEqual(clipped, [], 'Each score and label must stay inside its own heading');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+}
+
+// Start the narrow case at its final width. Resizing the live WebGL debrief
+// twice can stall Chromium on Linux between the export and Retry.
+async function narrowScorecard() {
+  const page = await browser.newPage({
+    baseURL, viewport: { width: 320, height: 844 }, hasTouch: true, deviceScaleFactor: 2, reducedMotion: 'reduce',
+  });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.setDefaultTimeout(45000);
+  try {
+    await page.goto('/labs/awake-sim?case=right-parietal&mode=practice&seed=1337');
+    await page.waitForFunction(() => window.__awakeSimTest?.ready, null, { timeout: 60000 });
+    await page.locator('#startMappingBtn').click();
+    await page.locator('#closeCavityBtn').click();
+    await page.locator('#confirmCloseCavityBtn').click();
+    await page.locator('#debriefScorecard').waitFor();
+    await checkScorecard(page);
+    await page.locator('#debriefScorecard').screenshot({ path: out + '/phone-09-scores-320.png', scale: 'css' });
+    assert.deepEqual(errors, []);
+    console.log('PASS debrief scorecard', 320);
+  } finally {
+    await page.close();
+  }
+}
+
 async function rehearse(mobile) {
   const viewport = mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 };
   const page = await browser.newPage({ baseURL, viewport, reducedMotion: 'reduce', hasTouch: mobile, deviceScaleFactor: mobile ? 2 : 1 });
@@ -160,26 +203,7 @@ async function rehearse(mobile) {
     assert.equal(await stage(), 'DEBRIEF');
     await click('#orRecord summary');
     await shot('08-debrief');
-    // A score can cross into the next card even when the page width still fits.
-    const checkScorecard = async () => {
-      await nextFrames(page);
-      const heads = page.locator('#debriefScorecard .sim-score-head, #debriefDiagnosticScore .sim-score-head');
-      assert.equal(await heads.count(), 5);
-      const clipped = await heads.evaluateAll(rows => rows.filter(row => {
-        const box = row.getBoundingClientRect();
-        const card = row.parentElement.getBoundingClientRect();
-        if (box.left < card.left || box.right > card.right || row.children.length !== 2) return true;
-        return [...row.children].some(child => {
-          const r = child.getBoundingClientRect();
-          return !r.width || r.left < box.left - 0.5 || r.right > box.right + 0.5 || child.scrollWidth > child.clientWidth + 1;
-        });
-      }).map(row => row.innerText));
-      assert.deepEqual(clipped, [], 'Each score and label must stay inside its own heading');
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
-    };
-    await checkScorecard();
-    // Export at the case viewport. Keep the narrow scorecard resize independent
-    // of the download click and report either failure through the same catch.
+    await checkScorecard(page);
     const exportButton = page.getByRole('button', { name: 'Export Session JSON', exact: true });
     await exportButton.scrollIntoViewIfNeeded();
     const [download] = await Promise.all([
@@ -192,13 +216,7 @@ async function rehearse(mobile) {
     assert.deepEqual(rehearsal.notes.map(n => n.phase), mobile ? ['check', 'signout'] : ['check', 'handoff', 'signout']);
     assert.equal(rehearsal.reason, mobile ? 'Mapping only' : 'Planned endpoint');
     assert.equal(timeline.at(-1).action, 'CLOSE_CAVITY');
-    if (mobile) {
-      await page.setViewportSize({ ...viewport, width: 320 });
-      await checkScorecard();
-      await page.locator('#debriefScorecard').screenshot({ path: out + '/phone-09-scores-320.png', scale: 'css' });
-      await page.setViewportSize(viewport);
-      await nextFrames(page);
-    }
+    console.log('PASS rehearsal export', viewport.width);
     await click('#retryCaseBtn');
     await phase('off');
     assert.equal(await page.locator('#orRecord').count(), 0);
@@ -253,6 +271,7 @@ async function rehearse(mobile) {
 try {
   await rehearse(false);
   await rehearse(true);
+  await narrowScorecard();
 } finally {
   await browser.close();
 }
