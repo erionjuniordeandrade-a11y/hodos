@@ -178,20 +178,27 @@ async function rehearse(mobile) {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
     };
     await checkScorecard();
-    if (mobile) {
-      await page.setViewportSize({ ...viewport, width: 320 });
-      await checkScorecard();
-      await page.locator('#debriefScorecard').screenshot({ path: out + '/phone-09-scores-320.png', scale: 'css' });
-      await page.setViewportSize(viewport);
-    }
-    const download = page.waitForEvent('download');
-    await click('#exportJsonBtn');
-    const { rehearsal, timeline } = JSON.parse(await readFile(await (await download).path(), 'utf8'));
+    // Export at the case viewport. Keep the narrow scorecard resize independent
+    // of the download click and report either failure through the same catch.
+    const exportButton = page.getByRole('button', { name: 'Export Session JSON', exact: true });
+    await exportButton.scrollIntoViewIfNeeded();
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      exportButton.click(),
+    ]);
+    const { rehearsal, timeline } = JSON.parse(await readFile(await download.path(), 'utf8'));
     assert.equal(rehearsal.samples[0].attempts, 2);
     assert.equal(rehearsal.samples.length, mobile ? 1 : 4);
     assert.deepEqual(rehearsal.notes.map(n => n.phase), mobile ? ['check', 'signout'] : ['check', 'handoff', 'signout']);
     assert.equal(rehearsal.reason, mobile ? 'Mapping only' : 'Planned endpoint');
     assert.equal(timeline.at(-1).action, 'CLOSE_CAVITY');
+    if (mobile) {
+      await page.setViewportSize({ ...viewport, width: 320 });
+      await checkScorecard();
+      await page.locator('#debriefScorecard').screenshot({ path: out + '/phone-09-scores-320.png', scale: 'css' });
+      await page.setViewportSize(viewport);
+      await nextFrames(page);
+    }
     await click('#retryCaseBtn');
     await phase('off');
     assert.equal(await page.locator('#orRecord').count(), 0);
