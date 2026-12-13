@@ -1,6 +1,7 @@
 // The OR rehearsal observes the surgical FSM. It never evaluates a stimulation,
 // consumes the case RNG, edits a score, or infers the cause of a signal change.
 import { createTrialPrompt, generatePatientResponse, getDulipTaskById } from './sim_dulip.js';
+import { gradedMappingBlock } from './sim_fsm_state.js';
 
 export const REHEARSAL_PHASES = Object.freeze([
   'off', 'timeout', 'awake', 'contact', 'waiting', 'response', 'reference',
@@ -140,7 +141,7 @@ export function rehearsalTransition(flow, event, sim) {
       break;
     case 'field':
       if (type === 'REVIEW' && ['check', 'handoff', 'signout'].includes(value) && !teamCall(sim).urgent) {
-        if (value === 'handoff' && sim.stage !== 'CORTICAL_MAPPING') break;
+        if (value === 'handoff' && (sim.stage !== 'CORTICAL_MAPPING' || gradedMappingBlock(sim))) break;
         if (value === 'signout' && needsCall(sim)) break;
         return next(value, { compared: false, speechChecked: false, reason: '', observation: readback(sim) });
       }

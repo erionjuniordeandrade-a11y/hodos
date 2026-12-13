@@ -82,6 +82,25 @@ test('Every chosen task gets its own unstimulated reference, including the corre
   }
 });
 
+test('A graded handoff and the operative stage require the same calibration and mapping evidence', () => {
+  const { get } = ready(initial());
+  const field = get();
+  const cortex = { ...initial(), stage: 'CORTICAL_MAPPING', mode: 'graded', classifications: [{}] };
+  for (const [calibrated, tagged, confirmed, allowed] of [
+    [false, false, false, false], [false, true, false, false], [true, false, false, false],
+    [true, true, false, true], [true, false, true, true],
+  ]) {
+    const sim = { ...cortex, calibration: { calibrated }, tags: tagged ? [{}] : [], siteTrials: { a: { confirmed } } };
+    const review = rehearsalTransition(field, { type: 'REVIEW', value: 'handoff' }, sim);
+    assert.equal(review.phase, allowed ? 'handoff' : 'field');
+    const { event } = simTransition(sim, { type: 'ADVANCE_STAGE', stage: 'SUBCORTICAL_RESECTION' });
+    assert.equal(event.ok, allowed);
+    if (!allowed) assert.equal(event.reason, 'mapping_incomplete_in_graded');
+  }
+  const practice = { ...cortex, mode: 'practice' };
+  assert.equal(rehearsalTransition(field, { type: 'REVIEW', value: 'handoff' }, practice).phase, 'handoff');
+});
+
 test('A readback uses current displayed amplitude. A wrong comparison, a return or a failed advance never commits a handoff.', () => {
   const sim = initial();
   const { send, get } = ready(sim);

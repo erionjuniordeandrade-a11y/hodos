@@ -1,6 +1,7 @@
 import { createMonitoringController } from './sim_ui_monitoring.js';
 import { normalizeHfIsiMs, STIM_CURRENT_LIMITS_MA } from './sim_neurophys_core.js';
 import { createHudRenderer } from './sim_ui_hud.js';
+import { gradedMappingBlock } from './sim_fsm_state.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -253,9 +254,7 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
     monitoringUi.render(state);
 
     advanceStageBtn.hidden = state.stage !== 'CORTICAL_MAPPING';
-    const confirmedCount = Object.values(state.siteTrials ?? {}).filter((s) => s.confirmed).length;
-    const mappingReady = Boolean(state.calibration?.calibrated) && (confirmedCount > 0 || (state.tags?.length ?? 0) > 0);
-    const gateBlocked = state.mode === 'graded' && state.stage === 'CORTICAL_MAPPING' && !mappingReady;
+    const gateBlocked = Boolean(gradedMappingBlock(state));
     advanceStageBtn.disabled = gateBlocked;
     advanceStageBtn.title = gateBlocked
       ? 'Calibrate cortical threshold and confirm or tag at least one site before subcortical resection in Graded mode.'

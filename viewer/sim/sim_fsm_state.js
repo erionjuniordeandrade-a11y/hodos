@@ -55,6 +55,15 @@ export const SIM_MODES = Object.freeze([
   'practice',
 ]);
 
+// Keep the stage transition, the console and the OR handoff on one rule.
+export function gradedMappingBlock(state) {
+  if (state.mode !== 'graded' || state.stage !== 'CORTICAL_MAPPING') return null;
+  const calibrated = Boolean(state.calibration?.calibrated);
+  const confirmedSites = Object.values(state.siteTrials ?? {}).filter(site => site.confirmed).length;
+  const tagsPlaced = state.tags?.length ?? 0;
+  return calibrated && (confirmedSites || tagsPlaced) ? null : { calibrated, confirmedSites, tagsPlaced };
+}
+
 export function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }

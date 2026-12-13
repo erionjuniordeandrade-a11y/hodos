@@ -79,6 +79,14 @@ export function createRehearsalController({
     if (type !== 'RESET' && flow === previous) return;
     clearTimeout(timer);
     document.body.dataset.rehearsal = flow.phase;
+    if (type === 'REASON') {
+      // Keep the native select and its focus. Rebuilding the dialog scrolls short screens back to the traces.
+      const choices = $('orChoices');
+      $('orReason').value = flow.reason;
+      choices.querySelector('[data-action="CLOSE"]').disabled = !flow.reason;
+      choices.scrollIntoView({ block: 'nearest' });
+      return;
+    }
     if (['off', 'field', 'debrief'].includes(flow.phase)) {
       if (dialog.open) {
         dialog.close();
@@ -146,6 +154,8 @@ export function createRehearsalController({
       send(event.type === 'CAVITY_CLOSED' ? 'CLOSED' : 'EXPIRED');
     } else if (event?.ok && ['BATTERY_SELECTED', 'STAGE_ADVANCED'].includes(event.type)) {
       send('FIELD');
+    } else if (flow.phase === 'handoff' && event?.reason === 'mapping_incomplete_in_graded') {
+      renderDialog();
     } else if (flow.phase === 'reference' && isReady()) {
       renderDialog();
     }
@@ -175,10 +185,7 @@ export function createRehearsalController({
     send('BACK');
   });
   $('orChoices').addEventListener('change', event => {
-    if (event.target.id === 'orReason') {
-      send('REASON', event.target.value);
-      $('orReason').focus({ preventScroll: true });
-    }
+    if (event.target.id === 'orReason') send('REASON', event.target.value);
   });
   $('orChoices').addEventListener('click', event => {
     const button = event.target.closest('button[data-action]');

@@ -70,6 +70,7 @@ async function rehearse(mobile) {
     await choose('Start cortical mapping');
     await phase('field');
     assert.equal(await stage(), 'CORTICAL_MAPPING');
+    assert.equal(await page.locator('#advanceStageBtn').isDisabled(), mobile, 'Only the graded case requires prior calibration and mapping');
     await click('#orCheck');
     await page.keyboard.press('4');
     assert.equal(await page.locator('body').getAttribute('data-tool'), 'bipolar');
@@ -141,9 +142,20 @@ async function rehearse(mobile) {
     }
     await choose(signals.includes('fluent') ? 'Speech unchanged' : 'Speech changed');
     assert.equal(await page.locator('[data-action="CLOSE"]').isDisabled(), true);
-    await page.locator('#orReason').selectOption(mobile ? 'Mapping only' : 'Planned endpoint');
+    if (mobile) await page.setViewportSize({ ...viewport, height: 480 });
+    const reason = page.locator('#orReason');
+    await reason.focus();
+    await reason.selectOption(mobile ? 'Mapping only' : 'Planned endpoint');
+    await nextFrames(page);
+    assert(await reason.evaluate(el => el === document.activeElement), 'Keep keyboard focus on the reason');
+    assert(await page.getByRole('button', { name: 'Confirm closure' }).evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      const dialog = el.closest('dialog').getBoundingClientRect();
+      return !el.disabled && rect.top >= Math.max(0, dialog.top) && rect.bottom <= Math.min(innerHeight, dialog.bottom);
+    }), 'Choosing a reason must leave confirmation in view');
     await shot('07-closing');
     await choose('Confirm closure');
+    if (mobile) await page.setViewportSize(viewport);
     await phase('debrief');
     assert.equal(await stage(), 'DEBRIEF');
     await click('#orRecord summary');
@@ -151,13 +163,15 @@ async function rehearse(mobile) {
     // A score can cross into the next card even when the page width still fits.
     const checkScorecard = async () => {
       await nextFrames(page);
-      const heads = page.locator('#debriefScorecard .sim-score-head');
-      assert.equal(await heads.count(), 4);
+      const heads = page.locator('#debriefScorecard .sim-score-head, #debriefDiagnosticScore .sim-score-head');
+      assert.equal(await heads.count(), 5);
       const clipped = await heads.evaluateAll(rows => rows.filter(row => {
         const box = row.getBoundingClientRect();
+        const card = row.parentElement.getBoundingClientRect();
+        if (box.left < card.left || box.right > card.right || row.children.length !== 2) return true;
         return [...row.children].some(child => {
           const r = child.getBoundingClientRect();
-          return !r.width || r.left < box.left - 0.5 || r.right > box.right + 0.5;
+          return !r.width || r.left < box.left - 0.5 || r.right > box.right + 0.5 || child.scrollWidth > child.clientWidth + 1;
         });
       }).map(row => row.innerText));
       assert.deepEqual(clipped, [], 'Each score and label must stay inside its own heading');

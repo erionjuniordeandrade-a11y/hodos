@@ -1,6 +1,7 @@
 import { getDulipTaskById } from './sim_dulip.js';
 import { renderDulipStimulusVisual } from './sim_ui_stimulus.js';
 import { STOP_REASONS, needsCall, sampleTrial } from './sim_rehearsal.js';
+import { gradedMappingBlock } from './sim_fsm_state.js';
 
 const $ = id => document.getElementById(id);
 const short = id => getDulipTaskById(id)?.shortName || id;
@@ -83,7 +84,10 @@ function monitoringReview(flow, sim) {
     select.value = flow.reason;
     choice('Confirm closure', 'CLOSE', null, true).disabled = !flow.reason;
   } else if (flow.phase === 'handoff') {
-    if (!s.calls || needsCall(sim)) {
+    if (gradedMappingBlock(sim)) {
+      say('Assistant', 'Graded cases require a recorded threshold and at least one confirmed or tagged site.');
+      choice('Return to mapping', 'BACK', null, true);
+    } else if (!s.calls || needsCall(sim)) {
       say('Neuropsychology', 'Return to the field and classify a cortical response before the handoff.');
       choice('Return to mapping', 'BACK', null, true);
     } else {
