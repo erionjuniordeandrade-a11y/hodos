@@ -31,8 +31,7 @@ async function checkScorecard(page) {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
 }
 
-// Start the narrow case at its final width. Resizing the live WebGL debrief
-// twice can stall Chromium on Linux between the export and Retry.
+// Check the narrow layout separately from the graded rehearsal and its export.
 async function narrowScorecard() {
   const page = await browser.newPage({
     baseURL, viewport: { width: 320, height: 844 }, hasTouch: true, deviceScaleFactor: 2, reducedMotion: 'reduce',
@@ -49,6 +48,19 @@ async function narrowScorecard() {
     await page.locator('#debriefScorecard').waitFor();
     await checkScorecard(page);
     await page.locator('#debriefScorecard').screenshot({ path: out + '/phone-09-scores-320.png', scale: 'css' });
+    const rendered = () => page.evaluate(() => window.__awakeSimTest.getViewportDebug().renderedFrames);
+    const idle = await rendered();
+    assert.ok(idle > 0);
+    await nextFrames(page, 6);
+    assert.equal(await rendered(), idle, 'An idle debrief should reuse the rendered field');
+    for (const width of [390, 320]) {
+      const before = await rendered();
+      await page.setViewportSize({ width, height: 844 });
+      await checkScorecard(page);
+      assert.ok(await rendered() > before, 'Redraw the field after resizing');
+    }
+    await page.locator('#retryCaseBtn').click();
+    await page.locator('body[data-stage="PREOP_BATTERY"]').waitFor();
     assert.deepEqual(errors, []);
     console.log('PASS debrief scorecard', 320);
   } finally {
@@ -260,8 +272,8 @@ async function rehearse(mobile) {
     assert.deepEqual(errors, []);
     console.log('PASS rehearsal', viewport.width, rehearsal.reason, rehearsal.notes.length, 'recorded readbacks');
   } catch (e) {
-    console.error(errors, await stage(), await page.locator('body').getAttribute('data-rehearsal'));
-    await page.screenshot({ path: out + '/failure.png' });
+    console.error(e, errors, await stage(), await page.locator('body').getAttribute('data-rehearsal'));
+    await page.screenshot({ path: out + '/failure.png' }).catch(err => console.error(err.message));
     throw e;
   } finally {
     await page.close();

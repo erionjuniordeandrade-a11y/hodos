@@ -14,6 +14,7 @@ import {
   createCortexUniforms,
   createCortexMaterial,
   computeCraniotomyConfig,
+  frameScenarioCamera,
   applyCortexOpacityMode,
   loadCortexGeometries,
   vec3FromAny,
@@ -193,6 +194,7 @@ export async function mountSurgicalViewport(container, options = {}) {
   let currentTractDamageMap = null;
   let replayFrameIndex = null;
   let savedDebriefSnapshot = null;
+  let needsRender = true;
 
   function renderNow() {
     if (ready && !disposed && !contextLost) {
@@ -235,6 +237,7 @@ export async function mountSurgicalViewport(container, options = {}) {
     camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(halfAngle) * Math.max(1, 1.28 / camera.aspect)));
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
+    needsRender = true;
     overlays.updateTagProjections();
   }
   const resizeObserver = new ResizeObserver(resize);
@@ -242,6 +245,7 @@ export async function mountSurgicalViewport(container, options = {}) {
   resize();
 
   function syncVisualModes() {
+    needsRender = true;
     applyCortexOpacityMode({
       hemis,
       cortexUniforms,
@@ -256,35 +260,8 @@ export async function mountSurgicalViewport(container, options = {}) {
   }
 
   function frameCameraToScenario(cfg, animate = true) {
-    const useTween = Boolean(animate && !reducedMotion.matches);
-    if (debriefReveal) {
-      controls.minDistance = 75;
-      controls.maxDistance = 420;
-      const debriefPos = cfg.cameraTarget.clone().addScaledVector(cfg.normal, 300);
-      controls.setLookAt(
-        debriefPos.x,
-        debriefPos.y,
-        debriefPos.z,
-        cfg.cameraTarget.x,
-        cfg.cameraTarget.y,
-        cfg.cameraTarget.z,
-        useTween
-      );
-    } else {
-      controls.minDistance = cfg.minDistance;
-      controls.maxDistance = cfg.maxDistance;
-      controls.setLookAt(
-        cfg.cameraPos.x,
-        cfg.cameraPos.y,
-        cfg.cameraPos.z,
-        cfg.cameraTarget.x,
-        cfg.cameraTarget.y,
-        cfg.cameraTarget.z,
-        useTween
-      );
-    }
-    keyLight.position.copy(cfg.cameraPos).add(new THREE.Vector3(0, 35, 75));
-    controls.update(0);
+    frameScenarioCamera(cfg, { controls, keyLight, debriefReveal, animate: animate && !reducedMotion.matches });
+    needsRender = true;
   }
 
   // --- Controller Methods ---
@@ -335,6 +312,7 @@ export async function mountSurgicalViewport(container, options = {}) {
   }
 
   function setStimVisualState(nextSimState, activePoint3 = null) {
+    needsRender = true;
     simState = nextSimState || 'IDLE';
     overlays.setStimVisualState(simState, activePoint3, {
       debriefReveal,
@@ -414,10 +392,12 @@ export async function mountSurgicalViewport(container, options = {}) {
 
   function updateResectedVoxels(resectedIds) {
     tumorLayer.updateResected(resectedIds);
+    needsRender = true;
   }
 
   function syncTags(tagsArray) {
     overlays.syncTags(tagsArray);
+    needsRender = true;
   }
 
   function triggerIrrigationEffect(point3 = null) {
@@ -438,6 +418,7 @@ export async function mountSurgicalViewport(container, options = {}) {
     const lastHit = input.getLastHitInfo();
     return {
       ready,
+      renderedFrames: renderer.info.render.frame,
       scenarioId: activeScenario?.id ?? null,
       visibleVoxelCount: tumorLayer.getVisibleCount(),
       totalVoxelCount: tumorLayer.getVoxels().length,
@@ -472,7 +453,9 @@ export async function mountSurgicalViewport(container, options = {}) {
     lastFrameMs = now;
     elapsedSec += dt;
 
-    controls.update(dt);
+    const cameraMoved = controls.update(dt);
+    const previousRadius = tumorLayer.getCavityRadius();
+    const previousIrrigation = cortexUniforms.uIrrigationMix.value;
     headLight.position.copy(camera.position);
     overlays.updateAnimations(dt, elapsedSec, {
       ready,
@@ -485,6 +468,13 @@ export async function mountSurgicalViewport(container, options = {}) {
     tumorLayer.advance(dt);
     fieldLayer.advance(elapsedSec, reducedMotion.matches);
     probes.update(elapsedSec);
+    // The preserved buffer already contains the static X-ray. Submitting the full
+    // tract meshes every frame can starve input on software renderers.
+    if (debriefReveal && !needsRender && !cameraMoved && replayFrameIndex === null
+      && !cortexUniforms.uFeedbackMode.value
+      && previousRadius === tumorLayer.getCavityRadius()
+      && previousIrrigation === cortexUniforms.uIrrigationMix.value) return;
+    needsRender = false;
     renderer.render(scene, camera);
     overlays.updateTagProjections();
   }
