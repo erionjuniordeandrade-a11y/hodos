@@ -305,9 +305,9 @@ const MOTOR_TRIALS = Object.freeze([
 ]);
 
 const DOUBLE_TASK_TRIALS = Object.freeze([
-  { motorCue: 'Continuous contralateral arm flexion–extension', cognitiveCue: 'Name object: "Bridge"', expectedResponse: 'Steady arm cadence + "This is a bridge"', semanticFoil: 'Steady pause... "tunnel?" (arm cadence slowed)' },
-  { motorCue: 'Continuous contralateral limb flexion–extension', cognitiveCue: 'Name object: "Anchor"', expectedResponse: 'Steady limb movement + "This is an anchor"', semanticFoil: 'Limb stalled + "boat?"' },
-  { motorCue: 'Alternating wrist flexion–extension', cognitiveCue: 'Name object: "Violin"', expectedResponse: 'Smooth wrist cadence + "This is a violin"', semanticFoil: 'Limb paused + delayed "guitar"' },
+  { motorCue: 'Continuous arm flexion–extension', target: 'Bridge', expectedResponse: 'This is a bridge', semanticFoil: 'tunnel', phonologicalFoil: 'brish' },
+  { motorCue: 'Continuous limb flexion–extension', target: 'Anchor', expectedResponse: 'This is an anchor', semanticFoil: 'boat', phonologicalFoil: 'am-kor' },
+  { motorCue: 'Alternating wrist flexion–extension', target: 'Violin', expectedResponse: 'This is a violin', semanticFoil: 'guitar', phonologicalFoil: 'vio-nin' },
 ]);
 
 const VISUAL_QUADRANT_TRIALS = Object.freeze([
@@ -382,8 +382,7 @@ export function createTrialPrompt(taskId, trialIndex = 0, options = {}) {
     case 'double_task': {
       const item = DOUBLE_TASK_TRIALS[idx % DOUBLE_TASK_TRIALS.length];
       return {
-        ...base, title: `${item.motorCue} + ${item.cognitiveCue}`, motorCue: item.motorCue,
-        cognitiveCue: item.cognitiveCue, expectedResponse: item.expectedResponse, semanticFoil: item.semanticFoil,
+        ...base, ...item, title: item.motorCue, cognitiveCue: 'Name the picture while moving',
       };
     }
     case 'visual_field_naming': {

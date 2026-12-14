@@ -1,10 +1,3 @@
-// Case-authored responses on the exposed reference surface, separate from tract
-// targets. These are fictional teaching sites, not patient localization data.
-// Background on task choice: https://pubmed.ncbi.nlm.nih.gov/33792674/
-// and https://pmc.ncbi.nlm.nih.gov/articles/PMC8279835/
-const arrest = { counting: 'speech_arrest', do80_naming: 'speech_arrest', double_task: 'speech_arrest' };
-const retrieval = { do80_naming: 'anomia', repetition_phonological: 'phonological_paraphasia' };
-
 export const CANONICAL_CASE_SPECS = [
   {
     id: 'left-insular-opercular',
@@ -37,11 +30,6 @@ export const CANONICAL_CASE_SPECS = [
       'Confirm posterior-medial internal capsule safety with HF monopolar CST threshold mapping.',
     ],
     tumorCenter: [-38, 0, 8],
-    corticalLanguageSites: [
-      { id: 'frontal-opercular', point: [-52.4, 16.3, 13.3], responses: arrest },
-      { id: 'ventral-premotor', point: [-58, 2.4, 28.5], responses: { ...arrest, repetition_phonological: 'speech_arrest' } },
-      { id: 'inferior-frontal', point: [-51.2, 30, 6.1], responses: { do80_naming: 'anomia', double_task: 'anomia' } },
-    ],
     tumorRadiusMm: 12,
     tumorCoreRadiusMm: 8,
     craniotomy: {
@@ -400,13 +388,6 @@ export const CANONICAL_CASE_SPECS = [
       'Avoid false-negative mapping by switching tasks as resection moves from dorsal AF to deep ventral IFOF and posterior OR_L.',
     ],
     tumorCenter: [-42, -44, 6],
-    corticalLanguageSites: [
-      { id: 'posterior-temporal', point: [-58.3, -47.7, 16.6], responses: retrieval },
-      { id: 'superior-temporal', point: [-63.1, -34.7, 9.3], responses: retrieval },
-      { id: 'temporoparietal', point: [-57.2, -47.2, 25.6], responses: {
-        do80_naming: 'phonological_paraphasia', repetition_phonological: 'phonological_paraphasia',
-      } },
-    ],
     tumorRadiusMm: 12,
     tumorCoreRadiusMm: 8,
     craniotomy: {

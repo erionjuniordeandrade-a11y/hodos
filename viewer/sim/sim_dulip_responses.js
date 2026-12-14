@@ -8,7 +8,7 @@ function buildBlindNormalText(prompt, neglectOffsetPct) {
     case 'do80_naming':
       return `Patient: "${prompt.expectedResponse}"`;
     case 'pptt_semantic':
-      return `Patient points to "${prompt.correctChoice}": "${prompt.cue} goes with ${String(prompt.correctChoice).toLowerCase()}."`;
+      return `Patient points to “${prompt.correctChoice}”.`;
     case 'repetition_phonological':
       return `Patient repeats clearly: "${prompt.targetWord}."`;
     case 'line_bisection': {
@@ -42,7 +42,8 @@ export function buildPatientResponse({
   const baseLatency = Math.round(640 + clampedFatigue * 480 + jitter);
 
   if (isFalseNegative || !deficitType || deficitType === 'normal') {
-    const tiredHesitation = !isFalseNegative && clampedFatigue >= 0.85 && rng() < 0.35;
+    const spokenTask = !['finger_tapping', 'pptt_semantic', 'line_bisection'].includes(prompt.taskId);
+    const tiredHesitation = spokenTask && !isFalseNegative && clampedFatigue >= 0.85 && rng() < 0.35;
     if (tiredHesitation) {
       return {
         text: `Delayed response (fatigue): "${prompt.expectedResponse}"`,
@@ -64,7 +65,8 @@ export function buildPatientResponse({
         : 'Baseline task performance preserved at this site and current.',
       status: 'normal',
       latencyMs: Math.max(320, baseLatency),
-      speechText: prompt.expectedResponse,
+      speechText: ['pptt_semantic', 'finger_tapping'].includes(prompt.taskId) ? ''
+        : prompt.taskId === 'line_bisection' ? 'Right here.' : prompt.expectedResponse,
     };
     if (offsetPct !== undefined) normalResponse.neglectOffsetPct = offsetPct;
     return normalResponse;
@@ -96,11 +98,11 @@ export function buildPatientResponse({
         const wrong = prompt.wrongChoice ?? 'unrelated picture';
         return {
           text: `Selected "${wrong}" instead of "${prompt.correctChoice}" (semantic association error)`,
-          blindDisplayText: `Patient points to "${wrong}": "${prompt.cue} goes with ${wrong.toLowerCase()}."`,
+          blindDisplayText: `Patient points to “${wrong}”.`,
           diagnosticHint: `Semantic association error (chose "${wrong}" for "${prompt.cue}") — ventral IFOF.`,
           status: 'semantic_paraphasia',
           latencyMs: Math.round(baseLatency + 920),
-          speechText: `${prompt.cue} goes with ${wrong}.`,
+          speechText: '',
         };
       }
       const foil = prompt.semanticFoil ?? 'table';
@@ -220,12 +222,11 @@ export function buildPatientResponse({
 }
 
 export function createLiveUtterance(trial) {
-  const expected = trial.taskId === 'line_bisection'
-    ? 'Right here looks centered.'
-    : trial.taskId === 'double_task'
-      ? trial.expectedResponse.split('"')[1] ?? trial.expectedResponse
-      : trial.expectedResponse;
-  if (trial.stimulusType === 'motor') return null;
+  if (trial.taskId === 'finger_tapping') return null;
+  if (trial.taskId === 'pptt_semantic' || trial.taskId === 'line_bisection') {
+    return { textAt: () => '', audioAt: () => null };
+  }
+  const expected = trial.expectedResponse;
 
   const carrier = trial.taskId === 'do80_naming' ? 'This is a' : '';
   const words = trial.sequence ?? (carrier ? [carrier, trial.target.toLowerCase() + '.'] : expected.split(' '));
@@ -251,21 +252,32 @@ export function createLiveUtterance(trial) {
 }
 
 export function previewLiveInterruption(trial, result, spoken) {
-  if (!result?.deficitTriggered || result.falseNegative || result.activeTaskId !== trial.taskId) return null;
+  if (!result?.deficitTriggered || result.activeTaskId !== trial.taskId) return null;
   const { deficitType } = result;
+  if (deficitType === 'mep_twitch' && result.mepReadout?.mepTriggered) {
+    const part = motorPart(result.mepReadout);
+    return { deficitType, text: `The ${part} jerks briefly with the pulse.`,
+      recovery: `The ${part} relaxes.`, speech: '' };
+  }
+  if (result.falseNegative) return null;
+  const dual = trial.taskId === 'double_task';
+  if (trial.stimulusType === 'motor' && (deficitType === 'motor_arrest' || (dual && deficitType === 'neglect_shift'))) {
+    const movement = deficitType === 'neglect_shift'
+      ? 'The left arm drops. The patient seems unaware.'
+      : 'The hand stops mid-movement.';
+    return { deficitType, text: dual ? `${movement} “${trial.expectedResponse}.”` : movement,
+      recovery: 'The movement resumes.', speech: dual ? trial.expectedResponse : '' };
+  }
+  if (trial.taskId === 'pptt_semantic' || trial.taskId === 'line_bisection') return null;
   const naming = trial.taskId === 'do80_naming';
-  const target = trial.target?.toLowerCase() ?? trial.targetWord
-    ?? (trial.taskId === 'double_task' ? trial.expectedResponse.split('"')[1] : null)
-    ?? trial.expectedResponse;
+  const target = trial.target?.toLowerCase() ?? trial.targetWord ?? trial.expectedResponse;
   const carrier = naming ? 'This is a… ' : '';
   let text;
   let speech = '';
   switch (deficitType) {
     case 'speech_arrest':
     case 'motor_arrest':
-      text = trial.stimulusType === 'motor'
-        ? 'The hand stops mid-tap.'
-        : `${spoken.replace(/[.…,\s]+$/u, '')}— [silent]`;
+      text = `${spoken.replace(/[.…,\s]+$/u, '')}— [silent]`;
       break;
     case 'articulatory_slur': {
       const onset = target[0]?.toLowerCase() ?? 'h';
@@ -274,9 +286,7 @@ export function previewLiveInterruption(trial, result, spoken) {
       break;
     }
     case 'semantic_paraphasia':
-      speech = trial.taskId === 'pptt_semantic'
-        ? `${trial.cue} goes with ${trial.wrongChoice.toLowerCase()}.`
-        : `${(trial.semanticFoil ?? 'table').toLowerCase()}.`;
+      speech = `${(trial.semanticFoil ?? 'table').toLowerCase()}.`;
       text = carrier + speech;
       break;
     case 'phonological_paraphasia':
@@ -294,8 +304,12 @@ export function previewLiveInterruption(trial, result, spoken) {
     ? spoken.replace(/…$/, '').split(', ').filter((word, index) => word === trial.sequence[index]).length
     : 0;
   const remaining = trial.sequence?.slice(completedCount).join(', ') || target;
-  const resumed = trial.stimulusType === 'motor'
-    ? 'The hand resumes tapping.'
-    : `…${remaining.replace(/[.!?]$/, '')}. Sorry, it stopped for a second.`;
-  return { text, speech, recovery: resumed, deficitType };
+  const resumed = `…${remaining.replace(/[.!?]$/, '')}. Sorry, it stopped for a second.`;
+  return { text: dual ? `${text} The arm keeps moving.` : text, speech, recovery: resumed, deficitType };
+}
+
+export function motorPart(mep) {
+  if (/leg/i.test(mep?.muscle)) return 'leg';
+  if (/face/i.test(mep?.muscle)) return 'face';
+  return 'hand';
 }

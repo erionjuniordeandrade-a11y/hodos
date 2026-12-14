@@ -14,11 +14,11 @@ const temporal = [-58.3, -47.7, 16.6];
 const dorsal = [-57.2, -47.2, 25.6];
 
 test('cortical response maps are immutable and reject stale tasks, codes and duplicate sites', () => {
-  const site = posterior.corticalLanguageSites[0];
+  const site = posterior.corticalTaskSites[0];
   assert.ok(Object.isFrozen(site.responses) && Object.isFrozen(site.point));
   for (const sites of [[site, site], [{ ...site, point: [0] }],
     [{ ...site, responses: { missing_task: 'anomia' } }], [{ ...site, responses: { do80_naming: 'unknown' } }]]) {
-    assert.equal(validateScenario({ ...posterior, corticalLanguageSites: sites }).valid, false);
+    assert.equal(validateScenario({ ...posterior, corticalTaskSites: sites }).valid, false);
   }
 });
 
@@ -85,7 +85,7 @@ test('responses stay focal, case-specific, task-specific and limited to cortical
 });
 
 test('overlapping cortical observations preserve tract-dependent complications and compatible tasks', () => {
-  const withoutSites = { ...frontal, corticalLanguageSites: [] };
+  const withoutSites = { ...frontal, corticalTaskSites: [] };
   const original = fire(withoutSites, operculum, 'counting', { amplitudeMa: 5 });
   assert.equal(original.hitTractId, 'FAT_L');
   assert.ok(original.adProbability > 0);
@@ -105,6 +105,16 @@ test('overlapping cortical observations preserve tract-dependent complications a
   assert.equal(naming.corticalSiteId, 'frontal-opercular');
   assert.equal(naming.hitTractId, 'AF_L');
   assert.equal(naming.trueDeficit, 'phonological_paraphasia');
+});
+
+test('low-current controls away from the relevant cortical site still count as negatives', () => {
+  const control = [-54.1, -61, -1.6];
+  const remote = fire(posterior, control, 'do80_naming', { amplitudeMa: 1 });
+  assert.equal(remote.meaningfulNegative, true);
+  assert.equal(remote.siteTrialUpdate.totalTrials, 1);
+  const sham = fire(posterior, control, 'do80_naming', { amplitudeMa: 0 });
+  assert.equal(sham.meaningfulNegative, false);
+  assert.equal(sham.siteTrialUpdate, null);
 });
 
 test('a cortical trial uses the seeded response and afterdischarge rules', () => {

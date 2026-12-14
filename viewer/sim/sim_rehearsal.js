@@ -29,7 +29,7 @@ export function sampleTrial(flow, sim) {
   const observed = generatePatientResponse({ taskId, trial, rng: () => 0.5 });
   const spoken = {
     finger_tapping: '', line_bisection: 'Right here.', pptt_semantic: '',
-    double_task: trial.expectedResponse.match(/"([^"]+)"/)?.[1],
+    double_task: trial.expectedResponse,
   };
   return {
     trial, taskId, attempts: flow.attempt + 1,

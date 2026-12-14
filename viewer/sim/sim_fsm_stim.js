@@ -66,6 +66,7 @@ export function handleStartStimulation(state, action, spatialIndex) {
   }
   const pendingStimulation = {
     point3,
+    corticalContact: action.corticalContact !== false,
     durationSec,
     surface,
     gyrusId: action.gyrusId ?? null,

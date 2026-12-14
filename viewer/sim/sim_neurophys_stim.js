@@ -25,8 +25,8 @@ import {
   isMotorCstTract,
   minFractionForTract,
   isTaskValidForTract,
-  CORTICAL_LANGUAGE_THRESHOLD_MA,
-  matchCorticalLanguage,
+  CORTICAL_TASK_THRESHOLD_MA,
+  matchCorticalTask,
   findMatchingSiteKey,
   countRecentRepeatHits,
   resolveGyrusId,
@@ -137,10 +137,12 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
   let matchedTractThresholdMa = null;
 
   const effectiveSpreadRadiusMm = isHf ? null : bipolarSpreadMm(amplitudeMa, pulseWidthUs);
-  const languageSites = surface === 'cortical' && mode === 'penfield_60hz'
-    ? scenario.corticalLanguageSites : null;
-  const belowLanguageRange = effectiveAmpMa < CORTICAL_LANGUAGE_THRESHOLD_MA
-    && languageSites?.some(site => Object.hasOwn(site.responses, activeTaskId));
+  const taskSites = surface === 'cortical' && stimEvent.corticalContact !== false && mode === 'penfield_60hz'
+    ? scenario.corticalTaskSites : null;
+  const contact = taskSites?.length
+    ? matchCorticalTask(taskSites, point3, activeTaskId, effectiveSpreadRadiusMm)
+    : null;
+  const belowTaskRange = Boolean(contact?.deficit) && effectiveAmpMa < CORTICAL_TASK_THRESHOLD_MA;
 
   if (isHf) {
     const { hit, elapsedMs } = queryHfMotor(spatialIndex, spatialQueryPoint, scenario);
@@ -206,9 +208,7 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
     const chosen = candidateEntries[0] ?? null;
     // An overlapping tract still contributes to the existing complication model.
     matchedTractThresholdMa = chosen?.thresholdMa ?? null;
-    const patch = languageSites?.length && effectiveAmpMa >= CORTICAL_LANGUAGE_THRESHOLD_MA
-      ? matchCorticalLanguage(languageSites, point3, activeTaskId, effectiveSpreadRadiusMm)
-      : null;
+    const patch = effectiveAmpMa >= CORTICAL_TASK_THRESHOLD_MA ? contact : null;
     // Preserve the type, reproducibility and provenance of an existing
     // task-valid tract response. Never take a second roll on a missed trial.
     if (patch && (patch.deficit || !chosen?.taskValid)) corticalSiteId = patch.site.id;
@@ -363,7 +363,7 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
   const prevSite = state.siteTrials?.[siteKey];
   const prevRecent = Array.isArray(prevSite?.recentOutcomes) ? prevSite.recentOutcomes : [];
   // A wrong-modality trial or zero-current check cannot validate a site.
-  const skipSiteTrial = invalidatedByAd || belowLanguageRange || (isHf && (amplitudeMa <= 0 || Boolean(falseNegative)))
+  const skipSiteTrial = invalidatedByAd || amplitudeMa <= 0 || belowTaskRange || (isHf && Boolean(falseNegative))
     || Boolean(falseNegative?.corticalSiteId);
   const nextRecent = skipSiteTrial ? prevRecent : [...prevRecent, Boolean(deficitTriggered)].slice(-3);
   const recentPositives = nextRecent.filter(Boolean).length;
@@ -407,7 +407,7 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
   const inSurgicalCorridor = tumorCenter
     ? dist3(normalizePoint3(tumorCenter), point3) <= tumorRadius + 18
     : true;
-  const meaningfulNegative = amplitudeMa > 0 && !deficitTriggered && !falseNegative && !corticalSiteId && !belowLanguageRange
+  const meaningfulNegative = amplitudeMa > 0 && !deficitTriggered && !falseNegative && !corticalSiteId && !belowTaskRange
     && inSurgicalCorridor && totalTrials <= 2;
 
   const nextSimState = afterdischargeTriggered ? 'AFTERDISCHARGE' : 'RESPONSE_WINDOW';

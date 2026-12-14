@@ -63,10 +63,33 @@ jobs:
           python3 scripts/serve-hodos.py --port 51038 --bind 127.0.0.1 --directory dist/ci &
           sleep 2
           node tests/perf/awake_rehearsal.mjs --url=http://127.0.0.1:51038 --out=output/ci/rehearsal
-          node tests/perf/awake_language.mjs --url=http://127.0.0.1:51038 --out=output/ci/rehearsal/language
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: rehearsal-report
           path: output/ci/rehearsal
+          if-no-files-found: ignore
+  graded-responses:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build -- --out=dist/ci
+      - run: npx playwright install --with-deps chromium
+      - name: Verify Graded responses through the public controls
+        run: |
+          python3 scripts/serve-hodos.py --port 51038 --bind 127.0.0.1 --directory dist/ci &
+          sleep 2
+          node tests/perf/awake_language.mjs --url=http://127.0.0.1:51038 --out=output/ci/graded/language
+          node tests/perf/awake_motor_cognition.mjs --url=http://127.0.0.1:51038 --out=output/ci/graded/motor-cognition
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: graded-responses
+          path: output/ci/graded
           if-no-files-found: ignore

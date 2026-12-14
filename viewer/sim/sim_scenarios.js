@@ -2,6 +2,7 @@
 // Hodos Awake Craniotomy Mapping Simulator.
 
 import { CANONICAL_CASE_SPECS } from './sim_scenarios_cases.js';
+import { CORTICAL_TASK_SITES } from './sim_cortical_sites.js';
 
 export const SCENARIO_SCHEMA_VERSION = 1;
 
@@ -103,7 +104,7 @@ function buildScenario(spec) {
     visual_field_target_quadrant: spec.visual_field_target_quadrant ?? null,
     clinical_vignette: spec.clinical_vignette,
     learning_objectives: Object.freeze([...spec.learning_objectives]),
-    corticalLanguageSites: Object.freeze((spec.corticalLanguageSites ?? []).map(site =>
+    corticalTaskSites: Object.freeze((CORTICAL_TASK_SITES[spec.id] ?? []).map(site =>
       freezeSite({ ...site, responses: Object.freeze({ ...site.responses }) })
     )),
     tumor_mesh: Object.freeze({
@@ -200,14 +201,14 @@ export function validateScenario(scenario) {
     }
   }
 
-  const sites = scenario.corticalLanguageSites ?? [];
+  const sites = scenario.corticalTaskSites ?? [];
   if (!Array.isArray(sites)) {
-    errors.push('corticalLanguageSites must be an array');
+    errors.push('corticalTaskSites must be an array');
   } else {
     const ids = new Set();
     for (const site of sites) {
       if (!site?.id || ids.has(site.id) || !isVec3(site.point)) {
-        errors.push('Cortical language sites require unique IDs and finite coordinates');
+        errors.push('Cortical task sites require unique IDs and finite coordinates');
         continue;
       }
       ids.add(site.id);

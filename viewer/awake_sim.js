@@ -267,6 +267,7 @@ async function initViewport() {
           point3: hitInfo.point3,
           durationSec,
           surface: getEffectiveSurface(hitInfo),
+          corticalContact: hitInfo.surface === 'cortical',
           gyrusId: hitInfo.gyrusKey || hitInfo.gyrusId || null,
         });
         if (!event.ok) return;
