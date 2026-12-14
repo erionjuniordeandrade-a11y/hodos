@@ -172,7 +172,7 @@ export function createPatientController({
       isFalseNegative: Boolean(res.falseNegative),
       rng: responseRng,
     });
-    const corticalNote = res.corticalSiteId
+    const corticalNote = res.corticalSiteId && !res.hitTractId
       ? res.falseNegative?.reason ?? (res.probabilisticMiss
         ? 'The simulated cortical response can vary between trials.'
         : res.symptom)

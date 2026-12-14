@@ -304,7 +304,8 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
   } else if (result.afterdischargeTriggered) {
     summary = `ECoG AFTERDISCHARGE detected after ${effectiveDuration.toFixed(1)}s at ${result.amplitudeMa.toFixed(1)} mA (irritability ${Math.round(nextIrritability)}%).`;
   } else if (result.deficitTriggered) {
-    const source = result.corticalSiteId ? `cortical site ${result.corticalSiteId}` : result.hitTractId;
+    const source = [result.hitTractId, result.corticalSiteId && `cortical site ${result.corticalSiteId}`]
+      .filter(Boolean).join(' + ');
     summary = `Positive ${result.mode === 'taniguchi_hf' ? 'MEP' : 'DES'} response: ${result.deficitType} (${source}, ${result.amplitudeMa.toFixed(1)} mA).`;
   } else {
     const modeLabel = result.mode === 'taniguchi_hf' ? 'High-frequency train' : 'Penfield 60 Hz';

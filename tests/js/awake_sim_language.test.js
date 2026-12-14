@@ -91,6 +91,9 @@ test('overlapping cortical observations preserve tract-dependent complications a
   assert.ok(original.adProbability > 0);
   const overlap = fire(frontal, operculum, 'counting', { amplitudeMa: 5 });
   assert.ok(overlap.corticalSiteId);
+  assert.equal(overlap.hitTractId, original.hitTractId);
+  assert.equal(overlap.hitFraction, original.hitFraction);
+  assert.equal(overlap.reproducibilityProb, original.reproducibilityProb);
   assert.equal(overlap.adProbability, original.adProbability);
   assert.equal(overlap.afterdischargeTriggered, original.afterdischargeTriggered);
   assert.equal(overlap.siteTrialUpdate, null);
@@ -98,6 +101,10 @@ test('overlapping cortical observations preserve tract-dependent complications a
   assert.equal(alternate.hitTractId, 'AF_L');
   assert.equal(alternate.trueDeficit, 'phonological_paraphasia');
   assert.equal(alternate.falseNegative, null);
+  const naming = fire(frontal, [-50.6, 18.4, 19.8], 'do80_naming', { amplitudeMa: 3 });
+  assert.equal(naming.corticalSiteId, 'frontal-opercular');
+  assert.equal(naming.hitTractId, 'AF_L');
+  assert.equal(naming.trueDeficit, 'phonological_paraphasia');
 });
 
 test('a cortical trial uses the seeded response and afterdischarge rules', () => {

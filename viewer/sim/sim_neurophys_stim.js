@@ -209,10 +209,10 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
     const patch = languageSites?.length && effectiveAmpMa >= CORTICAL_LANGUAGE_THRESHOLD_MA
       ? matchCorticalLanguage(languageSites, point3, activeTaskId, effectiveSpreadRadiusMm)
       : null;
-    // Prefer a task-matched cortical observation. A task mismatch must never
-    // suppress a compatible tract response or claim a streamline intersection.
-    if (patch && (patch.deficit || !chosen?.taskValid)) {
-      corticalSiteId = patch.site.id;
+    // Preserve the type, reproducibility and provenance of an existing
+    // task-valid tract response. Never take a second roll on a missed trial.
+    if (patch && (patch.deficit || !chosen?.taskValid)) corticalSiteId = patch.site.id;
+    if (patch && !chosen?.taskValid) {
       if (patch.deficit) {
         reproducibilityProb = patch.probability;
         const roll = nextRandom(rngState);
