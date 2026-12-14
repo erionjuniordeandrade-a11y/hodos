@@ -3,17 +3,23 @@
 // Finger Tapping / Double Task cadence, Phonological Repetition, Counting).
 
 import { createLiveUtterance, previewLiveInterruption } from './sim_dulip_responses.js';
+import { movementCue, taskPicture, updateMovement } from './sim_task_visuals.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 export function renderDulipStimulusVisual(container, {
   trial,
   state,
-  lineBisectionOffsetPct = 0,
+  observation = null,
   motorBeatPhase = 0,
 }) {
   container.replaceChildren();
   const t = trial;
+  const { result, lineBisectionOffsetPct, onset } = observation ?? {};
+  if (observation?.invalid) {
+    container.textContent = 'Trial interrupted';
+    return;
+  }
 
   if (t.stimulusType === 'object') {
     const carrier = document.createElement('p');
@@ -49,18 +55,22 @@ export function renderDulipStimulusVisual(container, {
   if (t.stimulusType === 'semantic_pair') {
     const cue = document.createElement('div');
     cue.className = 'stim-pptt-top';
-    cue.textContent = t.cue;
+    cue.append(taskPicture(t.cue));
     const pair = document.createElement('div');
     pair.className = 'stim-pptt-pair';
     for (const ch of t.choices || []) {
       const box = document.createElement('div');
       box.className = 'stim-pptt-choice';
-      box.textContent = ch;
+      box.append(taskPicture(ch));
+      if (ch === observation?.pointedChoice) {
+        box.dataset.pointed = 'true';
+        box.append('Patient choice');
+      }
       pair.appendChild(box);
     }
     const hint = document.createElement('p');
     hint.className = 'stim-carrier';
-    hint.textContent = 'Point to the semantically associated pair';
+    hint.textContent = 'Which picture goes with the one above?';
     container.append(cue, pair, hint);
     return;
   }
@@ -79,7 +89,8 @@ export function renderDulipStimulusVisual(container, {
     const lineStart = (100 - lineWidth) / 2;
     const lineEnd = lineStart + lineWidth;
     const trueCenter = lineStart + lineWidth * (Number(t.trueCenterPct) || 50) / 100;
-    graphic.setAttribute('aria-label', `${t.title || t.label || 'Horizontal line'}, true midpoint and patient mark`);
+    const marked = Number.isFinite(lineBisectionOffsetPct);
+    graphic.setAttribute('aria-label', `${t.title || 'Horizontal line'}${marked ? ', patient mark' : ''}`);
     const pct = Math.max(10, Math.min(90, 50 + (lineBisectionOffsetPct || 0)));
     const baseline = document.createElementNS(SVG_NS, 'line');
     baseline.setAttribute('x1', String(lineStart));
@@ -101,15 +112,16 @@ export function renderDulipStimulusVisual(container, {
     mark.setAttribute('y2', '20');
     mark.setAttribute('class', 'stim-line-mark');
     mark.dataset.shifted = Math.abs(lineBisectionOffsetPct) >= 6 ? 'true' : 'false';
-    graphic.append(baseline, midpoint, mark);
+    graphic.append(baseline);
+    if (marked) graphic.append(midpoint, mark);
     bar.appendChild(graphic);
     const caption = document.createElement('p');
     caption.className = 'stim-carrier';
-    caption.textContent = Math.abs(lineBisectionOffsetPct) >= 6
+    caption.textContent = !marked ? 'Mark the middle of the line' : Math.abs(lineBisectionOffsetPct) >= 6
       ? (state.mode === 'graded'
         ? `Patient mark placed ${lineBisectionOffsetPct > 0 ? '+' : ''}${lineBisectionOffsetPct.toFixed(1)}% off midpoint`
         : `Patient bisection shifted ${lineBisectionOffsetPct > 0 ? '+' : ''}${lineBisectionOffsetPct.toFixed(1)}% rightward (left hemispatial neglect)`)
-      : `${t.title || t.label || 'Horizontal line'} · True center ${Number(t.trueCenterPct) || 50}%`;
+      : 'Patient mark near the midpoint';
     wrap.append(bar, caption);
     container.appendChild(wrap);
     return;
@@ -149,21 +161,18 @@ export function renderDulipStimulusVisual(container, {
   }
 
   if (t.stimulusType === 'motor') {
-    const title = document.createElement('p');
-    title.className = 'stim-object-label';
-    title.textContent = t.motorCue || t.pattern || 'Contralateral Finger Tapping';
-    const cadence = document.createElement('div');
-    cadence.className = 'stim-motor-cadence';
-    for (let i = 0; i < 4; i++) {
-      const dot = document.createElement('span');
-      dot.className = 'stim-motor-dot';
-      dot.dataset.beat = String(i === (Math.floor(motorBeatPhase) % 4));
-      cadence.appendChild(dot);
-    }
+    const side = state.scenario.hemisphere === 'R' ? 'Left' : 'Right';
+    const active = state.simState === 'STIMULATING' ? result : null;
     const sub = document.createElement('p');
     sub.className = 'stim-carrier';
-    sub.textContent = t.cognitiveCue || t.cueText || 'Maintain steady rhythmic opposition';
-    container.append(title, cadence, sub);
+    sub.textContent = t.cognitiveCue || t.pattern;
+    if (state.stage === 'PREOP_BATTERY' && !observation) {
+      if (t.target) container.append(taskPicture(t.target));
+      container.append(sub);
+      return;
+    }
+    container.append(movementCue(t, side, active), sub);
+    updateMovement(container, t, motorBeatPhase, onset);
     return;
   }
 

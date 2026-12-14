@@ -52,6 +52,29 @@ test('The time-out catches a wrong side. An unheard instruction cannot become a 
   assert.deepEqual(send('ANSWER'), createRehearsal());
 });
 
+test('only a heard, answered rehearsal cue supplies the baseline mark or picture choice', () => {
+  const sim = initial(SCENARIOS[1]);
+  const { send, get } = run(sim, ['line_bisection', 'pptt_semantic']);
+  const sample = () => sampleTrial(get(), sim);
+  send('SIDE', sim.scenario.hemisphere);
+  send('PRESENT');
+  send('ANSWER');
+  assert.equal(sample().observation, null);
+  send('CHECK_IN');
+  send('PRESENT');
+  assert.equal(sample().observation, null);
+  send('ANSWER');
+  assert.equal(sample().observation.lineBisectionOffsetPct, 0);
+  send('ACCEPT');
+  assert.equal(sample().observation, null);
+  send('ANSWER');
+  assert.equal(sample().observation.pointedChoice, 'Palm tree');
+  send('REPEAT');
+  assert.equal(sample().observation, null);
+  send('ANSWER');
+  assert.equal(sample().observation.pointedChoice, 'Eye');
+});
+
 test('Every chosen task gets its own unstimulated reference, including the correct visual field', () => {
   for (const sc of SCENARIOS) {
     const sim = initial(sc);

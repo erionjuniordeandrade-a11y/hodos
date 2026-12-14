@@ -2,6 +2,7 @@
 // consumes the case RNG, edits a score, or infers the cause of a signal change.
 import { createTrialPrompt, generatePatientResponse, getDulipTaskById } from './sim_dulip.js';
 import { gradedMappingBlock } from './sim_fsm_state.js';
+import { isExcludedTrial } from './sim_dulip_responses.js';
 
 export const REHEARSAL_PHASES = Object.freeze([
   'off', 'timeout', 'awake', 'contact', 'waiting', 'response', 'reference',
@@ -29,10 +30,14 @@ export function sampleTrial(flow, sim) {
   const observed = generatePatientResponse({ taskId, trial, rng: () => 0.5 });
   const spoken = {
     finger_tapping: '', line_bisection: 'Right here.', pptt_semantic: '',
-    double_task: trial.expectedResponse.match(/"([^"]+)"/)?.[1],
+    double_task: trial.expectedResponse,
   };
   return {
     trial, taskId, attempts: flow.attempt + 1,
+    observation: flow.phase === 'response' && flow.heard ? {
+      lineBisectionOffsetPct: observed.neglectOffsetPct,
+      pointedChoice: trial.correctChoice,
+    } : null,
     response: !flow.heard ? '“I missed that. Can you say it again?”'
       : taskId === 'double_task' ? `Steady arm movement. “${spoken.double_task}.”` : observed.blindDisplayText,
     speech: flow.heard ? (spoken[taskId] ?? observed.speechText) : 'I missed that. Can you say it again?',
@@ -53,7 +58,7 @@ export function readback(sim) {
 // Match handleClassifyResponse. An AD-contaminated trial must never block closure.
 export function needsCall(sim) {
   const last = sim.lastStimulation;
-  return Boolean(last && !last.classified && !last.invalidatedByAd && !last.afterdischargeTriggered);
+  return Boolean(last && !last.classified && !isExcludedTrial(last));
 }
 
 export function teamCall(sim) {

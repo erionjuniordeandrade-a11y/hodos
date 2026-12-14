@@ -1,6 +1,7 @@
 // FSM handlers for stimulation delivery and response window completion. Zero DOM deps.
 
 import { normalizeHfIsiMs } from './sim_neurophys_core.js';
+import { isExcludedTrial } from './sim_dulip_responses.js';
 import { normalizePoint3 } from './sim_spatial.js';
 import {
   DEFICIT_TYPES,
@@ -66,6 +67,7 @@ export function handleStartStimulation(state, action, spatialIndex) {
   }
   const pendingStimulation = {
     point3,
+    corticalContact: action.corticalContact !== false,
     durationSec,
     surface,
     gyrusId: action.gyrusId ?? null,
@@ -162,6 +164,7 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
       deficitType: result.deficitType,
       trueDeficit,
       hitTractId: result.hitTractId,
+      corticalSiteId: result.corticalSiteId,
       hitFraction: result.hitFraction,
       falseNegative: Boolean(result.falseNegative),
       afterdischargeTriggered: result.afterdischargeTriggered,
@@ -256,7 +259,9 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
     deficitTriggered: result.deficitTriggered,
     afterdischargeTriggered: Boolean(result.afterdischargeTriggered),
     invalidatedByAd: Boolean(result.invalidatedByAd),
+    seizureTriggered: Boolean(result.seizureTriggered),
     tractId: result.hitTractId ?? result.falseNegative?.tractId ?? null,
+    corticalSiteId: result.corticalSiteId,
     falseNegative: Boolean(result.falseNegative),
     classified: false,
   };
@@ -302,7 +307,9 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
   } else if (result.afterdischargeTriggered) {
     summary = `ECoG AFTERDISCHARGE detected after ${effectiveDuration.toFixed(1)}s at ${result.amplitudeMa.toFixed(1)} mA (irritability ${Math.round(nextIrritability)}%).`;
   } else if (result.deficitTriggered) {
-    summary = `Positive ${result.mode === 'taniguchi_hf' ? 'MEP' : 'DES'} response: ${result.deficitType} (${result.hitTractId}, ${result.amplitudeMa.toFixed(1)} mA).`;
+    const source = [result.hitTractId, result.corticalSiteId && `cortical site ${result.corticalSiteId}`]
+      .filter(Boolean).join(' + ');
+    summary = `Positive ${result.mode === 'taniguchi_hf' ? 'MEP' : 'DES'} response: ${result.deficitType} (${source}, ${result.amplitudeMa.toFixed(1)} mA).`;
   } else {
     const modeLabel = result.mode === 'taniguchi_hf' ? 'High-frequency train' : 'Penfield 60 Hz';
     summary = `Silent stimulation (${modeLabel}, ${result.amplitudeMa.toFixed(1)} mA, ${effectiveDuration.toFixed(1)}s, task: ${result.activeTaskId ?? 'none'}).`;
@@ -327,6 +334,8 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
       deficitType: result.deficitType,
       trueDeficit,
       hitTractId: result.hitTractId,
+      corticalSiteId: result.corticalSiteId,
+      activeTaskId: result.activeTaskId,
       falseNegative: Boolean(result.falseNegative),
       afterdischargeTriggered: result.afterdischargeTriggered,
       invalidatedByAd: Boolean(result.invalidatedByAd),
@@ -421,7 +430,7 @@ export function handlePlaceTag(state, action) {
       : 'Complete Pre-Op Battery before placing sterile tags.';
     return reject(state, 'TAG_REJECTED', 'not_in_active_surgical_stage', { stage: state.stage, message });
   }
-  if (state.simState === 'AFTERDISCHARGE' || state.lastStimulation?.afterdischargeTriggered === true) {
+  if (state.simState === 'AFTERDISCHARGE' || isExcludedTrial(state.lastStimulation)) {
     return reject(state, 'TAG_BLOCKED_AD', 'invalid_during_afterdischarge', {
       message: 'Afterdischarges can spread beyond the stimulation site. This response cannot be logged as a sterile tag.',
     });

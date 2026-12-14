@@ -1,5 +1,6 @@
 // Quiet grouped blind-call chips and one-click site marking.
 import { DEFICIT_CLASSIFICATION_OPTIONS } from './sim_dulip.js';
+import { isExcludedTrial } from './sim_dulip_responses.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -116,7 +117,8 @@ export function createDeficitClassifier({ dispatch, onSuggestTagLabel, onDropTag
       classifiedId = null;
       suggestedTagLabel = '';
     }
-    const awaiting = Boolean(stimulation && !stimulation.classified);
+    const available = active && stimulation && state.simState !== 'STIMULATING' && !isExcludedTrial(stimulation);
+    const awaiting = Boolean(available && !stimulation.classified);
     const hasSite = Boolean(stimulation?.point3?.length === 3);
     const alreadyTagged = hasSite && state.tags.some((tag) =>
       tag.point3?.length === 3 && tag.point3.every((value, index) => Math.abs(value - stimulation.point3[index]) < 0.05),
@@ -125,7 +127,7 @@ export function createDeficitClassifier({ dispatch, onSuggestTagLabel, onDropTag
       classifiedId = stimulation.classifiedDeficit;
       suggestedTagLabel ||= DEFICIT_TAG_SUGGESTIONS[stimulation.classifiedDeficit] || '';
     }
-    root.hidden = !active || !stimulation || (!awaiting && alreadyTagged);
+    root.hidden = !available || (!awaiting && alreadyTagged);
     root.dataset.awaiting = String(awaiting);
     if (prompt) {
       prompt.textContent = awaiting
@@ -154,7 +156,7 @@ export function createDeficitClassifier({ dispatch, onSuggestTagLabel, onDropTag
   function handleShortcut(event) {
     const active = latestState?.stage === 'CORTICAL_MAPPING' || latestState?.stage === 'SUBCORTICAL_RESECTION';
     const tag = document.activeElement?.tagName;
-    if (!active || !latestState?.lastStimulation || latestState.lastStimulation.classified
+    if (!active || root.hidden || root.dataset.awaiting !== 'true'
       || event.metaKey || event.ctrlKey || event.altKey
       || tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA'
       || document.activeElement?.isContentEditable) return false;

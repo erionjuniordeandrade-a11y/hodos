@@ -7,6 +7,8 @@ import {
 } from './sim_dulip.js';
 import { createDeficitClassifier, renderSterileTags, DEFICIT_OPTION_BY_ID, DEFICIT_TAG_SUGGESTIONS } from './sim_ui_classifier.js';
 import { createLivePatientSpeech, renderDulipStimulusVisual } from './sim_ui_stimulus.js';
+import { updateMovement } from './sim_task_visuals.js';
+import { observeTask } from './sim_dulip_responses.js';
 
 export { DEFICIT_OPTION_BY_ID } from './sim_ui_classifier.js';
 export { DEFICIT_TAG_SUGGESTIONS } from './sim_ui_classifier.js';
@@ -51,7 +53,7 @@ export function createPatientController({
   let currentTrialIndex = 0;
   let currentTrial = null;
   let pendingAdvance = null;
-  let lastLineBisectionOffsetPct = 0;
+  let trialFeedback = null;
   let lastDiagnosticHint = '';
   let feedEntries = [];
   let lastPatientResponse = null;
@@ -145,14 +147,24 @@ export function createPatientController({
     renderDulipStimulusVisual(stimulusVisual, {
       trial: currentTrial,
       state,
-      lineBisectionOffsetPct: lastLineBisectionOffsetPct,
+      observation: trialFeedback?.trial === currentTrial ? trialFeedback : null,
       motorBeatPhase,
     });
   }
 
   function previewStimulation(result, state) {
     advanceTrialIfPending(state);
-    if (currentTrial) liveSpeech.interrupt(currentTrial, pacingSec, result);
+    if (!currentTrial) return;
+    // The preceding call or console adjustment can leave the patient offscreen.
+    // Move the drawer only, so the cortical contact stays under the pointer.
+    const drawer = $('simClinicalDrawer');
+    if (drawer.scrollTop && stimulusVisual.getBoundingClientRect().top < drawer.getBoundingClientRect().top) {
+      drawer.scrollTop = 0;
+    }
+    trialFeedback = observeTask(currentTrial, result, state.fatigue / 100, responseRng);
+    if (trialFeedback.invalid) return liveSpeech.reset();
+    trialFeedback.onset = motorBeatPhase;
+    liveSpeech.interrupt(currentTrial, pacingSec, result);
   }
 
   function handleStimulationResult(res, nextState) {
@@ -161,30 +173,44 @@ export function createPatientController({
 
     const taskId = res.activeTaskId || nextState.activeTaskId || 'do80_naming';
     const trial = currentTrial || createTrialPrompt(taskId, currentTrialIndex);
+    trialFeedback = observeTask(trial, res, nextState.fatigue / 100, responseRng, trialFeedback);
+    if (trialFeedback.invalid) {
+      liveSpeech.reset();
+      lastDiagnosticHint = '';
+      const text = 'Trial interrupted. No reliable task response.';
+      appendFeedEntry(nextState, {
+        patient: true, kind: 'event', meta: 'Trial excluded', text,
+        statusLabel: 'Excluded', statusKind: 'hesitation',
+      });
+      return text;
+    }
     const mep = res.mepReadout;
     const mepPos = Boolean(mep?.mepTriggered ?? mep?.positive);
     const timeLockedMep = mepPos && Number.isFinite(mep.latencyMs);
-    const resp = generatePatientResponse({
+    const resp = trialFeedback.line ?? generatePatientResponse({
       taskId,
       trial,
-      deficitType: res.deficitTriggered && !timeLockedMep ? res.deficitType : null,
+      deficitType: res.deficitTriggered ? res.deficitType : null,
       fatigue: nextState.fatigue / 100,
-      isFalseNegative: Boolean(res.falseNegative),
+      isFalseNegative: Boolean(res.falseNegative) && !timeLockedMep,
       rng: responseRng,
     });
-    const clinicalNote = res.falseNegative?.clinicalNote ?? mep?.polarityCaution;
+    const corticalNote = res.corticalSiteId && !res.hitTractId
+      ? res.falseNegative?.reason ?? (res.probabilisticMiss
+        ? 'The simulated cortical response can vary between trials.'
+        : res.symptom)
+      : null;
+    const clinicalNote = corticalNote ?? res.falseNegative?.clinicalNote ?? mep?.polarityCaution;
     lastDiagnosticHint = clinicalNote || (timeLockedMep ? 'Stimulus-locked motor response on EMG.' : resp.diagnosticHint) || '';
     const interruption = liveSpeech.finish(res);
     const observation = interruption
-      ? `${interruption.text} ${interruption.recovery}`
+      ? `During stimulation · ${interruption.text}\nAfter release · ${interruption.recovery}`
       : resp.blindDisplayText || resp.text;
     const practiceObservation = lastDiagnosticHint ? `${observation} — ${lastDiagnosticHint}` : observation;
 
-    if (typeof resp.neglectOffsetPct === 'number') {
-      lastLineBisectionOffsetPct = resp.neglectOffsetPct;
-      renderStimulusCard(nextState);
-    }
-    const speech = interruption && trial.stimulusType !== 'motor' ? interruption.recovery : resp.speechText;
+    const speech = interruption
+      ? (['motor_arrest', 'neglect_shift', 'mep_twitch'].includes(interruption.deficitType) ? '' : interruption.recovery)
+      : resp.speechText;
     if (speech && simAudio.isSpeechEnabled()) simAudio.speak(speech);
 
     const modeTag = res.mode === 'taniguchi_hf' ? 'HF To5' : '60 Hz';
@@ -236,6 +262,7 @@ export function createPatientController({
 
     // Hold the picture until the response is called, so the answer never sits beside the next item (QA 2026-12-07).
     pendingAdvance = { taskId };
+    return observation;
   }
 
   function advanceTrialIfPending(state) {
@@ -299,6 +326,11 @@ export function createPatientController({
 
   function render(state) {
     latestState = state;
+    // An excluded trial has no classification. Restore the prompt on recovery.
+    if (trialFeedback?.invalid && state.simState === 'IDLE') {
+      trialFeedback = null;
+      pacingSec = 0;
+    }
     patientPanel.hidden = state.stage !== 'CORTICAL_MAPPING' && state.stage !== 'SUBCORTICAL_RESECTION';
     if (patientPanel.hidden || ['SEIZURE', 'RECOVERY'].includes(state.simState)) liveSpeech.reset();
     if (patientPanel.hidden) return;
@@ -317,12 +349,13 @@ export function createPatientController({
   function tickPacing(dt) {
     const prevPacing = pacingSec;
     pacingSec += dt;
-    motorBeatPhase += dt * 2.5;
+    motorBeatPhase += dt * (currentTrial?.cadenceBpm || 84) / 60;
     if (pacingSec >= 4.0) {
       pacingSec -= 4.0;
       if (!simAudio.isMuted()) simAudio.playPacingTick(true);
     }
-    if (!pendingAdvance && currentTrial && !['SEIZURE', 'RECOVERY'].includes(latestState?.simState)) {
+    if (!pendingAdvance && currentTrial && !(trialFeedback?.trial === currentTrial && trialFeedback.invalid)
+      && !['SEIZURE', 'RECOVERY'].includes(latestState?.simState)) {
       liveSpeech.frame(currentTrial, pacingSec, pacingSec < prevPacing);
     }
     pacingBarFill.value = Math.min(100, (pacingSec / 4.0) * 100);
@@ -330,10 +363,7 @@ export function createPatientController({
     pacingBarFill.dataset.over = pacingSec > 3.5 ? 'true' : 'false';
     pacingLabel.textContent = `${pacingSec.toFixed(1)} / 4.0 s`;
     if (currentTrial?.stimulusType === 'motor') {
-      const beat = Math.floor(motorBeatPhase) % 4;
-      stimulusVisual.querySelectorAll('.stim-motor-dot').forEach((d, i) => {
-        d.dataset.beat = String(i === beat);
-      });
+      updateMovement(stimulusVisual, currentTrial, motorBeatPhase, trialFeedback?.onset);
     }
   }
 
@@ -341,7 +371,7 @@ export function createPatientController({
     liveSpeech.reset();
     currentTrialIndex = 0; pendingAdvance = null;
     currentTrial = null;
-    lastLineBisectionOffsetPct = 0;
+    trialFeedback = null;
     lastDiagnosticHint = '';
     feedEntries = [];
     lastPatientResponse = null;
@@ -397,7 +427,7 @@ export function createPatientController({
     reset,
     resetTrial: (state) => {
       currentTrialIndex = 0; pendingAdvance = null;
-      lastLineBisectionOffsetPct = 0;
+      trialFeedback = null;
       lastDiagnosticHint = '';
       if (classifierFeedback) classifierFeedback.hidden = true;
       loadCurrentTrial(state);

@@ -2,6 +2,7 @@
 // Hodos Awake Craniotomy Mapping Simulator.
 
 import { CANONICAL_CASE_SPECS } from './sim_scenarios_cases.js';
+import { CORTICAL_TASK_SITES } from './sim_cortical_sites.js';
 
 export const SCENARIO_SCHEMA_VERSION = 1;
 
@@ -103,6 +104,9 @@ function buildScenario(spec) {
     visual_field_target_quadrant: spec.visual_field_target_quadrant ?? null,
     clinical_vignette: spec.clinical_vignette,
     learning_objectives: Object.freeze([...spec.learning_objectives]),
+    corticalTaskSites: Object.freeze((CORTICAL_TASK_SITES[spec.id] ?? []).map(site =>
+      freezeSite({ ...site, responses: Object.freeze({ ...site.responses }) })
+    )),
     tumor_mesh: Object.freeze({
       center: Object.freeze([...spec.tumorCenter]),
       radiusMm: spec.tumorRadiusMm ?? 12,
@@ -194,6 +198,24 @@ export function validateScenario(scenario) {
         if (v.zone === 'infiltration') hasInf = true;
       }
       if (!hasCore || !hasInf) errors.push('tumor_mesh.voxels must contain both core and infiltration zones');
+    }
+  }
+
+  const sites = scenario.corticalTaskSites ?? [];
+  if (!Array.isArray(sites)) {
+    errors.push('corticalTaskSites must be an array');
+  } else {
+    const ids = new Set();
+    for (const site of sites) {
+      if (!site?.id || ids.has(site.id) || !isVec3(site.point)) {
+        errors.push('Cortical task sites require unique IDs and finite coordinates');
+        continue;
+      }
+      ids.add(site.id);
+      const responses = Object.entries(site.responses ?? {});
+      if (!responses.length || responses.some(([task, deficit]) =>
+        !scenario.recommended_tasks?.includes(task) || !VALID_DEFICIT_TYPES.includes(deficit)
+      )) errors.push(`Invalid cortical response for ${site.id}`);
     }
   }
 

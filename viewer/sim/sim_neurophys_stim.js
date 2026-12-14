@@ -25,6 +25,8 @@ import {
   isMotorCstTract,
   minFractionForTract,
   isTaskValidForTract,
+  CORTICAL_TASK_THRESHOLD_MA,
+  matchCorticalTask,
   findMatchingSiteKey,
   countRecentRepeatHits,
   resolveGyrusId,
@@ -102,6 +104,7 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
       symptom: 'Focal motor/language seizure triggered by stimulating through active afterdischarges!',
       responseStatus: 'seizure',
       hitTractId: null,
+      corticalSiteId: null,
       hitFraction: 0,
       hitMinDistanceMm: Infinity,
       mepReadout: null,
@@ -121,6 +124,7 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
   let intersectedTracts = {};
   let mepReadout = null;
   let hitTractId = null;
+  let corticalSiteId = null;
   let hitFraction = 0;
   let hitMinDistanceMm = Infinity;
   let deficitTriggered = false;
@@ -133,6 +137,12 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
   let matchedTractThresholdMa = null;
 
   const effectiveSpreadRadiusMm = isHf ? null : bipolarSpreadMm(amplitudeMa, pulseWidthUs);
+  const taskSites = surface === 'cortical' && stimEvent.corticalContact !== false && mode === 'penfield_60hz'
+    ? scenario.corticalTaskSites : null;
+  const contact = taskSites?.length
+    ? matchCorticalTask(taskSites, point3, activeTaskId, effectiveSpreadRadiusMm)
+    : null;
+  const belowTaskRange = Boolean(contact?.deficit) && effectiveAmpMa < CORTICAL_TASK_THRESHOLD_MA;
 
   if (isHf) {
     const { hit, elapsedMs } = queryHfMotor(spatialIndex, spatialQueryPoint, scenario);
@@ -196,11 +206,37 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
     });
 
     const chosen = candidateEntries[0] ?? null;
-    if (chosen) {
+    // An overlapping tract still contributes to the existing complication model.
+    matchedTractThresholdMa = chosen?.thresholdMa ?? null;
+    const patch = effectiveAmpMa >= CORTICAL_TASK_THRESHOLD_MA ? contact : null;
+    // Preserve the type, reproducibility and provenance of an existing
+    // task-valid tract response. Never take a second roll on a missed trial.
+    if (patch && (patch.deficit || !chosen?.taskValid)) corticalSiteId = patch.site.id;
+    if (patch && !chosen?.taskValid) {
+      if (patch.deficit) {
+        reproducibilityProb = patch.probability;
+        const roll = nextRandom(rngState);
+        rngState = roll.rngState;
+        if (roll.value < reproducibilityProb) {
+          deficitTriggered = true;
+          deficitType = patch.deficit;
+          responseStatus = deficitType;
+          symptom = `Simulated cortical response · ${patch.deficit.replaceAll('_', ' ')}`;
+        } else {
+          probabilisticMiss = true;
+        }
+      } else {
+        const validTasks = Object.keys(patch.site.responses);
+        falseNegative = {
+          timeSec: currentTimeSec, point3, surface, amplitudeMa, corticalSiteId,
+          activeTaskId, validTasks,
+          reason: `This simulated ${corticalSiteId} site is sensitive to ${validTasks.map(taskLabel).join(' or ')}. The active task was ${taskLabel(activeTaskId)}.`,
+        };
+      }
+    } else if (chosen) {
       hitTractId = chosen.tractId;
       hitFraction = chosen.hit.fraction;
       hitMinDistanceMm = chosen.hit.minDistanceMm;
-      matchedTractThresholdMa = chosen.thresholdMa;
 
       if (!chosen.taskValid) {
         // Rule (d): Wrong DuLIP task -> Silent clinical response + False Negative audit record
@@ -327,7 +363,8 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
   const prevSite = state.siteTrials?.[siteKey];
   const prevRecent = Array.isArray(prevSite?.recentOutcomes) ? prevSite.recentOutcomes : [];
   // A wrong-modality trial or zero-current check cannot validate a site.
-  const skipSiteTrial = invalidatedByAd || (isHf && (amplitudeMa <= 0 || Boolean(falseNegative)));
+  const skipSiteTrial = invalidatedByAd || amplitudeMa <= 0 || belowTaskRange || (isHf && Boolean(falseNegative))
+    || Boolean(falseNegative?.corticalSiteId);
   const nextRecent = skipSiteTrial ? prevRecent : [...prevRecent, Boolean(deficitTriggered)].slice(-3);
   const recentPositives = nextRecent.filter(Boolean).length;
   const totalTrials = (prevSite?.totalTrials ?? 0) + (skipSiteTrial ? 0 : 1);
@@ -341,6 +378,7 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
         siteKey,
         center: prevSite?.center ?? point3,
         tractId: deficitTriggered ? hitTractId : (prevSite?.tractId ?? hitTractId ?? null),
+        corticalSiteId: deficitTriggered ? corticalSiteId : (prevSite?.corticalSiteId ?? null),
         deficitType: deficitTriggered ? deficitType : (prevSite?.deficitType ?? null),
         totalTrials,
         positiveTrials,
@@ -353,7 +391,7 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
   let taskAppropriate = true;
   if (falseNegative) {
     taskAppropriate = false;
-  } else if (mode === 'penfield_60hz' && spatialIndex) {
+  } else if (!corticalSiteId && mode === 'penfield_60hz' && spatialIndex) {
     const nearby = spatialIndex.queryAllDistances(spatialQueryPoint, 10);
     const nearbyTracked = nearby.filter((n) => {
       const cfg = tractThresholds[n.tractId];
@@ -369,7 +407,8 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
   const inSurgicalCorridor = tumorCenter
     ? dist3(normalizePoint3(tumorCenter), point3) <= tumorRadius + 18
     : true;
-  const meaningfulNegative = amplitudeMa > 0 && !deficitTriggered && !falseNegative && inSurgicalCorridor && totalTrials <= 2;
+  const meaningfulNegative = amplitudeMa > 0 && !deficitTriggered && !falseNegative && !corticalSiteId && !belowTaskRange
+    && inSurgicalCorridor && totalTrials <= 2;
 
   const nextSimState = afterdischargeTriggered ? 'AFTERDISCHARGE' : 'RESPONSE_WINDOW';
   const trueDeficit = deficitTriggered && DEFICIT_TYPES.includes(deficitType)
@@ -408,6 +447,7 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
     symptom,
     responseStatus,
     hitTractId,
+    corticalSiteId,
     hitFraction: Number(hitFraction.toFixed(4)),
     hitMinDistanceMm: Number.isFinite(hitMinDistanceMm) ? Number(hitMinDistanceMm.toFixed(2)) : Infinity,
     reproducibilityProb: Number(reproducibilityProb.toFixed(3)),

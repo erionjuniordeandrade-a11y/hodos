@@ -41,10 +41,12 @@ export function createEventHandlers({
 
   function handleAcceptedEvent(prevState, nextState, event) {
     const viewport = getViewport();
+    const lastTrial = event.type === 'AWAKE_WINDOW_EXPIRED' && prevState.simState === 'STIMULATING'
+      && event.result?.trueDeficit;
     if (prevState.simState === 'STIMULATING' && nextState.simState !== 'STIMULATING') {
       simAudio.stopStimMonitor();
       consoleUi.releaseEmg();
-      if (event.type !== 'STIMULATION_COMPLETED') patientUi.cancelLiveSpeech();
+      if (event.type !== 'STIMULATION_COMPLETED' && !lastTrial) patientUi.cancelLiveSpeech();
     }
     switch (event.type) {
       case 'BATTERY_SELECTED':
@@ -166,6 +168,7 @@ export function createEventHandlers({
             statusLabel: 'SEIZURE',
             statusKind: 'deficit',
           });
+          patientUi.handleStimulationResult(res, nextState);
           announce('Focal seizure triggered. Ten minutes lost from awake window.');
           break;
         }
@@ -277,7 +280,8 @@ export function createEventHandlers({
           }
         }
         if (nextState.stage === 'DEBRIEF' && prevState.stage !== 'DEBRIEF') {
-          debriefUi.enterDebrief(nextState);
+          const observation = lastTrial ? patientUi.handleStimulationResult(event.result, nextState) : null;
+          debriefUi.enterDebrief(nextState, observation);
           viewport?.setReplayFrame(null);
           viewport?.setBrainShift(nextState.brainShift?.vectorMm || [0, 0, 0]);
           viewport?.setDebriefReveal(true, nextState.tractDamage);

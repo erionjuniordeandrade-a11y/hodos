@@ -2,6 +2,7 @@
 // Task Appropriateness, Complication Management, and Blind Diagnostic Accuracy.
 // Pure browser-native ESM; zero DOM dependencies.
 
+import { isExcludedTrial } from './sim_dulip_responses.js';
 import {
   CRITICAL_TRANSECTION_LIMIT,
   SEIZURE_TIME_PENALTY_SEC,
@@ -84,8 +85,8 @@ export function computeDebriefScore(state) {
   const totalStimulations = stimHistory.length;
   const siteTrials = Object.values(state.siteTrials ?? {});
   const confirmedSites = siteTrials.filter((s) => s.confirmed).length;
-  const positiveHits = stimHistory.filter((s) => s.deficitTriggered && !s.invalidatedByAd && !s.afterdischargeTriggered).length;
-  const meaningfulNegatives = stimHistory.filter((s) => s.meaningfulNegative && !s.invalidatedByAd && !s.afterdischargeTriggered).length;
+  const positiveHits = stimHistory.filter((s) => s.deficitTriggered && !isExcludedTrial(s)).length;
+  const meaningfulNegatives = stimHistory.filter((s) => s.meaningfulNegative && !isExcludedTrial(s)).length;
   const tagsPlaced = (state.tags ?? []).length;
 
   let redundantStimulations = 0;
@@ -184,7 +185,7 @@ export function computeDebriefScore(state) {
   const rawClassifications = Array.isArray(state.classifications) ? state.classifications : [];
   const classifications = rawClassifications.filter((c) => {
     const stim = Number.isInteger(c.stimIndex) ? stimHistory[c.stimIndex] : null;
-    return !(stim && (stim.invalidatedByAd || stim.afterdischargeTriggered));
+    return !isExcludedTrial(stim);
   });
   const positiveValidTrials = positiveHits;
   const diagTotal = classifications.length;

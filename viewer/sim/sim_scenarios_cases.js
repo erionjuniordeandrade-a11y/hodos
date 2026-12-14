@@ -1,6 +1,3 @@
-// Four canonical awake-mapping clinical case specifications grounded in real MNI Z-up
-// coordinates verified against viewer/atlas/tracts.json + tracts.bin.
-
 export const CANONICAL_CASE_SPECS = [
   {
     id: 'left-insular-opercular',
