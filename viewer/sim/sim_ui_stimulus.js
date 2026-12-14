@@ -16,6 +16,10 @@ export function renderDulipStimulusVisual(container, {
   container.replaceChildren();
   const t = trial;
   const { result, lineBisectionOffsetPct, onset } = observation ?? {};
+  if (observation?.invalid) {
+    container.textContent = 'Trial interrupted';
+    return;
+  }
 
   if (t.stimulusType === 'object') {
     const carrier = document.createElement('p');
@@ -54,14 +58,11 @@ export function renderDulipStimulusVisual(container, {
     cue.append(taskPicture(t.cue));
     const pair = document.createElement('div');
     pair.className = 'stim-pptt-pair';
-    const choice = result && !result.invalidatedByAd && !result.seizureTriggered
-      ? (result.deficitType === 'semantic_paraphasia' ? t.wrongChoice : t.correctChoice)
-      : observation?.pointedChoice;
     for (const ch of t.choices || []) {
       const box = document.createElement('div');
       box.className = 'stim-pptt-choice';
       box.append(taskPicture(ch));
-      if (ch === choice) {
+      if (ch === observation?.pointedChoice) {
         box.dataset.pointed = 'true';
         box.append('Patient choice');
       }

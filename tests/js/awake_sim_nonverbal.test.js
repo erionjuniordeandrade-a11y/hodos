@@ -5,7 +5,7 @@ import { evaluateStimulation } from '../../viewer/sim/sim_neurophys.js';
 import { getScenarioById } from '../../viewer/sim/sim_scenarios.js';
 import { getEmgRecruitment } from '../../viewer/sim/sim_emg.js';
 import { createTrialPrompt } from '../../viewer/sim/sim_dulip.js';
-import { buildPatientResponse, createLiveUtterance, previewLiveInterruption } from '../../viewer/sim/sim_dulip_responses.js';
+import { buildPatientResponse, createLiveUtterance, observeTask, previewLiveInterruption } from '../../viewer/sim/sim_dulip_responses.js';
 import { fullSpatialIndex } from './awake_sim_test_helpers.js';
 
 const sma = getScenarioById('left-sma-frontal');
@@ -15,6 +15,52 @@ const frontal = getScenarioById('left-insular-opercular');
 const arm = [-16.5, 2.9, 66.8];
 const parietal = [52.6, -48.7, 41.7];
 const semantic = [-58.8, -45.4, -9.4];
+
+test('invalid trials cannot preview a task-specific movement or speech interruption', () => {
+  for (const [sc, point, task] of [[sma, arm, 'finger_tapping'], [frontal, [-52.4, 16.3, 13.3], 'counting'],
+    [right, parietal, 'double_task'], [temporal, semantic, 'pptt_semantic']]) {
+    const trial = createTrialPrompt(task, 0);
+    const res = fire(sc, point, task, { durationSec: 9 });
+    assert.ok(res.deficitTriggered && res.invalidatedByAd);
+    assert.equal(previewLiveInterruption(trial, res, ''), null);
+    const feedback = observeTask(trial, res);
+    assert.equal(feedback.invalid, true);
+    assert.equal(feedback.result, undefined);
+    assert.equal(feedback.pointedChoice, undefined);
+  }
+});
+
+test('a held line trial keeps one mark only if its final result is still valid', () => {
+  const trial = createTrialPrompt('line_bisection', 0);
+  const preview = fire(right, parietal, trial.taskId, { durationSec: 0.5 });
+  const short = fire(right, parietal, trial.taskId, { durationSec: 2 });
+  const held = fire(right, parietal, trial.taskId, { durationSec: 9 });
+  const first = observeTask(trial, preview, 0, () => 0.3);
+  assert.ok(first.lineBisectionOffsetPct > 15);
+  const valid = observeTask(trial, short, 0, () => assert.fail('mark changed'), first);
+  assert.equal(valid.line, first.line);
+  assert.ok(held.invalidatedByAd);
+  for (const result of [held, { ...short, seizureTriggered: true }]) {
+    const invalid = observeTask(trial, result, 0, Math.random, first);
+    assert.equal(invalid.invalid, true);
+    assert.equal(invalid.line, undefined);
+    assert.equal(invalid.lineBisectionOffsetPct, undefined);
+  }
+});
+
+test('a concurrent motor response overrides an HF task miss on line and picture cards', () => {
+  for (const task of ['line_bisection', 'pptt_semantic']) {
+    const trial = createTrialPrompt(task, 0);
+    const motor = fire(sma, [-26.9, -26.2, 54], task, { mode: 'taniguchi_hf' });
+    assert.ok(motor.mepReadout.mepTriggered);
+    const result = { ...motor, falseNegative: { reason: 'hf_mode_misses_language' } };
+    const feedback = observeTask(trial, result);
+    assert.match(previewLiveInterruption(trial, result, '').text, /hand jerks/);
+    assert.equal(feedback.line, undefined);
+    assert.equal(feedback.lineBisectionOffsetPct, undefined);
+    assert.equal(feedback.pointedChoice, undefined);
+  }
+});
 
 test('fatigue does not turn a pointing or movement task into a spoken description', () => {
   for (const task of ['finger_tapping', 'pptt_semantic', 'line_bisection']) {

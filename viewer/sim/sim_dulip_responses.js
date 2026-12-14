@@ -251,8 +251,34 @@ export function createLiveUtterance(trial) {
   };
 }
 
+function invalidTrial(result) {
+  return Boolean(result.invalidatedByAd || result.afterdischargeTriggered || result.seizureTriggered);
+}
+
+// Use the same observation for the task card and patient feed. A held pulse
+// can change the result between its provisional preview and release.
+export function observeTask(trial, result, fatigue = 0, rng = Math.random, previous = null) {
+  if (invalidTrial(result)) return { trial, invalid: true };
+  const feedback = { trial, result };
+  if (result.mepReadout?.mepTriggered) return feedback;
+  if (trial.taskId === 'pptt_semantic') {
+    feedback.pointedChoice = result.deficitType === 'semantic_paraphasia' && !result.falseNegative
+      ? trial.wrongChoice : trial.correctChoice;
+  }
+  if (trial.taskId === 'line_bisection') {
+    const same = previous?.trial === trial && previous.line &&
+      previous.result.deficitType === result.deficitType &&
+      Boolean(previous.result.falseNegative) === Boolean(result.falseNegative);
+    feedback.line = same ? previous.line : buildPatientResponse({
+      prompt: trial, deficitType: result.deficitType, isFalseNegative: Boolean(result.falseNegative), fatigue, rng,
+    });
+    feedback.lineBisectionOffsetPct = feedback.line.neglectOffsetPct;
+  }
+  return feedback;
+}
+
 export function previewLiveInterruption(trial, result, spoken) {
-  if (!result?.deficitTriggered || result.activeTaskId !== trial.taskId) return null;
+  if (!result?.deficitTriggered || invalidTrial(result) || result.activeTaskId !== trial.taskId) return null;
   const { deficitType } = result;
   if (deficitType === 'mep_twitch' && result.mepReadout?.mepTriggered) {
     const part = motorPart(result.mepReadout);

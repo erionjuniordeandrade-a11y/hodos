@@ -8,6 +8,7 @@ import {
 import { createDeficitClassifier, renderSterileTags, DEFICIT_OPTION_BY_ID, DEFICIT_TAG_SUGGESTIONS } from './sim_ui_classifier.js';
 import { createLivePatientSpeech, renderDulipStimulusVisual } from './sim_ui_stimulus.js';
 import { updateMovement } from './sim_task_visuals.js';
+import { observeTask } from './sim_dulip_responses.js';
 
 export { DEFICIT_OPTION_BY_ID } from './sim_ui_classifier.js';
 export { DEFICIT_TAG_SUGGESTIONS } from './sim_ui_classifier.js';
@@ -160,14 +161,9 @@ export function createPatientController({
     if (drawer.scrollTop && stimulusVisual.getBoundingClientRect().top < drawer.getBoundingClientRect().top) {
       drawer.scrollTop = 0;
     }
-    // Draw the same mark during the pulse and while the learner makes a call.
-    const line = currentTrial.taskId === 'line_bisection' && !result.invalidatedByAd && !result.seizureTriggered
-      ? generatePatientResponse({
-          taskId: currentTrial.taskId, trial: currentTrial, deficitType: result.deficitType,
-          fatigue: state.fatigue / 100, isFalseNegative: Boolean(result.falseNegative), rng: responseRng,
-        })
-      : null;
-    trialFeedback = { trial: currentTrial, result, onset: motorBeatPhase, line, lineBisectionOffsetPct: line?.neglectOffsetPct };
+    trialFeedback = observeTask(currentTrial, result, state.fatigue / 100, responseRng);
+    if (trialFeedback.invalid) return liveSpeech.reset();
+    trialFeedback.onset = motorBeatPhase;
     liveSpeech.interrupt(currentTrial, pacingSec, result);
   }
 
@@ -177,11 +173,21 @@ export function createPatientController({
 
     const taskId = res.activeTaskId || nextState.activeTaskId || 'do80_naming';
     const trial = currentTrial || createTrialPrompt(taskId, currentTrialIndex);
+    trialFeedback = observeTask(trial, res, nextState.fatigue / 100, responseRng, trialFeedback);
+    if (trialFeedback.invalid) {
+      liveSpeech.reset();
+      lastDiagnosticHint = '';
+      const text = 'Trial interrupted. No reliable task response.';
+      appendFeedEntry(nextState, {
+        patient: true, kind: 'event', meta: 'Trial excluded', text,
+        statusLabel: 'Excluded', statusKind: 'hesitation',
+      });
+      return text;
+    }
     const mep = res.mepReadout;
     const mepPos = Boolean(mep?.mepTriggered ?? mep?.positive);
     const timeLockedMep = mepPos && Number.isFinite(mep.latencyMs);
-    const line = trialFeedback?.trial === trial ? trialFeedback.line : null;
-    const resp = line ?? generatePatientResponse({
+    const resp = trialFeedback.line ?? generatePatientResponse({
       taskId,
       trial,
       deficitType: res.deficitTriggered ? res.deficitType : null,
@@ -202,7 +208,6 @@ export function createPatientController({
       : resp.blindDisplayText || resp.text;
     const practiceObservation = lastDiagnosticHint ? `${observation} — ${lastDiagnosticHint}` : observation;
 
-    trialFeedback = { trial, result: res, lineBisectionOffsetPct: res.invalidatedByAd ? null : resp.neglectOffsetPct };
     const speech = interruption
       ? (['motor_arrest', 'neglect_shift', 'mep_twitch'].includes(interruption.deficitType) ? '' : interruption.recovery)
       : resp.speechText;
@@ -321,6 +326,11 @@ export function createPatientController({
 
   function render(state) {
     latestState = state;
+    // An excluded trial has no classification. Restore the prompt on recovery.
+    if (trialFeedback?.invalid && state.simState === 'IDLE') {
+      trialFeedback = null;
+      pacingSec = 0;
+    }
     patientPanel.hidden = state.stage !== 'CORTICAL_MAPPING' && state.stage !== 'SUBCORTICAL_RESECTION';
     if (patientPanel.hidden || ['SEIZURE', 'RECOVERY'].includes(state.simState)) liveSpeech.reset();
     if (patientPanel.hidden) return;
@@ -344,7 +354,8 @@ export function createPatientController({
       pacingSec -= 4.0;
       if (!simAudio.isMuted()) simAudio.playPacingTick(true);
     }
-    if (!pendingAdvance && currentTrial && !['SEIZURE', 'RECOVERY'].includes(latestState?.simState)) {
+    if (!pendingAdvance && currentTrial && !(trialFeedback?.trial === currentTrial && trialFeedback.invalid)
+      && !['SEIZURE', 'RECOVERY'].includes(latestState?.simState)) {
       liveSpeech.frame(currentTrial, pacingSec, pacingSec < prevPacing);
     }
     pacingBarFill.value = Math.min(100, (pacingSec / 4.0) * 100);
