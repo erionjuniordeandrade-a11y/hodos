@@ -54,16 +54,16 @@ export function renderDulipStimulusVisual(container, {
     cue.append(taskPicture(t.cue));
     const pair = document.createElement('div');
     pair.className = 'stim-pptt-pair';
+    const choice = result && !result.invalidatedByAd && !result.seizureTriggered
+      ? (result.deficitType === 'semantic_paraphasia' ? t.wrongChoice : t.correctChoice)
+      : observation?.pointedChoice;
     for (const ch of t.choices || []) {
       const box = document.createElement('div');
       box.className = 'stim-pptt-choice';
       box.append(taskPicture(ch));
-      if (result && !result.invalidatedByAd && !result.seizureTriggered) {
-        const choice = result.deficitType === 'semantic_paraphasia' ? t.wrongChoice : t.correctChoice;
-        if (ch === choice) {
-          box.dataset.pointed = 'true';
-          box.append('Patient choice');
-        }
+      if (ch === choice) {
+        box.dataset.pointed = 'true';
+        box.append('Patient choice');
       }
       pair.appendChild(box);
     }
@@ -165,6 +165,11 @@ export function renderDulipStimulusVisual(container, {
     const sub = document.createElement('p');
     sub.className = 'stim-carrier';
     sub.textContent = t.cognitiveCue || t.pattern;
+    if (state.stage === 'PREOP_BATTERY' && !observation) {
+      if (t.target) container.append(taskPicture(t.target));
+      container.append(sub);
+      return;
+    }
     container.append(movementCue(t, side, active), sub);
     updateMovement(container, t, motorBeatPhase, onset);
     return;

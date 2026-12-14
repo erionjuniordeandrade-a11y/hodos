@@ -33,6 +33,10 @@ export function sampleTrial(flow, sim) {
   };
   return {
     trial, taskId, attempts: flow.attempt + 1,
+    observation: flow.phase === 'response' && flow.heard ? {
+      lineBisectionOffsetPct: observed.neglectOffsetPct,
+      pointedChoice: trial.correctChoice,
+    } : null,
     response: !flow.heard ? '“I missed that. Can you say it again?”'
       : taskId === 'double_task' ? `Steady arm movement. “${spoken.double_task}.”` : observed.blindDisplayText,
     speech: flow.heard ? (spoken[taskId] ?? observed.speechText) : 'I missed that. Can you say it again?',

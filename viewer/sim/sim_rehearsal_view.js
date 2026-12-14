@@ -140,7 +140,7 @@ export function showExchange(flow, sim, formatClock, ready) {
   } else if (trial) {
     const sample = sampleTrial(flow, sim);
     $('orTitle').textContent = `${short(sample.taskId)} · ${flow.samples.length + 1} of ${flow.taskIds.length}`;
-    renderDulipStimulusVisual($('orStimulus'), { trial: sample.trial, state: sim });
+    renderDulipStimulusVisual($('orStimulus'), { trial: sample.trial, state: sim, observation: sample.observation });
     $('orCaption').textContent = `No stimulation · Attempt ${sample.attempts}`;
     say('Neuropsychology', getDulipTaskById(sample.taskId).carrierPhrase);
     if (phase === 'waiting') {

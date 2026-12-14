@@ -116,6 +116,7 @@ async function rehearse(mobile) {
     await choose('Present the first task');
     await choose('Record baseline');
     assert.match(await page.locator('#orFeedback').innerText(), /missed/);
+    if (mobile) assert.equal(await page.locator('#orStimulus .stim-line-mark').count(), 0);
     await choose('Check in and repeat');
     await shot('01b-contact');
     await choose('Present task');
