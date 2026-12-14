@@ -74,10 +74,30 @@ test('responses stay focal, case-specific, task-specific and limited to cortical
   assert.ok(mismatch.falseNegative.corticalSiteId);
   assert.ok(mismatch.falseNegative.validTasks.includes('do80_naming'));
   assert.equal(mismatch.siteTrialUpdate, null);
+  const below = fire(posterior, temporal, 'do80_naming', { amplitudeMa: 1 });
+  assert.equal(below.meaningfulNegative, false);
+  assert.equal(below.siteTrialUpdate, null);
+  assert.equal(fire(posterior, [-54.1, -61, -1.6], 'do80_naming').meaningfulNegative, true);
   const deep = fire(posterior, [-37.5, -35.8, 28.1], 'repetition_phonological',
     { surface: 'subcortical', amplitudeMa: 3 });
   assert.equal(deep.hitTractId, 'AF_L');
   assert.equal(deep.trueDeficit, 'phonological_paraphasia');
+});
+
+test('overlapping cortical observations preserve tract-dependent complications and compatible tasks', () => {
+  const withoutSites = { ...frontal, corticalLanguageSites: [] };
+  const original = fire(withoutSites, operculum, 'counting', { amplitudeMa: 5 });
+  assert.equal(original.hitTractId, 'FAT_L');
+  assert.ok(original.adProbability > 0);
+  const overlap = fire(frontal, operculum, 'counting', { amplitudeMa: 5 });
+  assert.ok(overlap.corticalSiteId);
+  assert.equal(overlap.adProbability, original.adProbability);
+  assert.equal(overlap.afterdischargeTriggered, original.afterdischargeTriggered);
+  assert.equal(overlap.siteTrialUpdate, null);
+  const alternate = fire(frontal, operculum, 'repetition_phonological', { amplitudeMa: 4.5 });
+  assert.equal(alternate.hitTractId, 'AF_L');
+  assert.equal(alternate.trueDeficit, 'phonological_paraphasia');
+  assert.equal(alternate.falseNegative, null);
 });
 
 test('a cortical trial uses the seeded response and afterdischarge rules', () => {

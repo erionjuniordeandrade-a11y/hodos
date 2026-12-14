@@ -25,6 +25,7 @@ import {
   isMotorCstTract,
   minFractionForTract,
   isTaskValidForTract,
+  CORTICAL_LANGUAGE_THRESHOLD_MA,
   matchCorticalLanguage,
   findMatchingSiteKey,
   countRecentRepeatHits,
@@ -136,6 +137,10 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
   let matchedTractThresholdMa = null;
 
   const effectiveSpreadRadiusMm = isHf ? null : bipolarSpreadMm(amplitudeMa, pulseWidthUs);
+  const languageSites = surface === 'cortical' && mode === 'penfield_60hz'
+    ? scenario.corticalLanguageSites : null;
+  const belowLanguageRange = effectiveAmpMa < CORTICAL_LANGUAGE_THRESHOLD_MA
+    && languageSites?.some(site => Object.hasOwn(site.responses, activeTaskId));
 
   if (isHf) {
     const { hit, elapsedMs } = queryHfMotor(spatialIndex, spatialQueryPoint, scenario);
@@ -199,8 +204,10 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
     });
 
     const chosen = candidateEntries[0] ?? null;
-    const patch = surface === 'cortical' && mode === 'penfield_60hz'
-      ? matchCorticalLanguage(scenario, point3, activeTaskId, effectiveAmpMa, effectiveSpreadRadiusMm)
+    // An overlapping tract still contributes to the existing complication model.
+    matchedTractThresholdMa = chosen?.thresholdMa ?? null;
+    const patch = languageSites?.length && effectiveAmpMa >= CORTICAL_LANGUAGE_THRESHOLD_MA
+      ? matchCorticalLanguage(languageSites, point3, activeTaskId, effectiveSpreadRadiusMm)
       : null;
     // Prefer a task-matched cortical observation. A task mismatch must never
     // suppress a compatible tract response or claim a streamline intersection.
@@ -230,7 +237,6 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
       hitTractId = chosen.tractId;
       hitFraction = chosen.hit.fraction;
       hitMinDistanceMm = chosen.hit.minDistanceMm;
-      matchedTractThresholdMa = chosen.thresholdMa;
 
       if (!chosen.taskValid) {
         // Rule (d): Wrong DuLIP task -> Silent clinical response + False Negative audit record
@@ -357,7 +363,7 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
   const prevSite = state.siteTrials?.[siteKey];
   const prevRecent = Array.isArray(prevSite?.recentOutcomes) ? prevSite.recentOutcomes : [];
   // A wrong-modality trial or zero-current check cannot validate a site.
-  const skipSiteTrial = invalidatedByAd || (isHf && (amplitudeMa <= 0 || Boolean(falseNegative)))
+  const skipSiteTrial = invalidatedByAd || belowLanguageRange || (isHf && (amplitudeMa <= 0 || Boolean(falseNegative)))
     || Boolean(falseNegative?.corticalSiteId);
   const nextRecent = skipSiteTrial ? prevRecent : [...prevRecent, Boolean(deficitTriggered)].slice(-3);
   const recentPositives = nextRecent.filter(Boolean).length;
@@ -401,7 +407,7 @@ export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
   const inSurgicalCorridor = tumorCenter
     ? dist3(normalizePoint3(tumorCenter), point3) <= tumorRadius + 18
     : true;
-  const meaningfulNegative = amplitudeMa > 0 && !deficitTriggered && !falseNegative && !corticalSiteId
+  const meaningfulNegative = amplitudeMa > 0 && !deficitTriggered && !falseNegative && !corticalSiteId && !belowLanguageRange
     && inSurgicalCorridor && totalTrials <= 2;
 
   const nextSimState = afterdischargeTriggered ? 'AFTERDISCHARGE' : 'RESPONSE_WINDOW';
