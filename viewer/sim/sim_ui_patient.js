@@ -172,11 +172,16 @@ export function createPatientController({
       isFalseNegative: Boolean(res.falseNegative),
       rng: responseRng,
     });
-    const clinicalNote = res.falseNegative?.clinicalNote ?? mep?.polarityCaution;
+    const corticalNote = res.corticalSiteId
+      ? res.falseNegative?.reason ?? (res.probabilisticMiss
+        ? 'The simulated cortical response can vary between trials.'
+        : res.symptom)
+      : null;
+    const clinicalNote = corticalNote ?? res.falseNegative?.clinicalNote ?? mep?.polarityCaution;
     lastDiagnosticHint = clinicalNote || (timeLockedMep ? 'Stimulus-locked motor response on EMG.' : resp.diagnosticHint) || '';
     const interruption = liveSpeech.finish(res);
     const observation = interruption
-      ? `${interruption.text} ${interruption.recovery}`
+      ? `During stimulation · ${interruption.text}\nAfter release · ${interruption.recovery}`
       : resp.blindDisplayText || resp.text;
     const practiceObservation = lastDiagnosticHint ? `${observation} — ${lastDiagnosticHint}` : observation;
 
@@ -236,6 +241,7 @@ export function createPatientController({
 
     // Hold the picture until the response is called, so the answer never sits beside the next item (QA 2026-12-07).
     pendingAdvance = { taskId };
+    return observation;
   }
 
   function advanceTrialIfPending(state) {

@@ -187,6 +187,24 @@ export function isTaskValidForTract(cfg, taskId) {
   return cfg.validTasks.includes(taskId);
 }
 
+// Fictional low-threshold patches, constrained to cortical contacts. A patch
+// responds when the LF footprint overlaps it. Neither its extent nor its
+// threshold is inferred from the reference tractography or a parcel name.
+export function matchCorticalLanguage(scenario, point3, task, effectiveAmpMa, spreadMm) {
+  if (!scenario.corticalLanguageSites?.length || effectiveAmpMa < 1.5) return null;
+  const reachMm = 3.5 + spreadMm;
+  let best = null;
+  for (const site of scenario.corticalLanguageSites) {
+    const distance = dist3(point3, site.point);
+    if (distance > reachMm) continue;
+    const deficit = Object.hasOwn(site.responses, task) ? site.responses[task] : null;
+    if (best?.deficit && !deficit) continue;
+    if (best && Boolean(deficit) === Boolean(best.deficit) && distance >= best.distance) continue;
+    best = { site, deficit, distance, probability: 0.90 - 0.10 * distance / reachMm };
+  }
+  return best;
+}
+
 export function findMatchingSiteKey(siteTrials, point3) {
   if (siteTrials && typeof siteTrials === 'object') {
     let bestKey = null;

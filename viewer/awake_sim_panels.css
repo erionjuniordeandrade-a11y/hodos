@@ -111,7 +111,7 @@
 .sim-feed-item[data-kind="normal"]{border-left-color:var(--color-dec-association)}
 .sim-feed-item[data-kind="event"]{border-left-color:var(--color-corridor-a)}
 .sim-feed-meta{display:flex;justify-content:space-between;gap:6px;font:0.68rem/1.2 var(--font-outlier);color:var(--color-faint)}
-.sim-feed-text{margin:0;font-size:0.8rem;line-height:1.35;color:var(--color-ink)}
+.sim-feed-text{margin:0;font-size:0.8rem;line-height:1.35;color:var(--color-ink);white-space:pre-line}
 
 .sim-tags-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px;max-height:140px;overflow-y:auto;overscroll-behavior:contain}
 .sim-tags-empty{font-size:0.76rem;color:var(--color-faint);font-style:italic}

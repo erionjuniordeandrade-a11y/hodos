@@ -162,6 +162,7 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
       deficitType: result.deficitType,
       trueDeficit,
       hitTractId: result.hitTractId,
+      corticalSiteId: result.corticalSiteId,
       hitFraction: result.hitFraction,
       falseNegative: Boolean(result.falseNegative),
       afterdischargeTriggered: result.afterdischargeTriggered,
@@ -257,6 +258,7 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
     afterdischargeTriggered: Boolean(result.afterdischargeTriggered),
     invalidatedByAd: Boolean(result.invalidatedByAd),
     tractId: result.hitTractId ?? result.falseNegative?.tractId ?? null,
+    corticalSiteId: result.corticalSiteId,
     falseNegative: Boolean(result.falseNegative),
     classified: false,
   };
@@ -302,7 +304,8 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
   } else if (result.afterdischargeTriggered) {
     summary = `ECoG AFTERDISCHARGE detected after ${effectiveDuration.toFixed(1)}s at ${result.amplitudeMa.toFixed(1)} mA (irritability ${Math.round(nextIrritability)}%).`;
   } else if (result.deficitTriggered) {
-    summary = `Positive ${result.mode === 'taniguchi_hf' ? 'MEP' : 'DES'} response: ${result.deficitType} (${result.hitTractId}, ${result.amplitudeMa.toFixed(1)} mA).`;
+    const source = result.corticalSiteId ? `cortical site ${result.corticalSiteId}` : result.hitTractId;
+    summary = `Positive ${result.mode === 'taniguchi_hf' ? 'MEP' : 'DES'} response: ${result.deficitType} (${source}, ${result.amplitudeMa.toFixed(1)} mA).`;
   } else {
     const modeLabel = result.mode === 'taniguchi_hf' ? 'High-frequency train' : 'Penfield 60 Hz';
     summary = `Silent stimulation (${modeLabel}, ${result.amplitudeMa.toFixed(1)} mA, ${effectiveDuration.toFixed(1)}s, task: ${result.activeTaskId ?? 'none'}).`;
@@ -327,6 +330,8 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
       deficitType: result.deficitType,
       trueDeficit,
       hitTractId: result.hitTractId,
+      corticalSiteId: result.corticalSiteId,
+      activeTaskId: result.activeTaskId,
       falseNegative: Boolean(result.falseNegative),
       afterdischargeTriggered: result.afterdischargeTriggered,
       invalidatedByAd: Boolean(result.invalidatedByAd),

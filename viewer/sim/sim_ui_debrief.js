@@ -24,9 +24,10 @@ export function createDebriefController({
       '<p class="sim-print-watermark">Hodos Awake Mapping Simulator · Educational draft, not a clinical tool · Group HCP1065 reference (not patient navigation)</p>' +
       '<div id="debriefReplayBar" class="sim-replay-bar" aria-label="3D debrief timeline replay"><div class="sim-replay-controls"><button type="button" id="debriefPlayBtn" class="sim-btn-tiny" aria-pressed="false">Play Replay</button><input id="debriefScrubber" type="range" min="0" max="0" step="1" value="0" aria-label="Scrub 3D timeline replay"><output id="debriefReplayStep" class="hud-mono sim-replay-step">0 / 0</output></div><p id="debriefReplayCaption" class="sim-replay-caption">Scrub or press Play to step through 3D stimulation, resection, and ECoG events.</p></div>' +
       '<div class="sim-debrief-hero"><div class="sim-composite-score"><span class="hud-label">Composite Score</span><output id="debriefComposite" class="hud-mono sim-composite-val">0</output><span class="hud-sub">/ 100</span></div><p id="debriefSummary" class="sim-debrief-summary"></p></div>' +
+      '<p id="debriefFinalResponse" class="sim-feed-text" hidden></p>' +
       '<div id="debriefScorecard" class="sim-score-grid" aria-label="Clinical scorecard"></div>' +
       '<div id="debriefDiagnosticScore" class="sim-diag-card" hidden></div>' +
-      '<div id="debriefFalseNegatives" class="sim-fn-box" hidden><h3 class="sim-subhead">False-Negative Mapping Calls</h3><p class="sim-help">Sites where stimulation intersected an eloquent tract while an inappropriate mapping task was active, yielding silent false reassurance.</p><ul id="debriefFnList" class="sim-fn-list"></ul></div>' +
+      '<div id="debriefFalseNegatives" class="sim-fn-box" hidden><h3 class="sim-subhead">False-Negative Mapping Calls</h3><p class="sim-help">The selected task or mode could miss a response at a simulated cortical site or tract.</p><ul id="debriefFnList" class="sim-fn-list"></ul></div>' +
       '<div class="sim-debrief-section"><h3 class="sim-subhead">HCP1065 Tract Integrity (X-Ray Ground Truth)</h3><ul id="debriefTracts" class="sim-tract-audit-list"></ul></div>' +
       '<details class="sim-debrief-details" open><summary>Session Timeline Audit (<span id="debriefEventCount">0</span> events)</summary><ol id="debriefTimeline" class="sim-timeline-list"></ol></details>' +
       '<footer class="sim-debrief-actions"><button type="button" id="exportJsonBtn" class="sim-btn-primary">Export Session JSON</button><button type="button" id="printAuditBtn" class="sim-btn-secondary">Print / Save Audit PDF</button><button type="button" id="retryCaseBtn" class="sim-btn-secondary">Retry Case</button><button type="button" id="nextCaseBtn" class="sim-btn-secondary">Next Case</button></footer>' +
@@ -113,8 +114,11 @@ export function createDebriefController({
     return frame;
   }
 
-  function enterDebrief(state) {
+  function enterDebrief(state, finalAnswer = null) {
     stopReplayPlayback();
+    const finalResponse = $('debriefFinalResponse');
+    finalResponse.hidden = !finalAnswer;
+    finalResponse.textContent = finalAnswer ? `Last patient response\n${finalAnswer}` : '';
     replayFrames = buildReplayFrames(state);
     replayIndex = replayFrames.length > 0 ? replayFrames.length - 1 : -1;
     debriefOverlay.dataset.compact = 'false';
