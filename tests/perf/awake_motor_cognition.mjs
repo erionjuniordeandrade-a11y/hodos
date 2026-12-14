@@ -38,6 +38,34 @@ const cases = [
   },
 ];
 
+// On slow WebGL runners the click can return after the pulse. Observe the
+// displayed movement from its onset, before sending any mouse input.
+async function watchMovement(page) {
+  return page.evaluateHandle(() => {
+    const sample = {};
+    const watch = new MutationObserver(() => {
+      const limb = document.querySelector('body[data-sim-state="STIMULATING"] .stim-limb');
+      if (!limb) return;
+      watch.disconnect();
+      const drawer = limb.closest('.sim-clinical-drawer').getBoundingClientRect();
+      const box = limb.getBoundingClientRect();
+      sample.visible = limb.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+        && box.height > 0 && box.width > 0 && box.top >= drawer.top && box.bottom <= drawer.bottom;
+      sample.motion = limb.dataset.motion;
+      sample.label = limb.innerText;
+      if (sample.motion === 'still') {
+        const pose = () => document.querySelector('.stim-limb[data-motion="still"] .stim-hand')?.getAttribute('transform');
+        const initial = pose();
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          sample.frozen = Boolean(initial) && initial === pose();
+        }));
+      }
+    });
+    watch.observe(document.body, { attributeFilter: ['data-sim-state'] });
+    return sample;
+  });
+}
+
 async function check(spec) {
   const page = await browser.newPage({
     baseURL, viewport: { width: 1440, height: 900 },
@@ -72,29 +100,18 @@ async function check(spec) {
         await page.waitForFunction(({ joint, initial }) =>
           document.querySelector(joint)?.getAttribute('transform') !== initial, { joint, initial });
       }
+      const movement = motion && await watchMovement(page);
       await page.mouse.move(...at);
       await page.mouse.click(...at);
-      if (motion) {
-        const visual = page.locator('body[data-sim-state="STIMULATING"] .stim-limb[data-motion="' + motion + '"]');
-        await visual.waitFor({ timeout: 10000 });
-        assert.ok(await visual.evaluate(el => {
-          const drawer = el.closest('.sim-clinical-drawer').getBoundingClientRect();
-          const box = el.getBoundingClientRect();
-          return box.top >= drawer.top && box.bottom <= drawer.bottom;
-        }), 'Motor response must be in view during stimulation');
-        if (hf) assert.match(await visual.innerText(), /Right hand/);
-        if (motion === 'still') {
-          const frozen = await visual.evaluate(async () => {
-            // The drawer can replace the SVG during its normal render pass.
-            const pose = () => document.querySelector('.stim-limb[data-motion="still"] .stim-hand')?.getAttribute('transform');
-            const a = pose();
-            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-            return Boolean(a) && a === pose();
-          });
-          assert.ok(frozen, 'The wrist must hold its position during the pause');
-        }
-      }
       await page.locator('#deficitClassifier[data-awaiting=true]').waitFor();
+      if (movement) {
+        const sample = await movement.jsonValue();
+        await movement.dispose();
+        assert.equal(sample.motion, motion);
+        assert.ok(sample.visible, 'Motor response must be in view during stimulation');
+        if (hf) assert.match(sample.label, /Right hand/);
+        if (motion === 'still') assert.ok(sample.frozen, 'The wrist must hold its position during the pause');
+      }
       const observed = await page.locator('#responseFeed .sim-feed-text').innerText();
       console.log(spec.id, task, at, observed);
       assert.match(observed, cue);
