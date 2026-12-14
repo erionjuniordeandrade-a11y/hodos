@@ -42,7 +42,7 @@ export function createEventHandlers({
   function handleAcceptedEvent(prevState, nextState, event) {
     const viewport = getViewport();
     const lastTrial = event.type === 'AWAKE_WINDOW_EXPIRED' && prevState.simState === 'STIMULATING'
-      && event.result?.trueDeficit && !event.result.seizureTriggered && !event.result.invalidatedByAd;
+      && event.result?.trueDeficit;
     if (prevState.simState === 'STIMULATING' && nextState.simState !== 'STIMULATING') {
       simAudio.stopStimMonitor();
       consoleUi.releaseEmg();
@@ -168,6 +168,7 @@ export function createEventHandlers({
             statusLabel: 'SEIZURE',
             statusKind: 'deficit',
           });
+          patientUi.handleStimulationResult(res, nextState);
           announce('Focal seizure triggered. Ten minutes lost from awake window.');
           break;
         }

@@ -2,6 +2,7 @@
 // consumes the case RNG, edits a score, or infers the cause of a signal change.
 import { createTrialPrompt, generatePatientResponse, getDulipTaskById } from './sim_dulip.js';
 import { gradedMappingBlock } from './sim_fsm_state.js';
+import { isExcludedTrial } from './sim_dulip_responses.js';
 
 export const REHEARSAL_PHASES = Object.freeze([
   'off', 'timeout', 'awake', 'contact', 'waiting', 'response', 'reference',
@@ -57,7 +58,7 @@ export function readback(sim) {
 // Match handleClassifyResponse. An AD-contaminated trial must never block closure.
 export function needsCall(sim) {
   const last = sim.lastStimulation;
-  return Boolean(last && !last.classified && !last.invalidatedByAd && !last.afterdischargeTriggered);
+  return Boolean(last && !last.classified && !isExcludedTrial(last));
 }
 
 export function teamCall(sim) {

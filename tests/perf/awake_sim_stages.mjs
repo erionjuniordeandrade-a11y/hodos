@@ -174,6 +174,8 @@ export async function verifyCorticalMapping(page, { report, captureWindowScreens
   assert.equal(await triggerAfterdischarge(page, slf3Site.point), true, 'Expected 6.0 mA / 5.5 s train to trigger AD');
   await sleep(180);
   assert.equal(await page.locator('#ecogAdBanner').isVisible(), true);
+  assert.equal(await page.locator('#deficitClassifier').isVisible(), false);
+  assert.equal(await page.locator('#deficitClassifier').getAttribute('data-awaiting'), 'false');
 
   const blockedTag = await page.evaluate(
     (pt) => window.__awakeSimTest.dispatch({ type: 'PLACE_TAG', point3: pt, label: 'Speech Arrest' }),
@@ -216,6 +218,9 @@ export async function verifyCorticalMapping(page, { report, captureWindowScreens
   );
   const seizureState = await page.evaluate(() => window.__awakeSimTest.getState());
   assert.equal(seizureState.simState, 'SEIZURE');
+  assert.match(await page.locator('#responseFeed').innerText(), /Trial interrupted/);
+  assert.match(await page.locator('#lastResponseBadge').innerText(), /Excluded/i);
+  assert.equal(await page.locator('#deficitClassifier').isVisible(), false);
   assert(preSeizure.timeRem - seizureState.awakeTimeRemainingSec >= 600);
   assert(seizureState.fatigue >= preSeizure.fatigue + 20);
   assert.equal(await page.locator('#hudTimerDelta').isVisible(), true);
@@ -223,6 +228,9 @@ export async function verifyCorticalMapping(page, { report, captureWindowScreens
   await page.locator('#coldIrrigationBtn').click();
   await page.evaluate(() => window.__awakeSimTest.dispatch({ type: 'TICK_TIME', deltaSec: 35 }));
   assert.equal(await page.evaluate(() => window.__awakeSimTest.simState), 'IDLE');
+  assert.equal(await page.locator('#deficitClassifier').getAttribute('data-awaiting'), 'false');
+  await page.keyboard.press('n');
+  assert.equal(await page.evaluate(() => window.__awakeSimTest.getState().classifications.length), seizureState.classifications.length);
 
   report.checks.push(
     `Stage 2 Cortical Mapping: five-value HUD, 6.0 mA LF-DES cap, Pseudowords, Calibration (${calState.workingThresholdMa} mA), Blind Classification, AD Tag Block, Post-AD Step-Down, and Seizure (-600s) verified`,

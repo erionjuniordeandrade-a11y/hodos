@@ -7,6 +7,7 @@ export const TUTORIAL_STEP_IDS = Object.freeze([
 ]);
 
 import { getPerforatorIschemia } from './sim_neurophys_resect.js';
+import { isExcludedTrial } from './sim_dulip_responses.js';
 
 const freezePoint = (point) => Object.freeze([...point]);
 const toolSelector = (tool) => `#simToolPalette [data-tool="${tool}"]`;
@@ -187,6 +188,9 @@ function checklistFor(stepId, phase, stage, sim) {
       ];
     }
     case 'classify_tag':
+      if (isExcludedTrial(sim?.lastStimulation)) {
+        return [item('repeat_trial', 'Trial excluded. Repeat the task after recovery to obtain a new response.', false, '#simViewport')];
+      }
       return [
         item('classify', 'Right panel → pick a chip under Call the Deficit (e.g. Speech Arrest).',
           sim?.lastStimulation?.classified, '#deficitClassifier'),
@@ -283,6 +287,10 @@ export function getTutorialStep(state, clinicalStage, simState = null) {
     actionCue = 'Choose Next to return to the subcortical steps.';
   } else {
     if (simState) targetSelector = items[active]?.target ?? null;
+    if (items[active]?.id === 'repeat_trial') {
+      where = '3D brain';
+      actionCue = items[active].label;
+    }
     if (step.id === 'classify_tag') hintWorldPoint3 = simState?.lastStimulation?.point3 ?? null;
     if (step.id === 'ecog_ad' && targetSelector === '#simViewport') {
       hintWorldPoint3 = simState?.lastStimulation?.point3 ?? STEP_BY_ID.get('calibrate').hintWorldPoint3;

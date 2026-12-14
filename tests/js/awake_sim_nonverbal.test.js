@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createInitialState } from '../../viewer/sim/sim_fsm.js';
+import { createInitialState, simTransition } from '../../viewer/sim/sim_fsm.js';
+import { needsCall } from '../../viewer/sim/sim_rehearsal.js';
+import { computeDebriefScore } from '../../viewer/sim/sim_neurophys_score.js';
 import { evaluateStimulation } from '../../viewer/sim/sim_neurophys.js';
 import { getScenarioById } from '../../viewer/sim/sim_scenarios.js';
 import { getEmgRecruitment } from '../../viewer/sim/sim_emg.js';
@@ -15,6 +17,27 @@ const frontal = getScenarioById('left-insular-opercular');
 const arm = [-16.5, 2.9, 66.8];
 const parietal = [52.6, -48.7, 41.7];
 const semantic = [-58.8, -45.4, -9.4];
+
+test('excluded responses never request or accept a call or a classified tag, even after recovery', () => {
+  const step = (s, type, fields) => simTransition(s, { type, ...fields }, fullSpatialIndex);
+  const initial = createInitialState(sma, { mode: 'graded', seed: 1337 });
+  let s = step(initial, 'SELECT_BATTERY', { taskIds: ['finger_tapping'] }).state;
+  for (const [durationSec, flag] of [[9, 'invalidatedByAd'], [2, 'seizureTriggered']]) {
+    const start = step(s, 'START_STIMULATION', { point3: arm, durationSec });
+    s = step(start.state, 'COMPLETE_STIMULATION').state;
+    assert.equal(s.lastStimulation[flag], true);
+    assert.equal(needsCall(s), false);
+    const recovered = step(s, 'TICK_TIME', { deltaSec: 60 }).state;
+    assert.equal(needsCall(recovered), false);
+    for (const type of ['CLASSIFY_RESPONSE', 'PLACE_TAG']) {
+      const action = step(recovered, type, { point3: arm, label: 'Control', classifiedDeficit: 'normal' });
+      assert.equal(action.event.ok, false);
+      assert.equal(action.state.classifications.length, 0);
+    }
+  }
+  const scored = computeDebriefScore({ ...s, classifications: [{ stimIndex: 1, correct: true }] });
+  assert.equal(scored.diagnosticAccuracy.total, 0);
+});
 
 test('invalid trials cannot preview a task-specific movement or speech interruption', () => {
   for (const [sc, point, task] of [[sma, arm, 'finger_tapping'], [frontal, [-52.4, 16.3, 13.3], 'counting'],

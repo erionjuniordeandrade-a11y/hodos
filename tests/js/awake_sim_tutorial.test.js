@@ -176,6 +176,14 @@ test('calibration checklist follows the bipolar tool, stimulation, and locked th
   assertChecklist(getTutorialStep(guide, stage, state), [true, true, true], -1, null);
 });
 
+test('after an excluded trial the coach asks for a new observation before a call', () => {
+  const state = { simState: 'IDLE', lastStimulation: { point3: [1, 2, 3], seizureTriggered: true } };
+  const step = getTutorialStep(startAt('classify_tag'), 'CORTICAL_MAPPING', state);
+  assert.equal(step.targetSelector, '#simViewport');
+  assert.match(step.actionCue, /excluded/i);
+  assert.ok(!step.checklist.some(entry => entry.id === 'classify'));
+});
+
 test('tagging checklist projects the most recent stimulation site', () => {
   const guide = startAt('classify_tag');
   const stage = 'CORTICAL_MAPPING';

@@ -1,6 +1,7 @@
 // FSM handlers for stimulation delivery and response window completion. Zero DOM deps.
 
 import { normalizeHfIsiMs } from './sim_neurophys_core.js';
+import { isExcludedTrial } from './sim_dulip_responses.js';
 import { normalizePoint3 } from './sim_spatial.js';
 import {
   DEFICIT_TYPES,
@@ -258,6 +259,7 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
     deficitTriggered: result.deficitTriggered,
     afterdischargeTriggered: Boolean(result.afterdischargeTriggered),
     invalidatedByAd: Boolean(result.invalidatedByAd),
+    seizureTriggered: Boolean(result.seizureTriggered),
     tractId: result.hitTractId ?? result.falseNegative?.tractId ?? null,
     corticalSiteId: result.corticalSiteId,
     falseNegative: Boolean(result.falseNegative),
@@ -428,7 +430,7 @@ export function handlePlaceTag(state, action) {
       : 'Complete Pre-Op Battery before placing sterile tags.';
     return reject(state, 'TAG_REJECTED', 'not_in_active_surgical_stage', { stage: state.stage, message });
   }
-  if (state.simState === 'AFTERDISCHARGE' || state.lastStimulation?.afterdischargeTriggered === true) {
+  if (state.simState === 'AFTERDISCHARGE' || isExcludedTrial(state.lastStimulation)) {
     return reject(state, 'TAG_BLOCKED_AD', 'invalid_during_afterdischarge', {
       message: 'Afterdischarges can spread beyond the stimulation site. This response cannot be logged as a sterile tag.',
     });
