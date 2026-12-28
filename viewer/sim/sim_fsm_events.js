@@ -2,7 +2,7 @@
 // cold Ringer's irrigation, and physiological time stepping. Zero DOM deps.
 
 import { advancePerfusion } from './sim_neurophys_resect.js';
-import { advanceAnesthesia, CONFOUND_MESSAGES } from './sim_anesthesia.js';
+import { advanceAnesthesia, excludedTrialMessage } from './sim_anesthesia.js';
 import { isExcludedTrial } from './sim_dulip_responses.js';
 import {
   DEFICIT_TYPES,
@@ -103,8 +103,7 @@ export function handleClassifyResponse(state, action) {
   if (isExcludedTrial(target)) {
     return reject(state, 'CLASSIFY_BLOCKED_AD', 'invalid_during_afterdischarge', {
       stimIndex,
-      message: CONFOUND_MESSAGES[target.stateConfound]
-        ?? 'Afterdischarges can spread beyond the stimulation site. This response cannot be classified.',
+      message: excludedTrialMessage(target, 'classified'),
     });
   }
 

@@ -124,7 +124,7 @@ export function computeDebriefScore(state) {
   const resectionHistory = state.resectionHistory ?? [];
   const falseNegatives = state.falseNegatives ?? [];
   const evaluatedActions = [
-    ...stimHistory.map((s) => s.taskAppropriate !== false),
+    ...stimHistory.filter((s) => !s.stateConfound).map((s) => s.taskAppropriate !== false),
     ...resectionHistory.map((r) => r.taskAppropriate !== false),
   ];
   const totalEvaluatedActions = evaluatedActions.length;

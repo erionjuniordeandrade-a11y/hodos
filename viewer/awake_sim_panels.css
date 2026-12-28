@@ -191,8 +191,9 @@
 .sim-vitals-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0}
 .sim-vitals-grid>div{display:grid;justify-items:center;padding:4px 2px;background:var(--color-stage);border:1px solid var(--color-rule);border-radius:var(--radius)}
 .sim-vitals-grid dt{font:600 .62rem/1.2 var(--font-outlier);color:var(--color-muted);letter-spacing:.04em}
-.sim-vitals-grid dd{margin:0;font:700 1rem/1.25 var(--font-outlier);font-variant-numeric:tabular-nums;color:var(--color-ink)}
-.sim-vitals-grid dd[data-alarm="true"]{color:var(--color-dec-commissural)}
-.sim-vitals-grid span{font-size:.6rem;color:var(--color-faint)}
+.sim-vitals-grid dd{margin:0;display:grid;justify-items:center}
+.sim-vitals-grid b{font:700 1rem/1.25 var(--font-outlier);font-variant-numeric:tabular-nums;color:var(--color-ink)}
+.sim-vitals-grid b[data-alarm="true"]{color:var(--color-dec-commissural)}
+.sim-vitals-grid small{font-size:.6rem;color:var(--color-faint)}
 .sim-vitals-actions{display:flex;flex-wrap:wrap;gap:4px}
 .sim-vitals-actions .sim-btn-tiny{flex:1 1 auto;min-height:32px}

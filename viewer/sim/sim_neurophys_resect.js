@@ -74,6 +74,9 @@ export function advancePerfusion(state, deltaSec, timeSec) {
     perforatorIschemia: {
       ...ischemia,
       active: !recovered,
+      // Pressure support is weaned once the dMEP has stabilized.
+      mapBoostActive: ischemia.mapBoostActive && !recovered,
+      mapMmHg: recovered ? BASELINE_PERFORATOR_ISCHEMIA.mapMmHg : ischemia.mapMmHg,
       resectionPaused: ischemia.resectionPaused && !recovered,
       nadirPct: Math.min(ischemia.nadirPct, nextPct),
     },
@@ -317,6 +320,7 @@ export function evaluateResectionStep(state, point3, radiusMm = 5, spatialIndex 
   const recentValidMappingNear = (state.stimHistory ?? []).some(
     (s) =>
       s.taskAppropriate !== false &&
+      !s.stateConfound &&
       currentTimeSec - (s.timeSec ?? 0) <= 180 &&
       Array.isArray(s.point3) &&
       dist3(s.point3, pt) <= 12

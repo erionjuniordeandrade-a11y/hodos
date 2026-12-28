@@ -49,7 +49,8 @@ async function run(viewport, name, withStimulation) {
     await ask('opioid_bolus');
     await level('oversedated');
     await page.locator('#vitalsMap[data-alarm="true"]').waitFor();
-    assert.ok(Number(await text('vitalsMap')) < 65);
+    assert.match(await text('vitalsMap'), /^\d+ ↓$/);
+    assert.ok(parseInt(await text('vitalsMap'), 10) < 65);
     await ask('coach_breathing');
     await page.locator('#simAlertBanner', { hasText: /too sedated/i }).waitFor();
     await ask('vasopressor');

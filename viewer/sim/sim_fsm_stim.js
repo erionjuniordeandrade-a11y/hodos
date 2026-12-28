@@ -3,6 +3,7 @@
 import { normalizeHfIsiMs } from './sim_neurophys_core.js';
 import { isExcludedTrial } from './sim_dulip_responses.js';
 import { normalizePoint3 } from './sim_spatial.js';
+import { excludedTrialMessage } from './sim_anesthesia.js';
 import {
   DEFICIT_TYPES,
   SEIZURE_TIME_PENALTY_SEC,
@@ -186,7 +187,7 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
     rampHistory: [],
     skippedRampPenalty: false,
   };
-  if (result.surface === 'cortical') {
+  if (result.surface === 'cortical' && !result.stateConfound) {
     const prevRamp = nextCalibration.rampHistory ?? [];
     const hasLowStart = prevRamp.some((r) => r.amplitudeMa <= 2.5);
     const skippedNow =
@@ -436,7 +437,7 @@ export function handlePlaceTag(state, action) {
   }
   if (state.simState === 'AFTERDISCHARGE' || isExcludedTrial(state.lastStimulation)) {
     return reject(state, 'TAG_BLOCKED_AD', 'invalid_during_afterdischarge', {
-      message: 'Afterdischarges can spread beyond the stimulation site. This response cannot be logged as a sterile tag.',
+      message: excludedTrialMessage(state.lastStimulation, 'logged as a sterile tag'),
     });
   }
   let point3;

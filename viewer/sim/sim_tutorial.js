@@ -170,16 +170,18 @@ function checklistFor(stepId, phase, stage, sim) {
       ];
     case 'calibrate': {
       const tried = sim?.stimHistory?.length > 0;
-      const ramping = tried && sim.lastStimulation?.deficitTriggered === false;
+      const excluded = tried && isExcludedTrial(sim.lastStimulation);
+      const ramping = tried && !excluded && sim.lastStimulation?.deficitTriggered === false;
       const current = sim?.stimulator?.amplitudeMa;
       const lastCurrent = sim?.lastStimulation?.amplitudeMa;
       const readyToRetry = ramping && current > lastCurrent;
       const atCeiling = ramping && current >= 6 && !readyToRetry;
-      const lockLabel = readyToRetry ? 'Click the cyan ring again at the new current.'
+      const lockLabel = excluded ? 'The last trial was excluded. Click the cyan ring again.'
+        : readyToRetry ? 'Click the cyan ring again at the new current.'
         : atCeiling ? 'Current is at 6 mA. Check the site and task before another trial.'
         : ramping ? 'Right panel → use +0.5 to raise the current, then click the ring again.'
         : 'Right panel → click Lock mA to lock manually once you see a clear response.';
-      const lockTarget = readyToRetry || atCeiling ? '#simViewport' : ramping ? '#stimAmplitudeUp' : '#lockThresholdBtn';
+      const lockTarget = excluded || readyToRetry || atCeiling ? '#simViewport' : ramping ? '#stimAmplitudeUp' : '#lockThresholdBtn';
       return [
         item('bipolar', 'Bottom bar → select 60 Hz Bipolar in Click mode.',
           tool === 'bipolar' && sim?.deliveryMode !== 'hold', tool === 'bipolar' ? '#deliveryClickBtn' : toolSelector('bipolar')),

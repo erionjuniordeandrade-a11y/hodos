@@ -52,9 +52,9 @@ export function createEventHandlers({
       if (event.type !== 'STIMULATION_COMPLETED' && !lastTrial) patientUi.cancelLiveSpeech();
     }
     const advice = nextState.stage === 'DEBRIEF' ? null : vitalsAdvice(nextState);
-    if (advice && advice.id !== vitalsAdvice(prevState)?.id && event.type !== 'ANESTHESIA_REQUESTED') {
+    const alarmShown = nextState.simState === 'AFTERDISCHARGE' || nextState.simState === 'SEIZURE';
+    if (advice && !alarmShown && advice.id !== vitalsAdvice(prevState)?.id && event.type !== 'ANESTHESIA_REQUESTED') {
       consoleUi.showAlert(advice.text, 'warn', 6000);
-      announce(advice.text);
     }
     switch (event.type) {
       case 'BATTERY_SELECTED':

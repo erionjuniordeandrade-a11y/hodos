@@ -62,7 +62,7 @@ test('traction at the superficial margin hurts, and local anesthetic treats it f
 
   const treated = ask(hurt, 'local_anesthetic');
   assert.ok(getVitals(treated).painNrs < after.painNrs - 2);
-  assert.equal(treated.anesthesia.sedationPct, hurt.anesthesia.sedationPct);
+  assert.ok(treated.anesthesia.sedationPct <= hurt.anesthesia.sedationPct);
   assert.equal(treated.awakeTimeRemainingSec, hurt.awakeTimeRemainingSec - 45);
   assert.equal(treated.timeline.at(-1).action, 'ANESTHESIA_REQUEST');
 });
@@ -103,6 +103,7 @@ test('repeated opioid boluses oversedate: CO2 rises, the brain swells, MAP and d
 test('a drowsy or hurting patient cannot validate a language site, while HF motor mapping is unaffected', () => {
   const calm = stimulate(mapping()).done.state;
   assert.equal(calm.stimHistory[0].stateConfound ?? null, null);
+  assert.equal(calm.stimHistory[0].deficitTriggered, true);
 
   const drowsy = ask(ask(mapping(), 'opioid_bolus'), 'opioid_bolus');
   assert.equal(getVitals(drowsy).sedationLevel, 'drowsy');
@@ -178,4 +179,75 @@ test('the vitals note and the walkthrough coach name the one remedy for the most
   const step = getTutorialStep(tutorial, hurting.stage, hurting);
   assert.equal(step.targetSelector, '[data-anesthesia-request="local_anesthetic"]');
   assert.match(step.actionCue, /pain/i);
+});
+
+const cstIndex = {
+  querySphere: () => ({ tracts: { CST_L: { fraction: 0.5, minDistanceMm: 1, totalStreamlines: 100 } } }),
+  queryAllDistances: () => [{ tractId: 'CST_L', minDistanceMm: 2 }],
+};
+const drowsyMapping = () => ask(ask(mapping(), 'opioid_bolus'), 'opioid_bolus');
+const awaken = (state) => ask(ask(state, 'lighten_sedation'), 'lighten_sedation');
+
+test('an unreadable trial earns no credit: not for the task, the calibration ramp, a tag or the next aspiration', () => {
+  const wrongTask = { activeTaskId: 'line_bisection' };
+  const trial = stimulate(drowsyMapping(), wrongTask).done.state;
+  assert.equal(trial.stimHistory[0].stateConfound, 'sedation');
+  const closed = send(trial, { type: 'CLOSE_CAVITY' }).state;
+  assert.equal(closed.debrief.taskAppropriateness.breakdown.totalEvaluatedActions, 0);
+
+  const tag = send(trial, { type: 'PLACE_TAG', point3: scenario.corticalTaskSites[0].point });
+  assert.equal(tag.event.ok, false);
+  assert.match(tag.event.message, /sedat/i);
+
+  const low = awaken(stimulate(drowsyMapping(), { amplitudeMa: 2 }).done.state);
+  const high = stimulate(tick(low, 10), { amplitudeMa: 5 }).done.state;
+  assert.equal(high.calibration.skippedRampPenalty, true);
+});
+
+test('an involuntary 60 Hz motor response is still read in a drowsy patient', () => {
+  const started = send(drowsyMapping(), {
+    type: 'START_STIMULATION', point3: [0, 0, 0], durationSec: 3, amplitudeMa: 6, activeTaskId: 'finger_tapping',
+  }, cstIndex);
+  const done = send(started.state, { type: 'COMPLETE_STIMULATION' }, cstIndex).state;
+  const trial = done.stimHistory[0];
+  if (trial.deficitTriggered) assert.equal(trial.stateConfound ?? null, null);
+  assert.equal(trial.hitTractId, 'CST_L');
+});
+
+test('requests wait for the stimulation train, and operating time moves the vitals', () => {
+  const site = scenario.corticalTaskSites[0];
+  const started = send(mapping(), { type: 'START_STIMULATION', point3: site.point, durationSec: 3, amplitudeMa: 3 });
+  const refused = request(started.state, 'opioid_bolus');
+  assert.equal(refused.event.ok, false);
+  assert.equal(refused.event.reason, 'stimulation_in_progress');
+
+  const supported = ask(ask(mapping(), 'vasopressor'), 'local_anesthetic');
+  assert.equal(supported.anesthesia.pressorSec, 135);
+});
+
+test('the two dMEP loops do not fight: aspiration keeps a low-pressure drop, and Raise MAP ends with the alarm', () => {
+  let low = resection();
+  for (let i = 0; i < 3; i++) low = ask(low, 'opioid_bolus');
+  low = tick(low, 200);
+  const before = low.monitoring.mepAmplitudePct;
+  assert.ok(before < 80 && getVitals(low).mapMmHg < 65);
+  const step = send(low, { type: 'RESECT_VOXELS', point3: scenario.tumor_mesh.center, radiusMm: 5 });
+  assert.ok(step.event.removedCount > 0);
+  assert.ok(step.state.monitoring.mepAmplitudePct <= before, `dMEP ${step.state.monitoring.mepAmplitudePct}`);
+
+  const alarm = send(resection(), { type: 'RESECT_VOXELS', point3: scenario.tumor_mesh.center, radiusMm: 5 }, cstIndex).state;
+  assert.equal(alarm.perforatorIschemia.active, true);
+  const raised = send(alarm, { type: 'RAISE_MAP' }).state;
+  assert.equal(getVitals(raised).mapMmHg, 95);
+  const recovered = tick(raised, 120);
+  assert.equal(recovered.perforatorIschemia.active, false);
+  assert.equal(recovered.perforatorIschemia.mapBoostActive, false);
+  assert.ok(getVitals(recovered).mapMmHg < 85);
+});
+
+test('after an unreadable trial the calibration coach asks for a repeat, not for more current', async () => {
+  const { getTutorialStep } = await import('../../viewer/sim/sim_tutorial.js');
+  const sim = awaken(stimulate(drowsyMapping()).done.state);
+  const step = getTutorialStep({ status: 'active', stepId: 'calibrate' }, sim.stage, sim);
+  assert.doesNotMatch(step.checklist.map((c) => c.label).join(' '), /raise the current/i);
 });

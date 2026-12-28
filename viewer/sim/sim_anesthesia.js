@@ -2,6 +2,8 @@
 // Every number is a teaching parameter of fictional cases, not a dose or a clinical
 // threshold. Pure browser-native ESM; zero DOM dependencies.
 
+import { isMotorCstTract } from './sim_neurophys_core.js';
+
 export const SEDATION_LEVELS = Object.freeze(['cooperative', 'drowsy', 'oversedated']);
 
 export const ANESTHESIA_REQUESTS = Object.freeze([
@@ -207,6 +209,24 @@ export const CONFOUND_MESSAGES = Object.freeze({
   sedation: 'The patient is drowsy from sedation; slow or slurred answers are not time-locked to the stimulation. This response cannot be attributed to the site.',
 });
 
+/** Why an excluded trial cannot be used: the patient's state, else the afterdischarge. */
+export function excludedTrialMessage(trial, use) {
+  return CONFOUND_MESSAGES[trial?.stateConfound]
+    ?? `Afterdischarges can spread beyond the stimulation site. This response cannot be ${use}.`;
+}
+
+/** While low pressure holds the dMEP down, an aspiration step cannot raise it. */
+export function holdHypotensionMep(state, monitoring) {
+  const held = state.monitoring?.mepAmplitudePct;
+  if (!state.anesthesia?.hypotensionMepDrop || !(monitoring.mepAmplitudePct > held)) return monitoring;
+  return {
+    ...monitoring,
+    mepAmplitudePct: held,
+    mepStatus: held <= 50 ? 'critical' : held < 80 ? 'warning' : 'stable',
+    mepHistory: [...monitoring.mepHistory.slice(0, -1), { ...monitoring.mepHistory.at(-1), pct: held }],
+  };
+}
+
 /** Why an awake task trial cannot be read right now: 'pain', 'sedation' or null. */
 export function patientStateConfound(state) {
   const a = anesthesiaOf(state);
@@ -220,7 +240,12 @@ export function patientStateConfound(state) {
  */
 export function applyPatientState(state, result) {
   const confound = patientStateConfound(state);
-  if (!confound || result.mode !== 'penfield_60hz' || result.seizureTriggered || result.amplitudeMa <= 0) return result;
+  if (!confound || result.mode !== 'penfield_60hz' || result.amplitudeMa <= 0) return result;
+  // A seizure or afterdischarge keeps its own exclusion and message.
+  if (result.seizureTriggered || result.afterdischargeTriggered) return result;
+  // A twitch from the corticospinal tract is involuntary and needs no cooperation.
+  const tractId = result.hitTractId;
+  if (tractId && isMotorCstTract(tractId, state.scenario?.tract_thresholds?.[tractId])) return result;
   return {
     ...result,
     stateConfound: confound,
@@ -244,7 +269,7 @@ export function applyPatientState(state, result) {
 export function summarizeAnesthesia(state) {
   const a = anesthesiaOf(state);
   const confoundedTrials = (state.stimHistory ?? []).filter((s) => s.stateConfound).length;
-  const clock = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
+  const clock = (sec) => `${Math.floor(Math.round(sec) / 60)}:${String(Math.round(sec) % 60).padStart(2, '0')}`;
   const findings = [
     [a.severePainSec > 60, 8, `severe untreated pain for ${clock(a.severePainSec)}`],
     [a.oversedatedSec > 60, 6, `oversedated for ${clock(a.oversedatedSec)}`],
@@ -290,7 +315,7 @@ export function vitalsAdvice(state) {
   const lighten = requestTarget('lighten_sedation');
   if (mapOf(a, state.perforatorIschemia?.mapBoostActive) < HYPOTENSION_MAP_MMHG) {
     return { id: 'raise_pressure', target: requestTarget('vasopressor'),
-      text: 'MAP is low and the dMEP is falling. Right panel · Anesthesia → Vasopressor, then lighten sedation.' };
+      text: 'MAP is low. Right panel · Anesthesia → Vasopressor, then lighten sedation.' };
   }
   if (level === 'oversedated') {
     return { id: 'lighten_sedation', target: lighten,
