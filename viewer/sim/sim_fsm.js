@@ -128,12 +128,17 @@ export function simTransition(state, action, spatialIndex = null) {
   const out = route(state, action, spatialIndex);
   const spentSec = out.state.elapsedSec - state.elapsedSec;
   const inSurgery = out.state.stage === 'CORTICAL_MAPPING' || out.state.stage === 'SUBCORTICAL_RESECTION';
-  if (action?.type === 'TICK_TIME' || !(spentSec > 0) || !inSurgery) return out;
+  const closed = out.event.type === 'AWAKE_WINDOW_EXPIRED';
+  if (action?.type === 'TICK_TIME' || !(spentSec > 0) || !(inSurgery || closed)) return out;
   const vitals = advanceAnesthesia(out.state, spentSec);
-  return {
-    ...out,
-    state: { ...out.state, anesthesia: vitals.anesthesia, monitoring: vitals.monitoring ?? out.state.monitoring },
-  };
+  const next = { ...out.state, anesthesia: vitals.anesthesia, monitoring: vitals.monitoring ?? out.state.monitoring };
+  if (!closed) return { ...out, state: next };
+  // The action that ran out the awake window: close again so the debrief counts its time.
+  const closeEntry = next.timeline.at(-1);
+  const again = autoCloseIfExpired(
+    { ...next, stage: state.stage, timeline: next.timeline.slice(0, -1) }, closeEntry.detail.causeAction,
+  );
+  return { state: again.state, event: { ...out.event, debrief: again.debrief } };
 }
 
 function route(state, action, spatialIndex) {

@@ -49,7 +49,7 @@ export function createMonitoringController(dispatch) {
     setText(vitalsFields.map, `${v.mapMmHg}${low ? ' ↓' : ''}`);
     setText(vitalsFields.hr, String(v.hrBpm));
     setText(vitalsFields.etco2, `${v.etco2MmHg}${high ? ' ↑' : ''}`);
-    setText(vitalsFields.pain, `${Math.round(v.painNrs)}/10${severe ? ' ↑' : ''}`);
+    setText(vitalsFields.pain, `${Math.floor(v.painNrs)}/10${severe ? ' ↑' : ''}`);
     setFlag(vitalsFields.map, low);
     setFlag(vitalsFields.etco2, high);
     setFlag(vitalsFields.pain, severe);

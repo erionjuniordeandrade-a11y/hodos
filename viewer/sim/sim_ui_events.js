@@ -42,6 +42,8 @@ export function createEventHandlers({
     }
   }
 
+  let alertedAdviceId = null;
+
   function handleAcceptedEvent(prevState, nextState, event) {
     const viewport = getViewport();
     const lastTrial = event.type === 'AWAKE_WINDOW_EXPIRED' && prevState.simState === 'STIMULATING'
@@ -53,8 +55,11 @@ export function createEventHandlers({
     }
     const advice = nextState.stage === 'DEBRIEF' ? null : vitalsAdvice(nextState);
     const alarmShown = nextState.simState === 'AFTERDISCHARGE' || nextState.simState === 'SEIZURE';
-    if (advice && !alarmShown && advice.id !== vitalsAdvice(prevState)?.id && event.type !== 'ANESTHESIA_REQUESTED') {
-      consoleUi.showAlert(advice.text, 'warn', 6000);
+    // Advice that first appears under a seizure or afterdischarge banner waits for it to clear.
+    if (!advice) alertedAdviceId = null;
+    else if (!alarmShown && advice.id !== alertedAdviceId) {
+      alertedAdviceId = advice.id;
+      if (event.type !== 'ANESTHESIA_REQUESTED') consoleUi.showAlert(advice.text, 'warn', 6000);
     }
     switch (event.type) {
       case 'BATTERY_SELECTED':

@@ -251,3 +251,68 @@ test('after an unreadable trial the calibration coach asks for a repeat, not for
   const step = getTutorialStep({ status: 'active', stepId: 'calibrate' }, sim.stage, sim);
   assert.doesNotMatch(step.checklist.map((c) => c.label).join(' '), /raise the current/i);
 });
+
+test('a motor site stimulated with the wrong task in a drowsy patient is unreadable, not a silent site', () => {
+  const run = (state) => {
+    const action = { type: 'START_STIMULATION', point3: [0, 0, 0], durationSec: 3, amplitudeMa: 4, activeTaskId: 'line_bisection' };
+    const started = send(state, action, cstIndex);
+    return send(started.state, { type: 'COMPLETE_STIMULATION' }, cstIndex).state.stimHistory[0];
+  };
+  const alert = run(mapping());
+  assert.equal(alert.hitTractId, 'CST_L');
+  assert.equal(alert.deficitTriggered, false);
+  assert.equal(alert.afterdischargeTriggered, false);
+  assert.equal(alert.stateConfound ?? null, null);
+  assert.equal(run(drowsyMapping()).stateConfound, 'sedation');
+});
+
+test('the action that ends the awake window still counts its own operating time in the debrief', () => {
+  const start = resection();
+  const hurting = {
+    ...start,
+    awakeTimeRemainingSec: 10,
+    anesthesia: { ...start.anesthesia, painNrs: 9.5, severePainSec: 55 },
+  };
+  const last = send(hurting, { type: 'RESECT_VOXELS', point3: scenario.tumor_mesh.center, radiusMm: 5 });
+  assert.equal(last.event.type, 'AWAKE_WINDOW_EXPIRED');
+  assert.equal(last.state.stage, 'DEBRIEF');
+  assert.equal(last.state.anesthesia.severePainSec, 75);
+  assert.equal(last.state.debrief.complicationManagement.breakdown.anesthesia.severePainSec, 75);
+  assert.match(last.state.debrief.summaryBullets.join(' '), /severe untreated pain/);
+  assert.deepEqual(last.event.debrief, last.state.debrief);
+  assert.match(last.state.timeline.at(-1).summary, new RegExp(`Overall ${last.state.debrief.overall}/100`));
+});
+
+test('an aspiration under low pressure records the held dMEP, and recovery returns to the earlier value', () => {
+  let low = resection();
+  low = { ...low, monitoring: { ...low.monitoring, mepAmplitudePct: 85 } };
+  for (let i = 0; i < 3; i++) low = ask(low, 'opioid_bolus');
+  low = tick(low, 30);
+  const held = low.monitoring.mepAmplitudePct;
+  assert.ok(held < 85 && getVitals(low).mapMmHg < 65, `dMEP ${held}`);
+
+  const step = send(low, { type: 'RESECT_VOXELS', point3: scenario.tumor_mesh.center, radiusMm: 5 });
+  assert.ok(step.event.removedCount > 0);
+  assert.ok(step.state.resectionHistory.at(-1).mepAmplitudePct <= held);
+  assert.ok(step.event.monitoring.mepAmplitudePct <= held);
+  assert.ok(step.state.timeline.at(-1).detail.mepPct <= held);
+
+  const recovered = tick(awaken(low), 120);
+  assert.ok(getVitals(recovered).mapMmHg >= 65);
+  assert.equal(recovered.monitoring.mepAmplitudePct, 85);
+  assert.equal(recovered.anesthesia.hypotensionMepDrop, false);
+});
+
+test('a displayed vital never shows an alarm value while the model is still below the threshold', async () => {
+  const { vitalsAdvice } = await import('../../viewer/sim/sim_anesthesia.js');
+  const base = mapping();
+  const withA = (patch) => ({ ...base, anesthesia: { ...base.anesthesia, ...patch } });
+  assert.equal(getVitals(withA({ painNrs: 6.96 })).painNrs, 6.9);
+  assert.equal(getVitals(withA({ etco2MmHg: 49.6 })).etco2MmHg, 49);
+  const nearlyLow = withA({ sedationPct: 62 });
+  assert.equal(getVitals(nearlyLow).mapMmHg, 65);
+  assert.notEqual(vitalsAdvice(nearlyLow)?.id, 'raise_pressure');
+  const low = withA({ sedationPct: 63.2 });
+  assert.equal(getVitals(low).mapMmHg, 64);
+  assert.equal(vitalsAdvice(low).id, 'raise_pressure');
+});

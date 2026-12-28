@@ -26,6 +26,8 @@ export const HYPOTENSION_MAP_MMHG = 65;
 export const HYPERCAPNIA_ETCO2_MMHG = 50;
 export const BULGING_SWELLING_MM = 1.5;
 const HYPOTENSION_MEP_FLOOR_PCT = 55;
+// An aspiration step reports at least this dMEP when it is clear of the motor tracts.
+const CLEAR_OF_TRACTS_MEP_PCT = 92;
 const LOCAL_ANESTHETIC_SEC = 45;
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -39,6 +41,7 @@ export function createAnesthesia() {
     pressorSec: 0,
     localBlockSec: 0,
     hypotensionMepDrop: false,
+    mepBeforeDropPct: null,
     severePainSec: 0,
     oversedatedSec: 0,
     hypercapniaSec: 0,
@@ -69,10 +72,11 @@ const swellingOf = (a) => clamp((a.etco2MmHg - 45) * 0.25, 0, 4);
 export function getVitals(state) {
   const a = anesthesiaOf(state);
   return {
-    mapMmHg: Math.round(mapOf(a, state.perforatorIschemia?.mapBoostActive)),
+    // Floored, so a reading never shows an alarm value before the model reaches it.
+    mapMmHg: Math.floor(mapOf(a, state.perforatorIschemia?.mapBoostActive)),
     hrBpm: Math.round(BASE_HR_BPM + a.painNrs * 4 - Math.max(0, a.sedationPct - 40) * 0.2),
-    etco2MmHg: Math.round(a.etco2MmHg),
-    painNrs: round1(a.painNrs),
+    etco2MmHg: Math.floor(a.etco2MmHg),
+    painNrs: Math.floor(a.painNrs * 10) / 10,
     sedationLevel: sedationLevel(a),
     swellingMm: round1(swellingOf(a)),
   };
@@ -83,8 +87,8 @@ function withPeaks(a, mapMmHg) {
     ...a,
     peakPainNrs: Math.max(a.peakPainNrs, round1(a.painNrs)),
     peakSedationPct: Math.max(a.peakSedationPct, Math.round(a.sedationPct)),
-    peakEtco2MmHg: Math.max(a.peakEtco2MmHg, Math.round(a.etco2MmHg)),
-    nadirMapMmHg: Math.min(a.nadirMapMmHg, Math.round(mapMmHg)),
+    peakEtco2MmHg: Math.max(a.peakEtco2MmHg, Math.floor(a.etco2MmHg)),
+    nadirMapMmHg: Math.min(a.nadirMapMmHg, Math.floor(mapMmHg)),
   };
 }
 
@@ -120,12 +124,15 @@ export function advanceAnesthesia(state, deltaSec, timeSec = state.elapsedSec) {
     if (!perforatorActive) {
       if (map < HYPOTENSION_MAP_MMHG) {
         if (pct > HYPOTENSION_MEP_FLOOR_PCT) {
+          if (!a.hypotensionMepDrop) a.mepBeforeDropPct = pct;
           pct = Math.max(HYPOTENSION_MEP_FLOOR_PCT, pct - 0.4 * dt);
           a.hypotensionMepDrop = true;
         }
       } else if (a.hypotensionMepDrop) {
-        pct = Math.min(ceiling, pct + 2 * dt);
-        if (pct >= ceiling) a.hypotensionMepDrop = false;
+        // Recovery returns to the amplitude the tracts allowed before the drop.
+        const target = Math.min(ceiling, a.mepBeforeDropPct ?? ceiling);
+        pct = Math.max(pct, Math.min(target, pct + 2 * dt));
+        if (pct >= target) Object.assign(a, { hypotensionMepDrop: false, mepBeforeDropPct: null });
       }
     }
     a = withPeaks(a, map);
@@ -155,8 +162,14 @@ export function afterResectionStep(state, step, bleedStarted) {
   const raw = (nearSurface ? 2.5 : 0.3) + (bleedStarted ? 1.5 : 0);
   const painNrs = clamp(a.painNrs + raw * (a.localBlockSec > 0 ? 0.3 : 1), 0, 10);
   const bulging = swellingOf(a) >= BULGING_SWELLING_MM;
+  // During a low-pressure drop the step still says what the tracts allow: a value
+  // below CLEAR_OF_TRACTS_MEP_PCT is set by proximity, above it the earlier value stands.
+  const allowed = step.nextMonitoring?.mepAmplitudePct;
+  const mepBeforeDropPct = !a.hypotensionMepDrop || allowed == null ? a.mepBeforeDropPct
+    : allowed < CLEAR_OF_TRACTS_MEP_PCT ? allowed : Math.max(allowed, a.mepBeforeDropPct ?? allowed);
   return withPeaks({
     ...a,
+    mepBeforeDropPct,
     painNrs: Number(painNrs.toFixed(3)),
     resectionsWhileBulging: a.resectionsWhileBulging + Number(bulging),
   }, mapOf({ ...a, painNrs }, state.perforatorIschemia?.mapBoostActive));
@@ -245,7 +258,7 @@ export function applyPatientState(state, result) {
   if (result.seizureTriggered || result.afterdischargeTriggered) return result;
   // A twitch from the corticospinal tract is involuntary and needs no cooperation.
   const tractId = result.hitTractId;
-  if (tractId && isMotorCstTract(tractId, state.scenario?.tract_thresholds?.[tractId])) return result;
+  if (result.deficitTriggered && tractId && isMotorCstTract(tractId, state.scenario?.tract_thresholds?.[tractId])) return result;
   return {
     ...result,
     stateConfound: confound,
