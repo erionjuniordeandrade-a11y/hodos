@@ -3,6 +3,7 @@
 import { normalizeHfIsiMs } from './sim_neurophys_core.js';
 import { isExcludedTrial } from './sim_dulip_responses.js';
 import { normalizePoint3 } from './sim_spatial.js';
+import { excludedTrialMessage } from './sim_anesthesia.js';
 import {
   DEFICIT_TYPES,
   SEIZURE_TIME_PENALTY_SEC,
@@ -169,6 +170,7 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
       falseNegative: Boolean(result.falseNegative),
       afterdischargeTriggered: result.afterdischargeTriggered,
       invalidatedByAd: Boolean(result.invalidatedByAd),
+      stateConfound: result.stateConfound,
       seizureTriggered: result.seizureTriggered,
       taskAppropriate: result.taskAppropriate,
       meaningfulNegative: result.meaningfulNegative,
@@ -185,7 +187,7 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
     rampHistory: [],
     skippedRampPenalty: false,
   };
-  if (result.surface === 'cortical') {
+  if (result.surface === 'cortical' && !result.stateConfound) {
     const prevRamp = nextCalibration.rampHistory ?? [];
     const hasLowStart = prevRamp.some((r) => r.amplitudeMa <= 2.5);
     const skippedNow =
@@ -259,6 +261,7 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
     deficitTriggered: result.deficitTriggered,
     afterdischargeTriggered: Boolean(result.afterdischargeTriggered),
     invalidatedByAd: Boolean(result.invalidatedByAd),
+    stateConfound: result.stateConfound,
     seizureTriggered: Boolean(result.seizureTriggered),
     tractId: result.hitTractId ?? result.falseNegative?.tractId ?? null,
     corticalSiteId: result.corticalSiteId,
@@ -306,6 +309,8 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
     summary = `FOCAL SEIZURE triggered by stimulating through active afterdischarges (−10 min awake time).`;
   } else if (result.afterdischargeTriggered) {
     summary = `ECoG AFTERDISCHARGE detected after ${effectiveDuration.toFixed(1)}s at ${result.amplitudeMa.toFixed(1)} mA (irritability ${Math.round(nextIrritability)}%).`;
+  } else if (result.stateConfound) {
+    summary = result.timelineSummary;
   } else if (result.deficitTriggered) {
     const source = [result.hitTractId, result.corticalSiteId && `cortical site ${result.corticalSiteId}`]
       .filter(Boolean).join(' + ');
@@ -432,7 +437,7 @@ export function handlePlaceTag(state, action) {
   }
   if (state.simState === 'AFTERDISCHARGE' || isExcludedTrial(state.lastStimulation)) {
     return reject(state, 'TAG_BLOCKED_AD', 'invalid_during_afterdischarge', {
-      message: 'Afterdischarges can spread beyond the stimulation site. This response cannot be logged as a sterile tag.',
+      message: excludedTrialMessage(state.lastStimulation, 'logged as a sterile tag'),
     });
   }
   let point3;

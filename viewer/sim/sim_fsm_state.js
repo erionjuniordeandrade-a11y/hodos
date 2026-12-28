@@ -8,6 +8,7 @@ import {
   computeDebriefScore,
 } from './sim_neurophys.js';
 import { createHemostasis } from './sim_hemostasis.js';
+import { createAnesthesia, exportAnesthesia } from './sim_anesthesia.js';
 import { STIM_CURRENT_LIMITS_MA } from './sim_neurophys_core.js';
 
 import { BASELINE_PERFORATOR_ISCHEMIA, getPerforatorIschemia } from './sim_neurophys_resect.js';
@@ -258,6 +259,7 @@ export function createInitialState(scenario, options = {}) {
       vectorMm: [0, 0, 0],
     },
     perforatorIschemia: { ...BASELINE_PERFORATOR_ISCHEMIA },
+    anesthesia: createAnesthesia(),
     monitoring: {
       modality: 'dMEP_strip',
       mepAmplitudePct: 100,
@@ -356,6 +358,7 @@ export function exportSessionLog(state) {
         }
       : { magnitudeMm: 0, vectorMm: [0, 0, 0] },
     perforatorIschemia: { ...getPerforatorIschemia(state) },
+    anesthesia: exportAnesthesia(state),
     monitoring: state.monitoring
       ? {
           modality: state.monitoring.modality ?? 'dMEP_strip',

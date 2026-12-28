@@ -1,6 +1,7 @@
 // Top Mode Bar, Stage Progress Strip, and 8-Tile Physiological Telemetry HUD renderer.
 
 import { CLINICAL_STAGES } from './sim_fsm.js';
+import { getVitals, BULGING_SWELLING_MM } from './sim_anesthesia.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -105,7 +106,9 @@ export function createHudRenderer({ formatClock }) {
 
     const shiftMm = Number(state.brainShift?.magnitudeMm ?? 0);
     if (hudBrainShiftVal) hudBrainShiftVal.textContent = `${shiftMm.toFixed(1)} mm`;
-    if (hudBrainShiftNote) hudBrainShiftNote.textContent = shiftMm >= 1.5
+    if (hudBrainShiftNote) hudBrainShiftNote.textContent = getVitals(state).swellingMm >= BULGING_SWELLING_MM
+      ? 'Brain bulging · high EtCO₂'
+      : shiftMm >= 1.5
       ? 'Subcortical drift'
       : shiftMm > 0
         ? 'Mild cavity shift'

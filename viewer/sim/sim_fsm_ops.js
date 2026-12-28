@@ -2,6 +2,7 @@
 // configuration, sterile tag placement, voxel resection, X-ray gates, and closure.
 
 import { checkResectionBleed } from './sim_hemostasis.js';
+import { afterResectionStep, holdHypotensionMep } from './sim_anesthesia.js';
 import { normalizeHfIsiMs } from './sim_neurophys_core.js';
 import { getPerforatorIschemia } from './sim_neurophys_resect.js';
 import { normalizePoint3 } from './sim_spatial.js';
@@ -451,6 +452,7 @@ export function handleResectVoxels(state, action, spatialIndex) {
   const fatigueRate = Number(state.scenario?.patient_profile?.fatigueRate ?? 0.015);
   const nextFatigue = Number(clamp(state.fatigue + RESECT_OR_TIME_SEC * fatigueRate, 0, 100).toFixed(2));
 
+  const monitoring = holdHypotensionMep(state, step.nextMonitoring);
   const hemostasis = checkResectionBleed(state, step);
   const bleedStarted = hemostasis !== state.hemostasis;
   const nextResectionHistory = [
@@ -462,8 +464,8 @@ export function handleResectVoxels(state, action, spatialIndex) {
       removedCount: step.removedCount,
       eorPercent: step.eorPercent,
       brainShiftMm: step.nextBrainShift.magnitudeMm,
-      mepAmplitudePct: step.nextMonitoring.mepAmplitudePct,
-      mepStatus: step.nextMonitoring.mepStatus,
+      mepAmplitudePct: monitoring.mepAmplitudePct,
+      mepStatus: monitoring.mepStatus,
       taskAppropriate: step.taskAppropriate,
       activeTaskId: state.activeTaskId,
       nearbyTractIds: step.nearbyTractIds,
@@ -479,7 +481,7 @@ export function handleResectVoxels(state, action, spatialIndex) {
     stage: state.stage,
     simState: state.simState,
     action: 'RESECT_VOXELS',
-    summary: `Aspirated ${step.removedCount} tumor voxel${step.removedCount === 1 ? '' : 's'} (EoR ${step.eorPercent}%, dMEP ${step.nextMonitoring.mepAmplitudePct}%)${breachNote}.${bleedStarted ? ` Active ${hemostasis.kind} bleed.` : ''}`,
+    summary: `Aspirated ${step.removedCount} tumor voxel${step.removedCount === 1 ? '' : 's'} (EoR ${step.eorPercent}%, dMEP ${monitoring.mepAmplitudePct}%)${breachNote}.${bleedStarted ? ` Active ${hemostasis.kind} bleed.` : ''}`,
     detail: {
       point3: step.point3,
       tool: 'aspirator',
@@ -487,8 +489,8 @@ export function handleResectVoxels(state, action, spatialIndex) {
       removedIds: step.removedIds,
       eorPercent: step.eorPercent,
       brainShiftMm: step.nextBrainShift.magnitudeMm,
-      mepPct: step.nextMonitoring.mepAmplitudePct,
-      mepStatus: step.nextMonitoring.mepStatus,
+      mepPct: monitoring.mepAmplitudePct,
+      mepStatus: monitoring.mepStatus,
       criticalBreaches: step.criticalBreaches,
     },
   });
@@ -500,9 +502,10 @@ export function handleResectVoxels(state, action, spatialIndex) {
     fatigue: nextFatigue,
     resectedVoxelIds: step.nextResectedVoxelIds,
     hemostasis,
+    anesthesia: afterResectionStep(state, step, bleedStarted),
     eorPercent: step.eorPercent,
     brainShift: step.nextBrainShift,
-    monitoring: step.nextMonitoring,
+    monitoring,
     perforatorIschemia: step.nextIschemia,
     tractDamage: step.nextTractDamage,
     resectionHistory: nextResectionHistory,
@@ -521,7 +524,7 @@ export function handleResectVoxels(state, action, spatialIndex) {
       removedCount: step.removedCount,
       eorPercent: step.eorPercent,
       brainShift: step.nextBrainShift,
-      monitoring: step.nextMonitoring,
+      monitoring,
       tractExposures: step.tractExposures,
       criticalBreaches: step.criticalBreaches,
       taskAppropriate: step.taskAppropriate,

@@ -106,6 +106,8 @@ describe('Brain shift, continuous monitoring and debrief scoring', () => {
       if (s.hemostasis?.active) {
         s = simTransition(s, { type: 'APPLY_HEMOSTASIS', method: 'cottonoid', point3: s.hemostasis.point3 }).state;
       }
+      // A clean run treats traction pain before it becomes severe.
+      if (s.anesthesia.painNrs >= 4) s = simTransition(s, { type: 'ANESTHESIA_REQUEST', request: 'local_anesthetic' }).state;
       s = simTransition(s, { type: 'RESECT_VOXELS', point3: [v.x, v.y, v.z], radiusMm: 5 }, cleanIndex).state;
     }
     if (s.hemostasis?.active) {

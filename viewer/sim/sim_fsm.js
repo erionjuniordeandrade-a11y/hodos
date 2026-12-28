@@ -44,6 +44,8 @@ import {
   handleCloseCavity,
 } from './sim_fsm_events.js';
 import { applyHemostasis } from './sim_hemostasis.js';
+import { advanceAnesthesia, applyAnesthesiaRequest } from './sim_anesthesia.js';
+import { autoCloseIfExpired } from './sim_fsm_state.js';
 import { buildReplayFrames } from './sim_fsm_replay.js';
 
 export {
@@ -78,11 +80,68 @@ function handleHemostasis(state, { method }) {
   };
 }
 
+function handleAnesthesiaRequest(state, { request }) {
+  if (state.stage !== 'CORTICAL_MAPPING' && state.stage !== 'SUBCORTICAL_RESECTION') {
+    return reject(state, 'ANESTHESIA_REQUEST_REJECTED', 'not_in_active_surgical_stage');
+  }
+  if (state.simState === 'STIMULATING') {
+    return reject(state, 'ANESTHESIA_REQUEST_REJECTED', 'stimulation_in_progress', {
+      request, message: 'Wait for the stimulation train to end.',
+    });
+  }
+  const outcome = applyAnesthesiaRequest(state, request);
+  if (!outcome.anesthesia) {
+    return reject(state, 'ANESTHESIA_REQUEST_REJECTED', outcome.reason, { request, message: outcome.message });
+  }
+  const { anesthesia, costSec, message } = outcome;
+  const elapsedSec = Number((state.elapsedSec + costSec).toFixed(2));
+  const timeline = appendTimeline(state.timeline, {
+    timeSec: elapsedSec,
+    stage: state.stage,
+    simState: state.simState,
+    action: 'ANESTHESIA_REQUEST',
+    summary: message,
+    detail: { request, mepPct: state.monitoring.mepAmplitudePct },
+  });
+  const exp = autoCloseIfExpired({
+    ...state,
+    anesthesia,
+    elapsedSec,
+    awakeTimeRemainingSec: Math.max(0, Number((state.awakeTimeRemainingSec - costSec).toFixed(2))),
+    timeline,
+    lastError: null,
+  }, 'ANESTHESIA_REQUEST');
+  return {
+    state: exp.state,
+    event: {
+      type: exp.expired ? 'AWAKE_WINDOW_EXPIRED' : 'ANESTHESIA_REQUESTED',
+      ok: true, request, message, awakeWindowExpired: exp.expired, debrief: exp.debrief,
+    },
+  };
+}
+
 /**
  * Pure FSM transition function: (state, action, spatialIndex) -> { state, event }.
- * Never mutates input state.
+ * Never mutates input state. Operating time spent by an action also moves the vitals.
  */
 export function simTransition(state, action, spatialIndex = null) {
+  const out = route(state, action, spatialIndex);
+  const spentSec = out.state.elapsedSec - state.elapsedSec;
+  const inSurgery = out.state.stage === 'CORTICAL_MAPPING' || out.state.stage === 'SUBCORTICAL_RESECTION';
+  const closed = out.event.type === 'AWAKE_WINDOW_EXPIRED';
+  if (action?.type === 'TICK_TIME' || !(spentSec > 0) || !(inSurgery || closed)) return out;
+  const vitals = advanceAnesthesia(out.state, spentSec);
+  const next = { ...out.state, anesthesia: vitals.anesthesia, monitoring: vitals.monitoring ?? out.state.monitoring };
+  if (!closed) return { ...out, state: next };
+  // The action that ran out the awake window: close again so the debrief counts its time.
+  const closeEntry = next.timeline.at(-1);
+  const again = autoCloseIfExpired(
+    { ...next, stage: state.stage, timeline: next.timeline.slice(0, -1) }, closeEntry.detail.causeAction,
+  );
+  return { state: again.state, event: { ...out.event, debrief: again.debrief } };
+}
+
+function route(state, action, spatialIndex) {
   if (!state || typeof state !== 'object') {
     throw new TypeError('simTransition requires a valid state object');
   }
@@ -108,6 +167,7 @@ export function simTransition(state, action, spatialIndex = null) {
     case 'REMOVE_TAG': return handleRemoveTag(state, action);
     case 'RESECT_VOXELS': return handleResectVoxels(state, action, spatialIndex);
     case 'APPLY_HEMOSTASIS': return handleHemostasis(state, action);
+    case 'ANESTHESIA_REQUEST': return handleAnesthesiaRequest(state, action);
     case 'RAISE_MAP':
     case 'PAUSE_RESECTION': return handlePerfusionIntervention(state, action);
     case 'TOGGLE_XRAY': return handleToggleXray(state, action);
