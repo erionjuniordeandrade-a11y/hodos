@@ -316,3 +316,21 @@ test('a displayed vital never shows an alarm value while the model is still belo
   assert.equal(getVitals(low).mapMmHg, 64);
   assert.equal(vitalsAdvice(low).id, 'raise_pressure');
 });
+
+test('recovery after low pressure stops at what an aspiration near the motor tract allowed', () => {
+  const nearIndex = {
+    querySphere: () => ({ tracts: {} }),
+    queryAllDistances: () => [{ tractId: 'CST_L', minDistanceMm: 7.9 }],
+  };
+  let low = resection();
+  for (let i = 0; i < 3; i++) low = ask(low, 'opioid_bolus');
+  low = tick(low, 30);
+  assert.ok(low.monitoring.mepAmplitudePct < 92 && low.anesthesia.mepBeforeDropPct === 100);
+  const step = send(low, { type: 'RESECT_VOXELS', point3: scenario.tumor_mesh.center, radiusMm: 5 }, nearIndex);
+  assert.ok(step.event.removedCount > 0);
+  assert.equal(step.state.monitoring.nearestMotorDistMm, 7.9);
+  assert.equal(step.state.perforatorIschemia.active, false);
+  const recovered = tick(awaken(step.state), 120);
+  assert.ok(getVitals(recovered).mapMmHg >= 65);
+  assert.equal(recovered.monitoring.mepAmplitudePct, 92);
+});

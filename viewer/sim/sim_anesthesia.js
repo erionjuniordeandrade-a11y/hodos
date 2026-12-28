@@ -26,8 +26,9 @@ export const HYPOTENSION_MAP_MMHG = 65;
 export const HYPERCAPNIA_ETCO2_MMHG = 50;
 export const BULGING_SWELLING_MM = 1.5;
 const HYPOTENSION_MEP_FLOOR_PCT = 55;
-// An aspiration step reports at least this dMEP when it is clear of the motor tracts.
+// An aspiration step at least MOTOR_TRACT_RANGE_MM from the motor tracts reports at least this dMEP.
 const CLEAR_OF_TRACTS_MEP_PCT = 92;
+const MOTOR_TRACT_RANGE_MM = 8;
 const LOCAL_ANESTHETIC_SEC = 45;
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -162,11 +163,14 @@ export function afterResectionStep(state, step, bleedStarted) {
   const raw = (nearSurface ? 2.5 : 0.3) + (bleedStarted ? 1.5 : 0);
   const painNrs = clamp(a.painNrs + raw * (a.localBlockSec > 0 ? 0.3 : 1), 0, 10);
   const bulging = swellingOf(a) >= BULGING_SWELLING_MM;
-  // During a low-pressure drop the step still says what the tracts allow: a value
-  // below CLEAR_OF_TRACTS_MEP_PCT is set by proximity, above it the earlier value stands.
+  // During a low-pressure drop the step still says what the tracts allow. Within
+  // MOTOR_TRACT_RANGE_MM, or after new damage, that value stands; clear of the tracts
+  // the step only echoes the held amplitude, so the earlier value stands.
   const allowed = step.nextMonitoring?.mepAmplitudePct;
+  const distMm = step.nextMonitoring?.nearestMotorDistMm;
+  const clear = allowed >= CLEAR_OF_TRACTS_MEP_PCT && (distMm == null || distMm >= MOTOR_TRACT_RANGE_MM);
   const mepBeforeDropPct = !a.hypotensionMepDrop || allowed == null ? a.mepBeforeDropPct
-    : allowed < CLEAR_OF_TRACTS_MEP_PCT ? allowed : Math.max(allowed, a.mepBeforeDropPct ?? allowed);
+    : clear ? Math.max(allowed, a.mepBeforeDropPct ?? allowed) : allowed;
   return withPeaks({
     ...a,
     mepBeforeDropPct,
