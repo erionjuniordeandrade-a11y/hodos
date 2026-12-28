@@ -17,6 +17,8 @@ async function run(viewport, name, withStimulation) {
   page.setDefaultTimeout(60000);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => m.type() === 'error' && errors.push('console: ' + m.text()));
+  page.on('crash', () => errors.push('page crashed'));
   const click = selector => page.locator(selector).click();
   const ask = request => click('[data-anesthesia-request="' + request + '"]');
   const text = id => page.locator('#' + id).innerText();
@@ -87,6 +89,11 @@ async function run(viewport, name, withStimulation) {
     console.log('Verified anesthesia requests, vitals and exported record at', name);
   } catch (error) {
     await page.screenshot({ path: out + '/' + name + '-failure.png' }).catch(() => {});
+    const seen = await page.evaluate(() => {
+      const sim = window.__awakeSimTest?.getState();
+      return sim && { stage: sim.stage, simState: sim.simState, elapsedSec: sim.elapsedSec, anesthesia: sim.anesthesia };
+    }).catch(e => 'state unreadable: ' + e.message);
+    console.error('FAILED at', name, JSON.stringify({ errors, seen }));
     throw error;
   } finally {
     await page.close();
