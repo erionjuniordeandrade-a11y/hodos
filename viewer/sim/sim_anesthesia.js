@@ -1,6 +1,13 @@
 // Pain, sedation, ventilation and blood pressure for the awake mapping simulator.
-// Every number is a teaching parameter of fictional cases, not a dose or a clinical
-// threshold. Pure browser-native ESM; zero DOM dependencies.
+// Fictional cases for teaching, not a dose table or a clinical tool. The alarm
+// thresholds follow published values (PMIDs checked against PubMed 2026-12-28):
+//   MAP < 65 mmHg      Salmasi 2017, PMID 27792044; POQI consensus (Sessler 2019), PMID 30916004
+//   pain NRS 7 to 10   severe pain, Serlin 1995, PMID 7659438
+//   dMEP <= 50%        major warning criterion, ASNM (Macdonald 2013), PMID 24055297
+//   awake technique    scalp block and titrated sedation, Kim & Choi 2020, PMID 33329824
+// The EtCO2 alarm (50 mmHg) sits above the normal 35 to 45 mmHg range. Baselines, rates,
+// effect sizes and the sedation scale are simulation dynamics with no clinical source.
+// Pure browser-native ESM; zero DOM dependencies.
 
 import { isMotorCstTract } from './sim_neurophys_core.js';
 
