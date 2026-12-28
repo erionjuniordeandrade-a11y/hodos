@@ -25,10 +25,11 @@ export {
 
 import { evaluateStimulation as evaluateAtSite } from './sim_neurophys_stim.js';
 import { applyPatientState } from './sim_anesthesia.js';
+import { applyBaselineDeficit } from './sim_baseline.js';
 
-/** A stimulation result as the team can read it: site physiology, then the patient's state. */
+/** A stimulation result as the team can read it: site physiology, the patient's state, then the baseline. */
 export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
-  return applyPatientState(state, evaluateAtSite(state, stimEvent, spatialIndex));
+  return applyBaselineDeficit(state, applyPatientState(state, evaluateAtSite(state, stimEvent, spatialIndex)));
 }
 export { evaluateResectionStep } from './sim_neurophys_resect.js';
 export { computeDebriefScore } from './sim_neurophys_score.js';
