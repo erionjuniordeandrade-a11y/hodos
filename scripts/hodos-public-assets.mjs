@@ -9,7 +9,7 @@ export const modules=[
   'awake_sim.js',
   'sim/sim_spatial.js','sim/sim_spatial_build.js',
   'sim/sim_fsm.js','sim/sim_fsm_state.js','sim/sim_fsm_ops.js','sim/sim_fsm_stim.js','sim/sim_fsm_events.js','sim/sim_fsm_replay.js',
-  'sim/sim_neurophys.js','sim/sim_neurophys_core.js','sim/sim_neurophys_stim.js','sim/sim_neurophys_resect.js','sim/sim_neurophys_score.js','sim/sim_hemostasis.js',
+  'sim/sim_neurophys.js','sim/sim_neurophys_core.js','sim/sim_neurophys_stim.js','sim/sim_neurophys_resect.js','sim/sim_neurophys_score.js','sim/sim_hemostasis.js','sim/sim_anesthesia.js',
   'sim/sim_scenarios.js','sim/sim_scenarios_cases.js','sim/sim_cortical_sites.js',
   'sim/sim_dulip.js','sim/sim_dulip_responses.js','sim/sim_dulip_audio.js','sim/sim_task_visuals.js',
   'sim/sim_ecog.js','sim/sim_emg.js','sim/sim_mri_preview.js',

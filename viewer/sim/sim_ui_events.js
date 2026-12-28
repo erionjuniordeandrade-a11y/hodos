@@ -1,6 +1,7 @@
 // FSM event handler bridge for the Hodos Awake Mapping Simulator.
 // Translates accepted and rejected FSM events into UI, audio, and 3D viewport side effects.
 
+import { vitalsAdvice } from './sim_anesthesia.js';
 import { getEmgRecruitment } from './sim_emg.js';
 import { getDulipTaskById } from './sim_dulip.js';
 
@@ -14,7 +15,9 @@ export function createEventHandlers({
   announce,
 }) {
   function handleRejectedEvent(event) {
-    if (event.reason === 'resection_paused_for_perfusion') {
+    if (event.type === 'ANESTHESIA_REQUEST_REJECTED') {
+      if (event.message) consoleUi.showAlert(event.message, 'warn', 4000);
+    } else if (event.reason === 'resection_paused_for_perfusion') {
       consoleUi.showAlert(event.message, 'info', 2200);
     } else if (event.reason === 'budget_exceeded') {
       announce(preopUi.showBudgetError(event.totalCostSec, event.budgetSec));
@@ -47,6 +50,11 @@ export function createEventHandlers({
       simAudio.stopStimMonitor();
       consoleUi.releaseEmg();
       if (event.type !== 'STIMULATION_COMPLETED' && !lastTrial) patientUi.cancelLiveSpeech();
+    }
+    const advice = nextState.stage === 'DEBRIEF' ? null : vitalsAdvice(nextState);
+    if (advice && advice.id !== vitalsAdvice(prevState)?.id && event.type !== 'ANESTHESIA_REQUESTED') {
+      consoleUi.showAlert(advice.text, 'warn', 6000);
+      announce(advice.text);
     }
     switch (event.type) {
       case 'BATTERY_SELECTED':
@@ -263,6 +271,12 @@ export function createEventHandlers({
           meta: 'Hemostasis',
           text: event.message,
         });
+        break;
+
+      case 'ANESTHESIA_REQUESTED':
+        consoleUi.showAlert(event.message, 'info', 3500);
+        patientUi.appendFeedEntry(nextState, { kind: 'event', meta: 'Anesthesia', text: event.message });
+        announce(event.message);
         break;
 
       case 'XRAY_TOGGLED':

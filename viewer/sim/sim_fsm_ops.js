@@ -2,6 +2,7 @@
 // configuration, sterile tag placement, voxel resection, X-ray gates, and closure.
 
 import { checkResectionBleed } from './sim_hemostasis.js';
+import { afterResectionStep } from './sim_anesthesia.js';
 import { normalizeHfIsiMs } from './sim_neurophys_core.js';
 import { getPerforatorIschemia } from './sim_neurophys_resect.js';
 import { normalizePoint3 } from './sim_spatial.js';
@@ -500,6 +501,7 @@ export function handleResectVoxels(state, action, spatialIndex) {
     fatigue: nextFatigue,
     resectedVoxelIds: step.nextResectedVoxelIds,
     hemostasis,
+    anesthesia: afterResectionStep(state, step, bleedStarted),
     eorPercent: step.eorPercent,
     brainShift: step.nextBrainShift,
     monitoring: step.nextMonitoring,

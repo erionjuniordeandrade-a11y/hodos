@@ -8,6 +8,7 @@ export const TUTORIAL_STEP_IDS = Object.freeze([
 
 import { getPerforatorIschemia } from './sim_neurophys_resect.js';
 import { isExcludedTrial } from './sim_dulip_responses.js';
+import { vitalsAdvice } from './sim_anesthesia.js';
 
 const freezePoint = (point) => Object.freeze([...point]);
 const toolSelector = (tool) => `#simToolPalette [data-tool="${tool}"]`;
@@ -251,6 +252,8 @@ function nextSafetyAction(sim) {
     return item('raise_map', 'dMEP alarm! Right panel · Direct Cortical MEP → click Raise MAP + Pause. Wait for recovery before resuming aspiration.',
       false, '#raiseMapBtn');
   }
+  const advice = sim?.stage === 'CORTICAL_MAPPING' || sim?.stage === 'SUBCORTICAL_RESECTION' ? vitalsAdvice(sim) : null;
+  if (advice) return item(advice.id, advice.text, false, advice.target);
   return null;
 }
 

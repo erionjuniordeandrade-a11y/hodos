@@ -23,6 +23,12 @@ export {
   applyBrainShiftToQueryPoint,
 } from './sim_neurophys_core.js';
 
-export { evaluateStimulation } from './sim_neurophys_stim.js';
+import { evaluateStimulation as evaluateAtSite } from './sim_neurophys_stim.js';
+import { applyPatientState } from './sim_anesthesia.js';
+
+/** A stimulation result as the team can read it: site physiology, then the patient's state. */
+export function evaluateStimulation(state, stimEvent, spatialIndex = null) {
+  return applyPatientState(state, evaluateAtSite(state, stimEvent, spatialIndex));
+}
 export { evaluateResectionStep } from './sim_neurophys_resect.js';
 export { computeDebriefScore } from './sim_neurophys_score.js';

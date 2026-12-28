@@ -44,6 +44,8 @@ import {
   handleCloseCavity,
 } from './sim_fsm_events.js';
 import { applyHemostasis } from './sim_hemostasis.js';
+import { applyAnesthesiaRequest } from './sim_anesthesia.js';
+import { autoCloseIfExpired } from './sim_fsm_state.js';
 import { buildReplayFrames } from './sim_fsm_replay.js';
 
 export {
@@ -78,6 +80,41 @@ function handleHemostasis(state, { method }) {
   };
 }
 
+function handleAnesthesiaRequest(state, { request }) {
+  if (state.stage !== 'CORTICAL_MAPPING' && state.stage !== 'SUBCORTICAL_RESECTION') {
+    return reject(state, 'ANESTHESIA_REQUEST_REJECTED', 'not_in_active_surgical_stage');
+  }
+  const outcome = applyAnesthesiaRequest(state, request);
+  if (!outcome.anesthesia) {
+    return reject(state, 'ANESTHESIA_REQUEST_REJECTED', outcome.reason, { request, message: outcome.message });
+  }
+  const { anesthesia, costSec, message } = outcome;
+  const elapsedSec = Number((state.elapsedSec + costSec).toFixed(2));
+  const timeline = appendTimeline(state.timeline, {
+    timeSec: elapsedSec,
+    stage: state.stage,
+    simState: state.simState,
+    action: 'ANESTHESIA_REQUEST',
+    summary: message,
+    detail: { request, mepPct: state.monitoring.mepAmplitudePct },
+  });
+  const exp = autoCloseIfExpired({
+    ...state,
+    anesthesia,
+    elapsedSec,
+    awakeTimeRemainingSec: Math.max(0, Number((state.awakeTimeRemainingSec - costSec).toFixed(2))),
+    timeline,
+    lastError: null,
+  }, 'ANESTHESIA_REQUEST');
+  return {
+    state: exp.state,
+    event: {
+      type: exp.expired ? 'AWAKE_WINDOW_EXPIRED' : 'ANESTHESIA_REQUESTED',
+      ok: true, request, message, awakeWindowExpired: exp.expired, debrief: exp.debrief,
+    },
+  };
+}
+
 /**
  * Pure FSM transition function: (state, action, spatialIndex) -> { state, event }.
  * Never mutates input state.
@@ -108,6 +145,7 @@ export function simTransition(state, action, spatialIndex = null) {
     case 'REMOVE_TAG': return handleRemoveTag(state, action);
     case 'RESECT_VOXELS': return handleResectVoxels(state, action, spatialIndex);
     case 'APPLY_HEMOSTASIS': return handleHemostasis(state, action);
+    case 'ANESTHESIA_REQUEST': return handleAnesthesiaRequest(state, action);
     case 'RAISE_MAP':
     case 'PAUSE_RESECTION': return handlePerfusionIntervention(state, action);
     case 'TOGGLE_XRAY': return handleToggleXray(state, action);

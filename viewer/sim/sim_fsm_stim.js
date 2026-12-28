@@ -169,6 +169,7 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
       falseNegative: Boolean(result.falseNegative),
       afterdischargeTriggered: result.afterdischargeTriggered,
       invalidatedByAd: Boolean(result.invalidatedByAd),
+      stateConfound: result.stateConfound,
       seizureTriggered: result.seizureTriggered,
       taskAppropriate: result.taskAppropriate,
       meaningfulNegative: result.meaningfulNegative,
@@ -259,6 +260,7 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
     deficitTriggered: result.deficitTriggered,
     afterdischargeTriggered: Boolean(result.afterdischargeTriggered),
     invalidatedByAd: Boolean(result.invalidatedByAd),
+    stateConfound: result.stateConfound,
     seizureTriggered: Boolean(result.seizureTriggered),
     tractId: result.hitTractId ?? result.falseNegative?.tractId ?? null,
     corticalSiteId: result.corticalSiteId,
@@ -306,6 +308,8 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
     summary = `FOCAL SEIZURE triggered by stimulating through active afterdischarges (−10 min awake time).`;
   } else if (result.afterdischargeTriggered) {
     summary = `ECoG AFTERDISCHARGE detected after ${effectiveDuration.toFixed(1)}s at ${result.amplitudeMa.toFixed(1)} mA (irritability ${Math.round(nextIrritability)}%).`;
+  } else if (result.stateConfound) {
+    summary = result.timelineSummary;
   } else if (result.deficitTriggered) {
     const source = [result.hitTractId, result.corticalSiteId && `cortical site ${result.corticalSiteId}`]
       .filter(Boolean).join(' + ');

@@ -3,6 +3,7 @@
 // Pure browser-native ESM; zero DOM dependencies.
 
 import { isExcludedTrial } from './sim_dulip_responses.js';
+import { summarizeAnesthesia } from './sim_anesthesia.js';
 import {
   CRITICAL_TRANSECTION_LIMIT,
   SEIZURE_TIME_PENALTY_SEC,
@@ -178,6 +179,8 @@ export function computeDebriefScore(state) {
   const awakeExpired = Number(state.awakeTimeRemainingSec ?? 1) <= 0;
   if (highFatigue) compScore -= 10;
   if (awakeExpired) compScore -= 15;
+  const anesthesia = summarizeAnesthesia(state);
+  compScore -= anesthesia.penalty;
 
   const complicationManagementScore = Math.round(clamp(compScore, 0, 100));
 
@@ -249,6 +252,7 @@ export function computeDebriefScore(state) {
       : '';
     summaryBullets.push(`dMEP nadir ${Math.round(ischemia.nadirPct)}%. At closure: ${lastPct}%.${continued}`);
   }
+  if (anesthesia.bullet) summaryBullets.push(anesthesia.bullet);
   if (skippedRampPenalty) {
     summaryBullets.push(
       'Skipped cortical threshold calibration ramp (initial cortical stimulation >= 5.0 mA without ramping from <= 2.5 mA).'
@@ -331,6 +335,7 @@ export function computeDebriefScore(state) {
         peakIrritability: Number(peakIrritability.toFixed(1)),
         awakeTimeLostToSeizuresSec: seizures.length * SEIZURE_TIME_PENALTY_SEC,
         skippedRampPenalty,
+        anesthesia: anesthesia.breakdown,
       },
     },
     diagnosticAccuracy: {

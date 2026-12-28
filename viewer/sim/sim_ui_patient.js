@@ -177,7 +177,7 @@ export function createPatientController({
     if (trialFeedback.invalid) {
       liveSpeech.reset();
       lastDiagnosticHint = '';
-      const text = 'Trial interrupted. No reliable task response.';
+      const text = res.stateConfound ? res.symptom : 'Trial interrupted. No reliable task response.';
       appendFeedEntry(nextState, {
         patient: true, kind: 'event', meta: 'Trial excluded', text,
         statusLabel: 'Excluded', statusKind: 'hesitation',

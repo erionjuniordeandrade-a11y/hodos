@@ -1,6 +1,7 @@
 import { createEcogStrip, createMepMonitor } from './sim_ecog.js';
 import { createEmgScope, EMG_CHANNELS } from './sim_emg.js';
 import { getPerforatorIschemia } from './sim_neurophys_resect.js';
+import { getVitals, vitalsAdvice, HYPOTENSION_MAP_MMHG, HYPERCAPNIA_ETCO2_MMHG, SEVERE_PAIN_NRS } from './sim_anesthesia.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -25,6 +26,34 @@ export function createMonitoringController(dispatch) {
   const emgScope = createEmgScope($('emgCanvas'), $('emgMode'), EMG_CHANNELS.map(({ id }) => $(`emg-${id}`)));
 
   raiseMapBtn.addEventListener('click', () => dispatch({ type: 'RAISE_MAP' }));
+
+  const vitalsBox = $('vitalsBox');
+  const vitalsNote = $('vitalsNote');
+  const vitalsFields = {
+    sedation: $('vitalsSedation'), map: $('vitalsMap'), hr: $('vitalsHr'), etco2: $('vitalsEtco2'), pain: $('vitalsPain'),
+  };
+  vitalsBox.addEventListener('click', (e) => {
+    const request = e.target.closest('[data-anesthesia-request]')?.dataset.anesthesiaRequest;
+    if (request) dispatch({ type: 'ANESTHESIA_REQUEST', request });
+  });
+  const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+  const setFlag = (el, low) => { el.dataset.alarm = String(Boolean(low)); };
+
+  function renderVitals(state) {
+    const v = getVitals(state);
+    vitalsBox.dataset.sedation = v.sedationLevel;
+    setText(vitalsFields.sedation, `${v.sedationLevel[0].toUpperCase()}${v.sedationLevel.slice(1)}`);
+    setText(vitalsFields.map, String(v.mapMmHg));
+    setText(vitalsFields.hr, String(v.hrBpm));
+    setText(vitalsFields.etco2, String(v.etco2MmHg));
+    setText(vitalsFields.pain, `${Math.round(v.painNrs)}/10`);
+    setFlag(vitalsFields.map, v.mapMmHg < HYPOTENSION_MAP_MMHG);
+    setFlag(vitalsFields.etco2, v.etco2MmHg >= HYPERCAPNIA_ETCO2_MMHG);
+    setFlag(vitalsFields.pain, v.painNrs >= SEVERE_PAIN_NRS);
+    const advice = vitalsAdvice(state);
+    vitalsBox.dataset.advice = advice?.id ?? 'none';
+    setText(vitalsNote, advice?.text.replace(/ Right panel · Anesthesia → /, ' ') ?? 'Awake, comfortable and breathing well.');
+  }
 
   applyCottonoidBtn.addEventListener('click', () => dispatch({ type: 'APPLY_HEMOSTASIS', method: 'cottonoid' }));
 
@@ -64,6 +93,7 @@ export function createMonitoringController(dispatch) {
     mepStatusVal.textContent = `${mepPct}% · ${mepSt[0].toUpperCase()}${mepSt.slice(1)}`;
     mepMonitor.render({ mepAmplitudePct: mepPct, mepStatus: mepSt });
 
+    renderVitals(state);
     const ischemia = getPerforatorIschemia(state);
     const inResection = state.stage === 'SUBCORTICAL_RESECTION';
     raiseMapBtn.hidden = !inResection || !ischemia.active || (ischemia.resectionPaused && ischemia.mapBoostActive);

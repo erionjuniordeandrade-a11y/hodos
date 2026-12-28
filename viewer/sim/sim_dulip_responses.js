@@ -252,7 +252,8 @@ export function createLiveUtterance(trial) {
 }
 
 export function isExcludedTrial(result) {
-  return Boolean(result && (result.invalidatedByAd || result.afterdischargeTriggered || result.seizureTriggered));
+  return Boolean(result && (result.invalidatedByAd || result.afterdischargeTriggered || result.seizureTriggered
+    || result.stateConfound));
 }
 
 // Use the same observation for the task card and patient feed. A held pulse
