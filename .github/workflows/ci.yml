@@ -88,6 +88,7 @@ jobs:
           node tests/perf/awake_language.mjs --url=http://127.0.0.1:51038 --out=output/ci/graded/language
           node tests/perf/awake_motor_cognition.mjs --url=http://127.0.0.1:51038 --out=output/ci/graded/motor-cognition
           node tests/perf/awake_anesthesia.mjs --url=http://127.0.0.1:51038 --out=output/ci/graded/anesthesia
+          node tests/perf/awake_case_variants.mjs --url=http://127.0.0.1:51038 --out=output/ci/graded/case-variants
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -7,8 +7,10 @@ import {
   BATTERY_FRAMEWORK_LABEL,
   applyDoubleTaskSwap,
   computeBatteryBudgetCost,
+  getDulipTaskById,
 } from './sim_dulip.js';
 import { loadT1Template, renderTumorMriSlices, MRI_PREVIEW_LEGEND } from './sim_mri_preview.js';
+import { CASE_VARIANTS } from './sim_case_variants.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -16,7 +18,7 @@ export const BATTERY_TASK_COSTS = Object.freeze(
   Object.fromEntries(AWAKE_BATTERY_TASKS.map((t) => [t.id, t.timeCostSec])),
 );
 
-export function createPreopController({ scenarios, formatClock, onStartMapping, onGuidanceChange }) {
+export function createPreopController({ scenarios, formatClock, onStartMapping, onGuidanceChange, onVariantChange }) {
   const scenarioSelect = $('scenarioSelect');
   const preopPanel = $('preopPanel');
   if (preopPanel && !$('preopMriStrip')) {
@@ -102,9 +104,26 @@ export function createPreopController({ scenarios, formatClock, onStartMapping, 
     for (const sc of scenarios) {
       const opt = document.createElement('option');
       opt.value = sc.id;
-      opt.textContent = sc.title;
+      // The anatomy only: the variant picker beside it names the pathology.
+      opt.textContent = sc.title.replace(/ (LGG|Glioma)$/, '');
       scenarioSelect.appendChild(opt);
     }
+  }
+
+  // Pathology variant of the chosen anatomy; it can change only before the case starts.
+  const variantSelect = document.createElement('select');
+  variantSelect.id = 'variantSelect';
+  variantSelect.className = 'sim-select';
+  variantSelect.setAttribute('aria-label', 'Select case variant');
+  for (const { id, label } of CASE_VARIANTS) variantSelect.append(new Option(label, id));
+  scenarioSelect?.after(variantSelect);
+  variantSelect.addEventListener('change', () => onVariantChange?.(variantSelect.value));
+
+  function baselineNote(sc) {
+    const [taskId, cfg] = Object.entries(sc.patient_profile.baselineDeficits ?? {})[0] ?? [];
+    if (!cfg) return '';
+    const task = getDulipTaskById(taskId)?.name ?? taskId;
+    return ` Baseline deficit: errors on about ${Math.round(cfg.errorRate * 100)}% of ${task} items before any stimulation.`;
   }
 
   function renderMri(scenario) {
@@ -148,6 +167,8 @@ export function createPreopController({ scenarios, formatClock, onStartMapping, 
     lastState = state;
     const inPreop = state.stage === 'PREOP_BATTERY';
     preopPanel.hidden = !inPreop;
+    variantSelect.disabled = !inPreop;
+    variantSelect.value = state.scenario.variant ?? 'primary_lgg';
     if (!inPreop) return;
 
     const sc = state.scenario;
@@ -165,8 +186,8 @@ export function createPreopController({ scenarios, formatClock, onStartMapping, 
     preopTitle.textContent = sc.title;
     const pp = sc.patient_profile;
     casePatientMeta.textContent = `Simulated patient · ${pp.age}y (${pp.handedness}) · Baseline ${pp.baselineLatencyMs} ms · Awake ${formatClock(sc.awake_budget_sec)}`;
-    caseVignette.textContent = sc.clinical_vignette;
-    caseVignette.title = sc.clinical_vignette;
+    caseVignette.textContent = sc.clinical_vignette + baselineNote(sc);
+    caseVignette.title = caseVignette.textContent;
 
     const tractSummary = Object.entries(sc.tract_thresholds || {})
       .map(([id, cfg]) => `${cfg.label} (${id})`)

@@ -81,3 +81,16 @@ test('a tag placed on baseline errors alone is reported and earns no mapping cre
   assert.equal(plain.mappingEfficiency.breakdown.baseline.errors, 0);
   assert.doesNotMatch(plain.summaryBullets.join(' '), /Baseline\./);
 });
+
+test('the patient shows a baseline error like any other error, and Practice names it as baseline', async () => {
+  const { observeTask, previewLiveInterruption } = await import('../../viewer/sim/sim_dulip_responses.js');
+  const { createTrialPrompt } = await import('../../viewer/sim/sim_dulip.js');
+  const state = trial(mapping(withBaseline(1)), quietPoint);
+  const result = { ...state.stimHistory[0], mode: 'penfield_60hz' };
+  const prompt = createTrialPrompt('do80_naming', 0);
+  const seen = observeTask(prompt, result, 0, () => 0.5);
+  assert.match(seen.line.diagnosticHint, /baseline/i);
+  assert.notEqual(seen.line.status, 'normal');
+  assert.ok(previewLiveInterruption(prompt, result, 'This is a'), 'the live utterance breaks too');
+  assert.equal(observeTask(prompt, { ...result, baselineError: false, deficitType: null }, 0, () => 0.5).line, undefined);
+});

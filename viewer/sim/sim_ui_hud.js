@@ -107,7 +107,7 @@ export function createHudRenderer({ formatClock }) {
     const shiftMm = Number(state.brainShift?.magnitudeMm ?? 0);
     if (hudBrainShiftVal) hudBrainShiftVal.textContent = `${shiftMm.toFixed(1)} mm`;
     if (hudBrainShiftNote) hudBrainShiftNote.textContent = getVitals(state).swellingMm >= BULGING_SWELLING_MM
-      ? 'Brain bulging · high EtCO₂'
+      ? (state.scenario.pathology?.edemaSwellingMm ? 'Brain bulging · edema and EtCO₂' : 'Brain bulging · high EtCO₂')
       : shiftMm >= 1.5
       ? 'Subcortical drift'
       : shiftMm > 0

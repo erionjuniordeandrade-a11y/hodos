@@ -276,7 +276,7 @@ function drawFallbackSlice(canvas, label) {
   ctx.fillText('T1 unavailable', 6, h - 8);
 }
 
-function paintSliceOnCanvas(canvas, slice, { highRes = false, coreRadiusRatio = 0.67 } = {}) {
+function paintSliceOnCanvas(canvas, slice, { highRes = false, coreRadiusRatio = 0.67, pathology = null } = {}) {
   if (!canvas || typeof canvas.getContext !== 'function') return;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -358,6 +358,32 @@ function paintSliceOnCanvas(canvas, slice, { highRes = false, coreRadiusRatio = 
   ctx.beginPath();
   ctx.arc(cx, cy, corePx, 0, Math.PI * 2);
   ctx.stroke();
+
+  if (pathology?.grade === 'high') {
+    // Illustrative high-grade look: edema halo, dark necrotic centre, bright enhancing rim.
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.16)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, rPx * 1.55, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(5, 11, 18, 0.82)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, corePx * 0.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.86)';
+    ctx.lineWidth = isLarge ? 3.5 : 2.25;
+    ctx.beginPath();
+    ctx.arc(cx, cy, corePx * 0.8, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (pathology?.grade === 'recurrent') {
+    // Illustrative redo look: the earlier cavity, dark with a thin grey scar rim.
+    ctx.fillStyle = 'rgba(5, 11, 18, 0.78)';
+    ctx.strokeStyle = 'rgba(203, 213, 225, 0.8)';
+    ctx.lineWidth = isLarge ? 1.5 : 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, corePx * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
 
   // Crisp dashed outer diffuse infiltration contour ring
   ctx.save?.();
@@ -447,7 +473,7 @@ export function renderTumorMriSlices(
     const slice = extractMriSlice(t1Data.volume, meta, t.axis, center, radiusMm);
     slices[t.axis] = slice;
     if (t.canvas) {
-      paintSliceOnCanvas(t.canvas, slice, { highRes });
+      paintSliceOnCanvas(t.canvas, slice, { highRes, pathology: scenario.pathology });
     }
   }
   return { rendered: true, slices, legend: MRI_PREVIEW_LEGEND };

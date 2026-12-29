@@ -251,6 +251,8 @@ export function createLiveUtterance(trial) {
   };
 }
 
+const BASELINE_HINT = 'Pre-operative baseline error, not a stimulation effect: the site response did not reproduce.';
+
 export function isExcludedTrial(result) {
   return Boolean(result && (result.invalidatedByAd || result.afterdischargeTriggered || result.seizureTriggered
     || result.stateConfound));
@@ -266,6 +268,13 @@ export function observeTask(trial, result, fatigue = 0, rng = Math.random, previ
     feedback.pointedChoice = result.deficitType === 'semantic_paraphasia' && !result.falseNegative
       ? trial.wrongChoice : trial.correctChoice;
   }
+  if (result.baselineError && trial.taskId !== 'line_bisection') {
+    feedback.line = {
+      ...buildPatientResponse({ prompt: trial, deficitType: result.deficitType, fatigue, rng }),
+      diagnosticHint: BASELINE_HINT,
+    };
+    return feedback;
+  }
   if (trial.taskId === 'line_bisection') {
     const same = previous?.trial === trial && previous.line &&
       previous.result.deficitType === result.deficitType &&
@@ -279,7 +288,8 @@ export function observeTask(trial, result, fatigue = 0, rng = Math.random, previ
 }
 
 export function previewLiveInterruption(trial, result, spoken) {
-  if (!result?.deficitTriggered || isExcludedTrial(result) || result.activeTaskId !== trial.taskId) return null;
+  // A baseline error looks like any other error; only repetition and the known baseline tell them apart.
+  if (!(result?.deficitTriggered || result?.baselineError) || isExcludedTrial(result) || result.activeTaskId !== trial.taskId) return null;
   const { deficitType } = result;
   if (deficitType === 'mep_twitch' && result.mepReadout?.mepTriggered) {
     const part = motorPart(result.mepReadout);

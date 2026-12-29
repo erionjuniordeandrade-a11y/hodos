@@ -254,7 +254,7 @@ export function createPatientController({
           kind: 'normal',
           meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA${taskLatency}${practiceMep}`,
           text: practiceObservation,
-          statusLabel: resp.status === 'hesitation' ? 'Hesitation' : 'Normal',
+          statusLabel: res.baselineError ? 'Baseline error' : resp.status === 'hesitation' ? 'Hesitation' : 'Normal',
           statusKind: resp.status === 'hesitation' ? 'hesitation' : 'normal',
         });
       }

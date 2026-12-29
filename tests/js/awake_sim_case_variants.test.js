@@ -78,3 +78,16 @@ test('the session log names the case variant', () => {
   assert.equal(log.caseVariant, 'hgg');
   assert.equal(exportSessionLog(resection(SCENARIOS[1])).caseVariant, 'primary_lgg');
 });
+
+test('a baseline deficit must name a recommended task, a known deficit and a rate between 0 and 1', () => {
+  const base = SCENARIOS[0];
+  const withDeficit = (task, cfg) => validateScenario({
+    ...base, patient_profile: { ...base.patient_profile, baselineDeficits: { [task]: cfg } },
+  });
+  assert.equal(withDeficit('do80_naming', { deficitType: 'anomia', errorRate: 0.2 }).valid, true);
+  for (const [task, cfg] of [
+    ['not_a_task', { deficitType: 'anomia', errorRate: 0.2 }],
+    ['do80_naming', { deficitType: 'made_up', errorRate: 0.2 }],
+    ['do80_naming', { deficitType: 'anomia', errorRate: 1 }],
+  ]) assert.deepEqual(withDeficit(task, cfg).errors, [`Invalid baseline deficit for ${task}`]);
+});
