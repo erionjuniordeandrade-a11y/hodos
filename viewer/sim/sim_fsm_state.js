@@ -331,6 +331,7 @@ export function exportSessionLog(state) {
     seed: state.seed,
     scenarioId: state.scenario?.id ?? 'unknown',
     scenarioTitle: state.scenario?.title ?? state.scenario?.id ?? 'unknown',
+    caseVariant: state.scenario?.variant ?? 'primary_lgg',
     mode: state.mode,
     stage: state.stage,
     selectedTaskIds: [...state.selectedTaskIds],

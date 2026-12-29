@@ -1,6 +1,7 @@
 // FSM handlers for manual threshold locking, blind deficit classification,
 // cold Ringer's irrigation, and physiological time stepping. Zero DOM deps.
 
+import { isCorrectCall } from './sim_baseline.js';
 import { advancePerfusion } from './sim_neurophys_resect.js';
 import { advanceAnesthesia, excludedTrialMessage } from './sim_anesthesia.js';
 import { isExcludedTrial } from './sim_dulip_responses.js';
@@ -108,7 +109,7 @@ export function handleClassifyResponse(state, action) {
   }
 
   const trueDeficit = target.trueDeficit ?? (target.deficitTriggered ? (target.deficitType ?? 'speech_arrest') : 'normal');
-  const correct = classifiedDeficit === trueDeficit;
+  const correct = isCorrectCall(target, classifiedDeficit, trueDeficit);
   const record = {
     id: `cls_${stimIndex + 1}`,
     stimIndex,

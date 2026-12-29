@@ -1,6 +1,20 @@
 // Deterministic awake patient response generator (raw blind OR observation text
 // for Graded Mode + clinical teaching hints for Practice Mode & Debrief).
 
+export const BASELINE_HINT = 'Pre-operative baseline error, not a stimulation effect: the site response did not reproduce.';
+
+// Task mismatch remains in the mapping record, but it cannot explain a visible baseline error.
+export function practiceHint(result, fallback) {
+  if (result.baselineError) return BASELINE_HINT;
+  const corticalNote = result.corticalSiteId && !result.hitTractId
+    ? result.falseNegative?.reason ?? (result.probabilisticMiss
+      ? 'The simulated cortical response can vary between trials.'
+      : result.symptom)
+    : null;
+  const note = corticalNote ?? result.falseNegative?.clinicalNote ?? result.mepReadout?.polarityCaution;
+  return note || fallback || '';
+}
+
 function buildBlindNormalText(prompt, neglectOffsetPct) {
   switch (prompt.taskId) {
     case 'counting':
@@ -262,31 +276,42 @@ export function observeTask(trial, result, fatigue = 0, rng = Math.random, previ
   if (isExcludedTrial(result)) return { trial, invalid: true };
   const feedback = { trial, result };
   if (result.mepReadout?.mepTriggered) return feedback;
+  const silentMiss = Boolean(result.falseNegative && !result.baselineError);
   if (trial.taskId === 'pptt_semantic') {
-    feedback.pointedChoice = result.deficitType === 'semantic_paraphasia' && !result.falseNegative
+    feedback.pointedChoice = result.deficitType === 'semantic_paraphasia' && !silentMiss
       ? trial.wrongChoice : trial.correctChoice;
+  }
+  if (result.baselineError && trial.taskId !== 'line_bisection') {
+    feedback.line = {
+      ...buildPatientResponse({ prompt: trial, deficitType: result.deficitType, fatigue, rng }),
+      diagnosticHint: BASELINE_HINT,
+    };
+    return feedback;
   }
   if (trial.taskId === 'line_bisection') {
     const same = previous?.trial === trial && previous.line &&
       previous.result.deficitType === result.deficitType &&
+      Boolean(previous.result.baselineError) === Boolean(result.baselineError) &&
       Boolean(previous.result.falseNegative) === Boolean(result.falseNegative);
     feedback.line = same ? previous.line : buildPatientResponse({
-      prompt: trial, deficitType: result.deficitType, isFalseNegative: Boolean(result.falseNegative), fatigue, rng,
+      prompt: trial, deficitType: result.deficitType, isFalseNegative: silentMiss, fatigue, rng,
     });
+    if (result.baselineError) feedback.line = { ...feedback.line, diagnosticHint: BASELINE_HINT };
     feedback.lineBisectionOffsetPct = feedback.line.neglectOffsetPct;
   }
   return feedback;
 }
 
 export function previewLiveInterruption(trial, result, spoken) {
-  if (!result?.deficitTriggered || isExcludedTrial(result) || result.activeTaskId !== trial.taskId) return null;
+  // A baseline error looks like any other error; only repetition and the known baseline tell them apart.
+  if (!(result?.deficitTriggered || result?.baselineError) || isExcludedTrial(result) || result.activeTaskId !== trial.taskId) return null;
   const { deficitType } = result;
   if (deficitType === 'mep_twitch' && result.mepReadout?.mepTriggered) {
     const part = motorPart(result.mepReadout);
     return { deficitType, text: `The ${part} jerks briefly with the pulse.`,
       recovery: `The ${part} relaxes.`, speech: '' };
   }
-  if (result.falseNegative) return null;
+  if (result.falseNegative && !result.baselineError) return null;
   const dual = trial.taskId === 'double_task';
   if (trial.stimulusType === 'motor' && (deficitType === 'motor_arrest' || (dual && deficitType === 'neglect_shift'))) {
     const movement = deficitType === 'neglect_shift'

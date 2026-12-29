@@ -289,6 +289,10 @@ export function validateScenario(scenario) {
       errors.push('patient_profile.fatigueRate must be >= 0');
     }
     if (typeof pp.speechStyle !== 'string' || !pp.speechStyle) errors.push('patient_profile.speechStyle required');
+    for (const [task, cfg] of Object.entries(pp.baselineDeficits ?? {})) {
+      if (!scenario.recommended_tasks?.includes(task) || !VALID_DEFICIT_TYPES.includes(cfg?.deficitType)
+        || !(cfg.errorRate > 0 && cfg.errorRate < 1)) errors.push(`Invalid baseline deficit for ${task}`);
+    }
   }
 
   return { valid: errors.length === 0, errors };

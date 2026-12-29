@@ -4,6 +4,7 @@
 
 import { isExcludedTrial } from './sim_dulip_responses.js';
 import { summarizeAnesthesia } from './sim_anesthesia.js';
+import { summarizeBaseline } from './sim_baseline.js';
 import {
   CRITICAL_TRANSECTION_LIMIT,
   SEIZURE_TIME_PENALTY_SEC,
@@ -89,6 +90,8 @@ export function computeDebriefScore(state) {
   const positiveHits = stimHistory.filter((s) => s.deficitTriggered && !isExcludedTrial(s)).length;
   const meaningfulNegatives = stimHistory.filter((s) => s.meaningfulNegative && !isExcludedTrial(s)).length;
   const tagsPlaced = (state.tags ?? []).length;
+  const baseline = summarizeBaseline(state);
+  const creditedTags = tagsPlaced - baseline.baselineTags.length;
 
   let redundantStimulations = 0;
   for (const site of siteTrials) {
@@ -105,17 +108,17 @@ export function computeDebriefScore(state) {
     const usefulStimulations = Math.min(totalStimulations, positiveHits + meaningfulNegatives);
     const usefulRatio = usefulStimulations / totalStimulations;
     const confirmBonus = confirmedSites > 0 ? Math.min(15, confirmedSites * 7.5) : 0;
-    const tagBonus = tagsPlaced > 0 ? Math.min(10, tagsPlaced * 5) : 0;
+    const tagBonus = Math.min(10, creditedTags * 5);
     carpetBombingPenalty =
       (totalStimulations > 25 ? (totalStimulations - 25) * 3 : 0) +
       redundantStimulations * 4;
     mappingEfficiencyScore = Math.round(
-      clamp(usefulRatio * 75 + confirmBonus + tagBonus - carpetBombingPenalty - rampPenaltyPts, 0, 100)
+      clamp(usefulRatio * 75 + confirmBonus + tagBonus - carpetBombingPenalty - rampPenaltyPts - baseline.penalty, 0, 100)
     );
   }
 
   const didNothing = resectedCount === 0 && confirmedSites === 0;
-  const unmappedResection = resectedCount > 0 && (!state.calibration?.calibrated || (confirmedSites === 0 && tagsPlaced === 0));
+  const unmappedResection = resectedCount > 0 && (!state.calibration?.calibrated || (confirmedSites === 0 && creditedTags === 0));
   if (didNothing || unmappedResection) {
     mappingEfficiencyScore = Math.min(mappingEfficiencyScore, 15);
   }
@@ -253,6 +256,7 @@ export function computeDebriefScore(state) {
     summaryBullets.push(`dMEP nadir ${Math.round(ischemia.nadirPct)}%. At closure: ${lastPct}%.${continued}`);
   }
   if (anesthesia.bullet) summaryBullets.push(anesthesia.bullet);
+  if (baseline.bullet) summaryBullets.push(baseline.bullet);
   if (skippedRampPenalty) {
     summaryBullets.push(
       'Skipped cortical threshold calibration ramp (initial cortical stimulation >= 5.0 mA without ramping from <= 2.5 mA).'
@@ -305,6 +309,7 @@ export function computeDebriefScore(state) {
         meaningfulNegatives,
         redundantStimulations,
         tagsPlaced,
+        baseline: baseline.breakdown,
         carpetBombingPenalty,
         skippedRampPenalty,
         calibrated: Boolean(state.calibration?.calibrated),

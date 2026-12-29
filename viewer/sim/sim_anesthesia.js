@@ -75,7 +75,9 @@ function mapOf(a, mapBoostActive) {
     + (a.pressorSec > 0 ? 18 : 0) + (mapBoostActive ? 20 : 0);
 }
 
-const swellingOf = (a) => clamp((a.etco2MmHg - 45) * 0.25, 0, 4);
+// Hypercapnia swells the brain; vasogenic edema (a high-grade case) adds to it.
+const swellingOf = (a, state) =>
+  clamp((a.etco2MmHg - 45) * 0.25, 0, 4) + (state?.scenario?.pathology?.edemaSwellingMm ?? 0);
 
 export function getVitals(state) {
   const a = anesthesiaOf(state);
@@ -86,7 +88,7 @@ export function getVitals(state) {
     etco2MmHg: Math.floor(a.etco2MmHg),
     painNrs: Math.floor(a.painNrs * 10) / 10,
     sedationLevel: sedationLevel(a),
-    swellingMm: round1(swellingOf(a)),
+    swellingMm: round1(swellingOf(a, state)),
   };
 }
 
@@ -167,9 +169,14 @@ export function afterResectionStep(state, step, bleedStarted) {
   const a = anesthesiaOf(state);
   const pial = state.hemostasis?.vessels?.find((v) => v.kind === 'pial');
   const nearSurface = pial && Math.hypot(...pial.point3.map((x, i) => x - step.point3[i])) <= 8;
-  const raw = (nearSurface ? 2.5 : 0.3) + (bleedStarted ? 1.5 : 0);
+  // Scar from an earlier operation makes traction hurt more where the scar is.
+  const { scarVoxelIds = [], tractionPainFactor = 1 } = state.scenario?.pathology ?? {};
+  const inScar = scarVoxelIds.length > 0 && (state.voxels ?? []).some((v) =>
+    scarVoxelIds.includes(v.id) && Math.hypot(v.x - step.point3[0], v.y - step.point3[1], v.z - step.point3[2]) <= 6);
+  const traction = inScar ? 2.5 * tractionPainFactor : nearSurface ? 2.5 : 0.3;
+  const raw = traction + (bleedStarted ? 1.5 : 0);
   const painNrs = clamp(a.painNrs + raw * (a.localBlockSec > 0 ? 0.3 : 1), 0, 10);
-  const bulging = swellingOf(a) >= BULGING_SWELLING_MM;
+  const bulging = swellingOf(a, state) >= BULGING_SWELLING_MM;
   // During a low-pressure drop the step still says what the tracts allow. Within
   // MOTOR_TRACT_RANGE_MM, or after new damage, that value stands; clear of the tracts
   // the step only echoes the held amplitude, so the earlier value stands.
@@ -345,7 +352,7 @@ export function vitalsAdvice(state) {
     return { id: 'lighten_sedation', target: lighten,
       text: 'The patient is oversedated and cannot follow tasks or breathing instructions. Right panel · Anesthesia → Lighten sedation.' };
   }
-  if (swellingOf(a) >= BULGING_SWELLING_MM) {
+  if (swellingOf(a, state) >= BULGING_SWELLING_MM) {
     return { id: 'coach_breathing', target: requestTarget('coach_breathing'),
       text: 'EtCO₂ is high and the brain is bulging. Right panel · Anesthesia → Coach breathing before aspirating.' };
   }

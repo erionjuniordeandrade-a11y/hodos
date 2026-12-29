@@ -32,9 +32,8 @@ import {
   handleStartStimulation,
   handleCompleteStimulation,
   handleFinishResponseWindow,
-  handlePlaceTag,
-  handleRemoveTag,
 } from './sim_fsm_stim.js';
+import { handlePlaceTag, handleRemoveTag } from './sim_fsm_tags.js';
 import {
   handleLockThreshold,
   handleClassifyResponse,

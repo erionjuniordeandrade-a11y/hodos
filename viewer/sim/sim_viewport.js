@@ -195,6 +195,7 @@ export async function mountSurgicalViewport(container, options = {}) {
   let replayFrameIndex = null;
   let savedDebriefSnapshot = null;
   let needsRender = true;
+  let wasIdle = false;
 
   function renderNow() {
     if (ready && !disposed && !contextLost) {
@@ -468,9 +469,14 @@ export async function mountSurgicalViewport(container, options = {}) {
     tumorLayer.advance(dt);
     fieldLayer.advance(elapsedSec, reducedMotion.matches);
     probes.update(elapsedSec);
-    // The preserved buffer already contains the static X-ray. Submitting the full
-    // tract meshes every frame can starve input on software renderers.
-    if (debriefReveal && !needsRender && !cameraMoved && replayFrameIndex === null
+    // Reuse the preserved buffer for static views. Redraw once when the probe
+    // leaves or motion stops so the last animated frame never sticks onscreen.
+    const idle = reducedMotion.matches && gradedMode && simState === 'IDLE'
+      && !probes.group.visible && !cortexUniforms.uFeedbackMode.value
+      && !cortexUniforms.uIrrigationMix.value && !tumorLayer.getCavityRadius();
+    const unchanged = idle && wasIdle;
+    wasIdle = idle;
+    if ((debriefReveal || unchanged) && !needsRender && !cameraMoved && replayFrameIndex === null
       && !cortexUniforms.uFeedbackMode.value
       && previousRadius === tumorLayer.getCavityRadius()
       && previousIrrigation === cortexUniforms.uIrrigationMix.value) return;

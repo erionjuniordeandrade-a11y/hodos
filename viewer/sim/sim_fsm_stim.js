@@ -1,20 +1,15 @@
 // FSM handlers for stimulation delivery and response window completion. Zero DOM deps.
 
 import { normalizeHfIsiMs } from './sim_neurophys_core.js';
-import { isExcludedTrial } from './sim_dulip_responses.js';
 import { normalizePoint3 } from './sim_spatial.js';
-import { excludedTrialMessage } from './sim_anesthesia.js';
 import {
-  DEFICIT_TYPES,
   SEIZURE_TIME_PENALTY_SEC,
   evaluateStimulation,
 } from './sim_neurophys.js';
 import {
   clamp,
   snapAmplitudeMa,
-  dist3,
   appendTimeline,
-  upsertClassification,
   reject,
   autoCloseIfExpired,
 } from './sim_fsm_state.js';
@@ -171,6 +166,7 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
       afterdischargeTriggered: result.afterdischargeTriggered,
       invalidatedByAd: Boolean(result.invalidatedByAd),
       stateConfound: result.stateConfound,
+      baselineError: result.baselineError,
       seizureTriggered: result.seizureTriggered,
       taskAppropriate: result.taskAppropriate,
       meaningfulNegative: result.meaningfulNegative,
@@ -262,6 +258,7 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
     afterdischargeTriggered: Boolean(result.afterdischargeTriggered),
     invalidatedByAd: Boolean(result.invalidatedByAd),
     stateConfound: result.stateConfound,
+    baselineError: result.baselineError,
     seizureTriggered: Boolean(result.seizureTriggered),
     tractId: result.hitTractId ?? result.falseNegative?.tractId ?? null,
     corticalSiteId: result.corticalSiteId,
@@ -311,6 +308,8 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
     summary = `ECoG AFTERDISCHARGE detected after ${effectiveDuration.toFixed(1)}s at ${result.amplitudeMa.toFixed(1)} mA (irritability ${Math.round(nextIrritability)}%).`;
   } else if (result.stateConfound) {
     summary = result.timelineSummary;
+  } else if (result.baselineError) {
+    summary = `Task error from the pre-operative baseline, not a site response: ${result.deficitType} (${result.amplitudeMa.toFixed(1)} mA, task: ${result.activeTaskId}).`;
   } else if (result.deficitTriggered) {
     const source = [result.hitTractId, result.corticalSiteId && `cortical site ${result.corticalSiteId}`]
       .filter(Boolean).join(' + ');
@@ -337,6 +336,7 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
       durationSec: result.durationSec,
       deficitTriggered: result.deficitTriggered,
       deficitType: result.deficitType,
+      ...(result.baselineError && { baselineError: true }),
       trueDeficit,
       hitTractId: result.hitTractId,
       corticalSiteId: result.corticalSiteId,
@@ -425,134 +425,5 @@ export function handleFinishResponseWindow(state) {
   return {
     state: { ...state, lastError: null },
     event: { type: 'RESPONSE_WINDOW_FINISHED', ok: true, simState: state.simState, noop: true },
-  };
-}
-
-export function handlePlaceTag(state, action) {
-  if (state.stage === 'PREOP_BATTERY' || state.stage === 'DEBRIEF') {
-    const message = state.stage === 'DEBRIEF'
-      ? 'Case closed in Debrief — start a new case or retry to map.'
-      : 'Complete Pre-Op Battery before placing sterile tags.';
-    return reject(state, 'TAG_REJECTED', 'not_in_active_surgical_stage', { stage: state.stage, message });
-  }
-  if (state.simState === 'AFTERDISCHARGE' || isExcludedTrial(state.lastStimulation)) {
-    return reject(state, 'TAG_BLOCKED_AD', 'invalid_during_afterdischarge', {
-      message: excludedTrialMessage(state.lastStimulation, 'logged as a sterile tag'),
-    });
-  }
-  let point3;
-  try {
-    point3 = normalizePoint3(action.point3);
-  } catch {
-    return reject(state, 'TAG_REJECTED', 'invalid_point3');
-  }
-  const label = typeof action.label === 'string' && action.label.trim().length > 0
-    ? action.label.trim()
-    : `Site ${state.nextTagNumber}`;
-
-  let nearestSite = null;
-  let nearestDist = 6.5;
-  for (const site of Object.values(state.siteTrials)) {
-    if (!site?.center) continue;
-    const d = dist3(site.center, point3);
-    if (d <= nearestDist) {
-      nearestDist = d;
-      nearestSite = site;
-    }
-  }
-
-  const number = state.nextTagNumber;
-  const classifiedDeficit =
-    typeof action.classifiedDeficit === 'string' && DEFICIT_TYPES.includes(action.classifiedDeficit)
-      ? action.classifiedDeficit
-      : null;
-  const tag = {
-    id: `tag_${number}`,
-    number,
-    point3,
-    label,
-    tractId: action.tractId ?? nearestSite?.tractId ?? null,
-    confirmed: action.confirmed !== undefined ? Boolean(action.confirmed) : Boolean(nearestSite?.confirmed),
-    classifiedDeficit,
-    stage: state.stage,
-    timeSec: state.elapsedSec,
-  };
-
-  let nextClassifications = state.classifications ?? [];
-  let nextLastStimulation = state.lastStimulation;
-  if (classifiedDeficit && state.stimHistory.length > 0) {
-    const stimIndex = state.stimHistory.length - 1;
-    const target = state.stimHistory[stimIndex];
-    const trueDeficit = target.trueDeficit ?? (target.deficitTriggered ? (target.deficitType ?? 'speech_arrest') : 'normal');
-    const record = {
-      id: `cls_${stimIndex + 1}`,
-      stimIndex,
-      timeSec: target.timeSec,
-      trueDeficit,
-      classifiedDeficit,
-      correct: classifiedDeficit === trueDeficit,
-      tractId: target.hitTractId ?? null,
-      wasFalseNegative: Boolean(target.falseNegative),
-    };
-    nextClassifications = upsertClassification(nextClassifications, record);
-    if (nextLastStimulation && nextLastStimulation.stimIndex === stimIndex) {
-      nextLastStimulation = { ...nextLastStimulation, classified: true, classifiedDeficit };
-    }
-  }
-
-  const nextTimeline = appendTimeline(state.timeline, {
-    timeSec: state.elapsedSec,
-    stage: state.stage,
-    simState: state.simState,
-    action: 'PLACE_TAG',
-    summary: `Placed sterile tag #${number}: "${label}"${tag.confirmed ? ' (confirmed)' : ''}.`,
-    detail: {
-      ...tag,
-      tool: 'tag',
-      brainShiftMm: state.brainShift?.magnitudeMm ?? 0,
-      mepPct: state.monitoring?.mepAmplitudePct ?? 100,
-    },
-  });
-
-  const nextState = {
-    ...state,
-    tags: [...state.tags, tag],
-    nextTagNumber: number + 1,
-    classifications: nextClassifications,
-    lastStimulation: nextLastStimulation,
-    timeline: nextTimeline,
-    lastError: null,
-  };
-  return {
-    state: nextState,
-    event: { type: 'TAG_PLACED', ok: true, tag },
-  };
-}
-
-export function handleRemoveTag(state, action) {
-  const tagId = action.tagId;
-  const existing = state.tags.find((t) => t.id === tagId);
-  if (!existing) {
-    return reject(state, 'TAG_REMOVE_REJECTED', 'tag_not_found', { tagId });
-  }
-  const nextTags = state.tags.filter((t) => t.id !== tagId);
-  const nextTimeline = appendTimeline(state.timeline, {
-    timeSec: state.elapsedSec,
-    stage: state.stage,
-    simState: state.simState,
-    action: 'REMOVE_TAG',
-    summary: `Removed sterile tag #${existing.number}: "${existing.label}".`,
-    detail: {
-      tagId,
-      point3: existing.point3,
-      tool: 'tag',
-      brainShiftMm: state.brainShift?.magnitudeMm ?? 0,
-      mepPct: state.monitoring?.mepAmplitudePct ?? 100,
-    },
-  });
-  const nextState = { ...state, tags: nextTags, timeline: nextTimeline, lastError: null };
-  return {
-    state: nextState,
-    event: { type: 'TAG_REMOVED', ok: true, tagId, removed: existing },
   };
 }

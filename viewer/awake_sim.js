@@ -6,6 +6,7 @@ import { buildTractSpatialIndex } from './sim/sim_spatial.js';
 import { dist3 } from './sim/sim_neurophys_core.js';
 import { createInitialState, simTransition, exportSessionLog } from './sim/sim_fsm.js';
 import { SCENARIOS, getScenarioById } from './sim/sim_scenarios.js';
+import { applyCaseVariant } from './sim/sim_case_variants.js';
 import { DULIP_TASKS, createSimAudio } from './sim/sim_dulip.js';
 import { mountSurgicalViewport } from './sim/sim_viewport.js';
 import { BATTERY_TASK_COSTS, createPreopController } from './sim/sim_ui_preop.js';
@@ -26,7 +27,7 @@ const simRetryBtn = $('simRetryBtn');
 const simAnnounce = $('simAnnounce');
 
 const params = new URLSearchParams(location.search);
-const initialScenario = getScenarioById(params.get('case')) || SCENARIOS[0];
+const initialScenario = applyCaseVariant(getScenarioById(params.get('case')) || SCENARIOS[0], params.get('variant'));
 const startInOr = params.get('rehearsal') === '1';
 const initialMode = params.get('mode') === 'practice' || (startInOr && !params.has('mode'))
   ? 'practice' : 'graded';
@@ -78,6 +79,7 @@ const preopUi = createPreopController({
   formatClock,
   onStartMapping: (taskIds, taskCosts) => dispatch({ type: 'SELECT_BATTERY', taskIds, taskCosts }),
   onGuidanceChange: () => tutorialUi?.update(),
+  onVariantChange: (variant) => loadCase(state.scenario.id, { variant }),
 });
 
 const consoleUi = createConsoleController({
@@ -146,7 +148,7 @@ tutorialUi = createTutorialController({
   onStartPractice() {
     const inSurgery = state.stage === 'CORTICAL_MAPPING' || state.stage === 'SUBCORTICAL_RESECTION';
     if (inSurgery && !window.confirm('Start a fresh guided practice case and discard the current mapping session?')) return false;
-    loadCase('left-insular-opercular', { mode: 'practice', seed: 1337 });
+    loadCase('left-insular-opercular', { mode: 'practice', seed: 1337, variant: 'primary_lgg' });
     return true;
   },
   onHintPoint(point3) {
@@ -184,9 +186,10 @@ function dispatch(action) {
   return { state, event };
 }
 
-function loadCase(scenarioId, { mode = state.mode, seed = explicitSeed } = {}) {
-  const sc = getScenarioById(scenarioId);
-  if (!sc) return;
+function loadCase(scenarioId, { mode = state.mode, seed = explicitSeed, variant = state.scenario.variant } = {}) {
+  const base = getScenarioById(scenarioId);
+  if (!base) return;
+  const sc = applyCaseVariant(base, variant);
 
   if (tutorialUi?.getTutorialState().status === 'active') {
     tutorialUi.exitTutorial({ restoreFocus: false });
