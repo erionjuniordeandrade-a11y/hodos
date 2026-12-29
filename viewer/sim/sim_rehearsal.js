@@ -24,6 +24,7 @@ export function sampleTrial(flow, sim) {
   const taskId = flow.taskIds[flow.samples.length];
   const trial = createTrialPrompt(taskId, flow.attempt, {
     targetQuadrant: sim.scenario.visual_field_target_quadrant,
+    caseSeed: sim.seed,
   });
   // An independent, scripted familiar item. Keep the right-parietal vignette's
   // history separate from this one performance on a single item.

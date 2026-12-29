@@ -4,7 +4,7 @@ import {TESTING_TASKS} from './testing_tasks_data.js';
 export {TESTING_SOURCES, TESTING_TASKS};
 
 export const REVIEW_STATUS = 'draft';
-export const TESTING_VERSION = '2026-11-25.1';
+export const TESTING_VERSION = '2026-12-29.1';
 
 export const TESTING_MODES = Object.freeze([
   Object.freeze({
@@ -56,7 +56,7 @@ export const COMPARISON_ROWS = Object.freeze([
     id: 'spatial-resolution',
     dimension: 'Spatial resolution',
     monitoring: 'End-to-end pathway or network level; does not tell you which millimetre of the wall caused a drop.',
-    mapping: 'Millimetre to ~5 mm focal interrogation directly ahead of the probe tip.',
+    mapping: 'Spatial extent depends on the probe, stimulation settings and tissue geometry.',
   }),
   Object.freeze({
     id: 'tools',
@@ -91,8 +91,8 @@ export const MODALITIES = Object.freeze([
     role: 'Mapping',
     question: 'Is this cortical or subcortical point essential for the task performed right now?',
     parameters: '50-60 Hz, 1 ms biphasic pulse, 1.5-6 mA zero-to-peak (Ojemann p-p = 2x), 5 mm probe, ≤ 4 s train below AD threshold.',
-    blindSpot: 'Protects only the task being tested. Single errors are noise until reproduced ≥ 2-3 times.',
-    sourceIds: ['dulip2015', 'sanai2008', 'coello2013'],
+    blindSpot: 'Interpret isolated errors against baseline and ECoG. Afterdischarges vary in morphology and confound task attribution. A persistent seizure requires stopping mapping and anesthesia-led rescue with attention to airway, oxygenation and ventilation.',
+    sourceIds: ['dulip2015', 'sanai2008', 'coello2013', 'afterdischarges', 'seizures'],
   }),
   Object.freeze({
     id: 'hf-monopolar-to5',
@@ -100,8 +100,8 @@ export const MODALITIES = Object.freeze([
     role: 'Mapping',
     question: 'How close is the advancing wall to intact corticospinal axons?',
     parameters: 'Anodal cortical or cathodal subcortical, 5 monophasic pulses, 0.3-0.5 ms, ISI 2-4 ms (250-500 Hz), 0.5-2 Hz rep, 0-20 mA.',
-    blindSpot: 'Proximity is not injury, and 1 mA ≈ 1 mm is a rough rule. A silent motor train cannot clear language tracts.',
-    sourceIds: ['seidel2013', 'mikuni2007'],
+    blindSpot: 'The threshold reflects proximity under this protocol. The relationship can be nonlinear. A silent motor train cannot clear language tracts.',
+    sourceIds: ['seidel2013', 'motorDistance'],
   }),
   Object.freeze({
     id: 'tes-dcs-mep',
@@ -119,7 +119,7 @@ export const MODALITIES = Object.freeze([
     question: 'Are dorsal column-lemniscal conduction and global perfusion/anesthesia stable?',
     parameters: 'Continuous median/tibial cortical potentials interpreted against MAP, temperature, and TIVA depth.',
     blindSpot: 'Silent to motor CST injury, language, semantics, praxis, and visual fields.',
-    sourceIds: ['asnm2013'],
+    sourceIds: ['asnmSep'],
   }),
   Object.freeze({
     id: 'phase-reversal',
@@ -128,7 +128,7 @@ export const MODALITIES = Object.freeze([
     question: 'Which bank beneath the strip is primary motor vs somatosensory cortex?',
     parameters: 'Median-nerve N20/P20 polarity inversion across a subdural strip placed over the central region.',
     blindSpot: 'Locates the central sulcus at the surface; does not map subcortical CST depth or premotor planning.',
-    sourceIds: ['asnm2013', 'giampiccolo2021'],
+    sourceIds: ['phaseReversal', 'asnmSep'],
   }),
   Object.freeze({
     id: 'awake-double-task',
@@ -137,7 +137,7 @@ export const MODALITIES = Object.freeze([
     question: 'Are two concurrent networks beginning to fail under load during resection?',
     parameters: 'Continuous contralateral limb movement paired with naming, semantics, or line bisection.',
     blindSpot: 'Pain, fatigue, sedation, or mechanical pull can cause false-positive dual-task breakdown.',
-    sourceIds: ['coello2013', 'dulip2015', 'aboelnour2024'],
+    sourceIds: ['coello2013', 'dulip2015'],
   }),
   Object.freeze({
     id: 'preop-priors',
@@ -145,7 +145,7 @@ export const MODALITIES = Object.freeze([
     role: 'Planning prior',
     question: 'Where should we expect function and tracts, and which tasks belong in the OR battery?',
     parameters: 'Preoperative functional activation, tractography, and navigated TMS priors imported for planning.',
-    blindSpot: 'Planning priors, not intraoperative proof (language fMRI sensitivity ~66% vs DES; brain shift moves tracts).',
+    blindSpot: 'Roux et al. found language fMRI sensitivity of 22% to 66% across tasks and thresholds. Brain shift can alter tract relationships.',
     sourceIds: ['roux2003', 'mikuni2007', 'yogarajah2009'],
   }),
 ]);
@@ -161,13 +161,13 @@ export const SCENARIO_DRILLS = Object.freeze([
         id: 'a',
         label: 'TES-MEPs test primary CST conduction, not SMA/FAT motor and speech initiation networks.',
         correct: true,
-        rationale: 'Preserved MEPs confirm end-to-end CST continuity from M1 to muscle but are silent to medial premotor (SMA/pre-SMA) and FAT initiation pathways; awake fluency and double-task monitoring are required to detect initiation breakdown.',
+        rationale: 'Preserved MEPs sample conduction to recorded muscles. They do not assess spontaneous initiation in medial premotor (SMA/pre-SMA) networks. Compare prompted and self-generated actions.',
       }),
       Object.freeze({
         id: 'b',
         label: 'MEP amplitude only drops when cortical area 4 is resected, never with subcortical injury.',
         correct: false,
-        rationale: 'MEPs are sensitive to both cortical and subcortical CST conduction failure, so a normal MEP reflects sparing of M1-CST rather than cortical vs subcortical specificity.',
+        rationale: 'MEPs are sensitive to both cortical and subcortical CST conduction failure, but a normal response cannot exclude every cortical or subcortical injury.',
       }),
       Object.freeze({
         id: 'c',
@@ -186,9 +186,9 @@ export const SCENARIO_DRILLS = Object.freeze([
     options: Object.freeze([
       Object.freeze({
         id: 'a',
-        label: 'Pure alexia from disconnecting left ILF/VOF visual word-form pathways.',
+        label: 'A reading deficit despite intact object naming.',
         correct: true,
-        rationale: 'A positive site is strictly task-specific. Oral object naming can remain intact while left ILF/VOF disconnection produces pure alexia unless awake reading is explicitly tested.',
+        rationale: 'Naming tests a different demand. Test reading directly. Posterior left ILF resection has been associated with lasting reading impairment.',
       }),
       Object.freeze({
         id: 'b',
@@ -203,7 +203,7 @@ export const SCENARIO_DRILLS = Object.freeze([
         rationale: 'Episodic amnesia tracks the fornix in medial/intraventricular corridors, not the lateral/basal ILF-VOF reading route.',
       }),
     ]),
-    sourceIds: ['moritz2013', 'dulip2015', 'coello2013'],
+    sourceIds: ['reading', 'ilfMapping', 'dulip2015'],
   }),
   Object.freeze({
     id: 'drill-dulip-semantic-assoc',
@@ -240,9 +240,9 @@ export const SCENARIO_DRILLS = Object.freeze([
     options: Object.freeze([
       Object.freeze({
         id: 'a',
-        label: 'Asleep motor IOM cannot detect spatial neglect; awake DES during line bisection directly maps right SLF II spatial attention.',
+        label: 'Asleep motor IOM cannot detect spatial neglect; awake bisection samples spatial attention.',
         correct: true,
-        rationale: 'A "non-eloquent" right-hemisphere label is an anatomical prior, not a functional measurement. Right SLF II disconnection causes contralesional spatial neglect unless tested awake with line bisection.',
+        rationale: 'A "non-eloquent" right-hemisphere label is an anatomical prior, not a functional measurement. A reproducible shift in either direction warrants attention. Bisection changes are not unique to SLF II.',
       }),
       Object.freeze({
         id: 'b',
@@ -257,7 +257,7 @@ export const SCENARIO_DRILLS = Object.freeze([
         rationale: 'SSEP monitors dorsal column-lemniscal conduction, not frontoparietal spatial attention.',
       }),
     ]),
-    sourceIds: ['roux2011', 'aboelnour2024', 'coello2013'],
+    sourceIds: ['roux2011', 'coello2013'],
   }),
   Object.freeze({
     id: 'drill-untestable-corridor',

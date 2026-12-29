@@ -1,5 +1,6 @@
 // FSM handlers for sterile tags on the mapped cortex. Zero DOM deps.
 
+import { UNCHANGED_TASK_LABEL } from './sim_dulip.js';
 import { isExcludedTrial } from './sim_dulip_responses.js';
 import { normalizePoint3 } from './sim_spatial.js';
 import { excludedTrialMessage } from './sim_anesthesia.js';
@@ -45,13 +46,18 @@ export function handlePlaceTag(state, action) {
     typeof action.classifiedDeficit === 'string' && DEFICIT_TYPES.includes(action.classifiedDeficit)
       ? action.classifiedDeficit
       : null;
+  const unchanged = classifiedDeficit === 'normal' || label === UNCHANGED_TASK_LABEL;
+  const trial = state.stimHistory.at(-1);
+  const sameSite = trial?.point3 && dist3(trial.point3, point3) <= 6.5;
   const tag = {
     id: `tag_${number}`,
     number,
     point3,
     label,
-    tractId: action.tractId ?? nearestSite?.tractId ?? null,
-    confirmed: action.confirmed !== undefined ? Boolean(action.confirmed) : Boolean(nearestSite?.confirmed),
+    tractId: unchanged ? null : action.tractId ?? nearestSite?.tractId ?? null,
+    confirmed: !unchanged && (action.confirmed !== undefined ? Boolean(action.confirmed) : Boolean(nearestSite?.confirmed)),
+    ...(unchanged ? { observationOnly:true, taskId:sameSite ? trial.activeTaskId : null,
+      stimIndex:sameSite ? state.stimHistory.length - 1 : null } : {}),
     classifiedDeficit,
     stage: state.stage,
     timeSec: state.elapsedSec,

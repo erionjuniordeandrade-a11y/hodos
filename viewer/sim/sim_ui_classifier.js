@@ -1,5 +1,5 @@
 // Quiet grouped blind-call chips and one-click site marking.
-import { DEFICIT_CLASSIFICATION_OPTIONS } from './sim_dulip.js';
+import { DEFICIT_CLASSIFICATION_OPTIONS, UNCHANGED_TASK_LABEL } from './sim_dulip.js';
 import { isExcludedTrial } from './sim_dulip_responses.js';
 
 const $ = (id) => document.getElementById(id);
@@ -11,6 +11,7 @@ export const DEFICIT_OPTION_BY_ID = Object.freeze(
 export const DEFICIT_TAG_SUGGESTIONS = Object.freeze({
   speech_arrest: 'Speech Arrest',
   anomia: 'Anomia / Lexical Access',
+  reading_error: 'Reading Disruption',
   semantic_paraphasia: 'Semantic Paraphasia',
   phonological_paraphasia: 'Phonological Paraphasia',
   articulatory_slur: 'Articulatory Slur',
@@ -18,14 +19,15 @@ export const DEFICIT_TAG_SUGGESTIONS = Object.freeze({
   motor_clonic: 'Motor / MEP',
   mep_twitch: 'Motor / MEP',
   sensory_paresthesia: 'Sensory Paresthesia',
-  neglect_shift: 'Neglect Shift',
-  visual_miss: 'Visual Field Cut',
+  neglect_shift: 'Spatial Shift',
+  visual_miss: 'Visual Miss',
   hesitation: 'Anomia / Lexical Access',
-  normal: 'Negative Site',
+  normal: UNCHANGED_TASK_LABEL,
 });
 
 const KEY_BY_ID = Object.freeze({
   anomia: 'A',
+  reading_error: 'L',
   speech_arrest: 'S',
   phonological_paraphasia: 'P',
   semantic_paraphasia: 'O',
@@ -39,7 +41,7 @@ const KEY_BY_ID = Object.freeze({
 });
 
 const GROUPS = [
-  { label: 'Language', ids: ['anomia', 'speech_arrest', 'phonological_paraphasia', 'semantic_paraphasia', 'articulatory_slur'] },
+  { label: 'Language', ids: ['anomia', 'reading_error', 'speech_arrest', 'phonological_paraphasia', 'semantic_paraphasia', 'articulatory_slur'] },
   { label: 'Motor', ids: ['motor_arrest', 'mep_twitch'] },
   { label: 'Sensory / Visual', ids: ['sensory_paresthesia', 'neglect_shift', 'visual_miss'] },
   { label: 'Normal', ids: ['normal'] },
@@ -84,7 +86,7 @@ export function createDeficitClassifier({ dispatch, onSuggestTagLabel, onDropTag
         button.addEventListener('click', () => {
           dispatch({ type: 'CLASSIFY_RESPONSE', classifiedDeficit: id });
           classifiedId = id;
-      suggestedTagLabel = onSuggestTagLabel?.(id) || option.shortLabel;
+          suggestedTagLabel = onSuggestTagLabel?.(id) || option.shortLabel;
         });
         groupChips.appendChild(button);
       }
@@ -137,7 +139,8 @@ export function createDeficitClassifier({ dispatch, onSuggestTagLabel, onDropTag
 
     for (const button of chips.querySelectorAll('.sim-classify-chip')) {
       const id = button.dataset.classifyDeficit;
-      button.disabled = !awaiting;
+      button.hidden = id === 'reading_error' && stimulation?.activeTaskId !== 'reading_aloud';
+      button.disabled = !awaiting || button.hidden;
       button.setAttribute('aria-pressed', String(classifiedId === id));
     }
     chips.hidden = !awaiting;
@@ -145,10 +148,10 @@ export function createDeficitClassifier({ dispatch, onSuggestTagLabel, onDropTag
     const dropButton = $('dropLastSiteTagBtn');
     if (dropButton) {
       const option = DEFICIT_OPTION_BY_ID[stimulation?.classifiedDeficit];
-      const negInvalid = stimulation?.classifiedDeficit === 'none'
-        && (!state.calibration?.calibrated || stimulation?.taskAppropriate === false);
-      dropButton.hidden = !stimulation?.classified || !option || negInvalid;
-      dropButton.disabled = !stimulation?.classified || !hasSite || alreadyTagged || negInvalid;
+      // Label only the learner's observation. Hiding a chip based on the
+      // simulated deficit would disclose the answer during a graded run.
+      dropButton.hidden = !stimulation?.classified || !option;
+      dropButton.disabled = !stimulation?.classified || !hasSite || alreadyTagged;
       dropButton.textContent = alreadyTagged ? 'Site Tagged' : `Drop Tag: ${suggestedTagLabel || DEFICIT_TAG_SUGGESTIONS[stimulation?.classifiedDeficit] || option?.shortLabel || ''}`;
     }
   }
@@ -162,7 +165,7 @@ export function createDeficitClassifier({ dispatch, onSuggestTagLabel, onDropTag
       || document.activeElement?.isContentEditable) return false;
     const key = event.key.toLowerCase();
     const id = Object.keys(KEY_BY_ID).find((candidate) => KEY_BY_ID[candidate].toLowerCase() === key);
-    if (!id) return false;
+    if (!id || (id === 'reading_error' && latestState.lastStimulation?.activeTaskId !== 'reading_aloud')) return false;
     event.preventDefault();
     dispatch({ type: 'CLASSIFY_RESPONSE', classifiedDeficit: id });
     classifiedId = id;

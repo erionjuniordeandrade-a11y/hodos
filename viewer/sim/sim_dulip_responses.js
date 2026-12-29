@@ -6,6 +6,7 @@ export const BASELINE_HINT = 'Pre-operative baseline error, not a stimulation ef
 // Task mismatch remains in the mapping record, but it cannot explain a visible baseline error.
 export function practiceHint(result, fallback) {
   if (result.baselineError) return BASELINE_HINT;
+  if (result.deficitType === 'reading_error' && result.deficitTriggered) return fallback;
   const corticalNote = result.corticalSiteId && !result.hitTractId
     ? result.falseNegative?.reason ?? (result.probabilisticMiss
       ? 'The simulated cortical response can vary between trials.'
@@ -13,6 +14,13 @@ export function practiceHint(result, fallback) {
     : null;
   const note = corticalNote ?? result.falseNegative?.clinicalNote ?? result.mepReadout?.polarityCaution;
   return note || fallback || '';
+}
+
+const READING_BLOCK = 'I can see the letters, but I can’t read them aloud.';
+
+function visualMissSpeech(prompt) {
+  const comparison = (prompt.comparisonItem ?? 'other picture').toLowerCase();
+  return `I see the ${comparison}, but the other corner went blurry and dark.`;
 }
 
 function buildBlindNormalText(prompt, neglectOffsetPct) {
@@ -23,6 +31,8 @@ function buildBlindNormalText(prompt, neglectOffsetPct) {
       return `Patient: "${prompt.expectedResponse}"`;
     case 'pptt_semantic':
       return `Patient points to “${prompt.correctChoice}”.`;
+    case 'reading_aloud':
+      return `Patient reads the printed ${prompt.readingKind} aloud: “${prompt.targetWord}.”`;
     case 'repetition_phonological':
       return `Patient repeats clearly: "${prompt.targetWord}."`;
     case 'line_bisection': {
@@ -34,7 +44,7 @@ function buildBlindNormalText(prompt, neglectOffsetPct) {
     case 'double_task':
       return `Patient keeps steady arm movement: "${prompt.expectedResponse}"`;
     case 'visual_field_naming':
-      return `Patient fixates center: "I see ${String(prompt.fovealItem).toLowerCase()} in the middle and ${String(prompt.peripheralItem).toLowerCase()} in the corner."`;
+      return `Patient fixates the cross: "${prompt.expectedResponse}"`;
     default:
       return `Patient responds fluently: "${prompt.expectedResponse}"`;
   }
@@ -162,22 +172,25 @@ export function buildPatientResponse({
           speechText: 'Wait—did I stop moving my arm?',
         };
       }
-      const neglectOffsetPct = +(16 + rng() * 16 + clampedFatigue * 6).toFixed(1);
+      const direction = prompt.shiftDirection === -1 ? -1 : 1;
+      const neglectOffsetPct = direction * Number((16 + rng() * 16 + clampedFatigue * 6).toFixed(1));
+      const offset = `${direction > 0 ? '+' : ''}${neglectOffsetPct.toFixed(1)}%`;
+      const side = direction > 0 ? 'right' : 'left';
       return {
-        text: `Marked +${neglectOffsetPct}% rightward of true center — left hemispatial neglect shift`,
-        blindDisplayText: `Patient places the mark far to the right (+${neglectOffsetPct}% off center): "Right there — that looks like the middle."`,
-        diagnosticHint: `Rightward line-bisection deviation (+${neglectOffsetPct}%) indicating left hemispatial neglect (right SLF II / III).`,
+        text: `Marked ${offset} ${side}ward of true center`,
+        blindDisplayText: `Patient places the mark far to the ${side} (${offset} off center): "There — that looks like the middle."`,
+        diagnosticHint: `The mark shifted ${side}ward (${offset}). Look for reproducible changes in either direction from baseline.`,
         status: 'neglect_shift',
         latencyMs: Math.round(baseLatency + 540),
         neglectOffsetPct,
-        speechText: 'Right here... that looks like the middle.',
+        speechText: 'There... that looks like the middle.',
       };
     }
     case 'anomia':
       return {
         text: 'Anomia — fluent carrier phrase with inability to retrieve target noun',
         blindDisplayText: 'Patient: "This is a… uh… I know it, it\'s on the tip of my tongue…"',
-        diagnosticHint: 'Anomia / lexical access block with intact carrier phrase — basal/posterior temporal ILF or IFOF.',
+        diagnosticHint: 'Anomia with an intact carrier phrase. This naming task does not test reading.',
         status: 'anomia',
         latencyMs: Math.round(baseLatency + 1400),
         speechText: 'This is a... uh... I know it, it is on the tip of my tongue.',
@@ -201,23 +214,33 @@ export function buildPatientResponse({
         latencyMs: Math.round(baseLatency + 520),
         speechText: 'My fingers will not cooperate—they feel stiff.',
       };
-    case 'visual_miss': {
-      const fov = prompt.fovealItem ?? 'center item';
-      const quad = prompt.quadrant ?? 'contralateral visual field';
+    case 'reading_error':
       return {
-        text: `Named center "${fov}", missed ${quad} target ("grey shadow / flashing blur")`,
-        blindDisplayText: `Patient: "I see the ${fov.toLowerCase()} in the middle, but the side corner went dark and fuzzy — I can't tell what's there."`,
-        diagnosticHint: `Contralateral visual field deficit (${quad}) — optic radiation boundary.`,
+        text: `Could not read “${prompt.targetWord}” aloud during stimulation.`,
+        blindDisplayText: `Patient: “${READING_BLOCK}”`,
+        diagnosticHint: 'Reading changed from baseline. Repeat the item and compare visual fields, picture naming and repetition before localizing.',
+        status: 'reading_error',
+        latencyMs: Math.round(baseLatency + 900),
+        speechText: READING_BLOCK,
+      };
+    case 'visual_miss': {
+      const comparison = (prompt.comparisonItem ?? 'other picture').toLowerCase();
+      const quad = prompt.quadrant ?? 'contralateral visual quadrant';
+      const speechText = visualMissSpeech(prompt);
+      return {
+        text: `Named the ${comparison}, missed the picture in the ${quad}.`,
+        blindDisplayText: `Patient: "${speechText}"`,
+        diagnosticHint: `Missed picture in the ${quad}. Recheck fixation and baseline naming before interpreting the change.`,
         status: 'visual_miss',
         latencyMs: Math.round(baseLatency + 680),
-        speechText: `I see the ${fov.toLowerCase()}, but the corner went blurry and dark.`,
+        speechText,
       };
     }
     case 'mep_twitch':
       return {
         text: 'Evoked contralateral hand/forearm MEP twitch on HF monopolar train',
         blindDisplayText: 'Contralateral hand and forearm visibly jerk during the pulse. Patient: "My hand just jumped on its own."',
-        diagnosticHint: 'Positive motor evoked twitch (HF monopolar) — direct pyramidal (CST) proximity via 1 mA ≈ 1 mm rule.',
+        diagnosticHint: 'Motor response to an HF train. The current-to-distance estimate is approximate and applies only to the simulated cathodal subcortical protocol.',
         status: 'mep_twitch',
         latencyMs: Math.max(120, Math.round(240 + rng() * 80)),
         speechText: 'My hand just jumped on its own.',
@@ -227,7 +250,7 @@ export function buildPatientResponse({
       return {
         text: `Marked word-finding hesitation (>2 s): "This is a… uh… ${prompt.target ?? prompt.expectedResponse}"`,
         blindDisplayText: `Patient pauses for over 2 seconds searching for the word: "This is a… uh… ${prompt.target ?? prompt.expectedResponse}?"`,
-        diagnosticHint: 'Prolonged lexical retrieval hesitation — watch basal temporal (ILF) or fatigue boundary.',
+        diagnosticHint: 'Prolonged lexical retrieval hesitation. Compare with baseline latency and fatigue.',
         status: 'hesitation',
         latencyMs: Math.round(baseLatency + 1450),
         speechText: `Uh... wait... ${prompt.target ?? prompt.expectedResponse}`,
@@ -319,6 +342,13 @@ export function previewLiveInterruption(trial, result, spoken) {
       : 'The hand stops mid-movement.';
     return { deficitType, text: dual ? `${movement} “${trial.expectedResponse}.”` : movement,
       recovery: 'The movement resumes.', speech: dual ? trial.expectedResponse : '' };
+  }
+  if (trial.taskId === 'reading_aloud' && deficitType === 'reading_error') {
+    return { deficitType, text: READING_BLOCK, speech: READING_BLOCK, recovery: `Now I can. “${trial.targetWord}.”` };
+  }
+  if (trial.taskId === 'visual_field_naming' && deficitType === 'visual_miss') {
+    const speech = visualMissSpeech(trial);
+    return { deficitType, text: speech, speech, recovery: `I can see both again. ${trial.expectedResponse}` };
   }
   if (trial.taskId === 'pptt_semantic' || trial.taskId === 'line_bisection') return null;
   const naming = trial.taskId === 'do80_naming';

@@ -172,15 +172,33 @@ function dispatch(action, {focusDetail = false} = {}) {
   if (focusDetail) {
     const activeBtn = $('targetList').querySelector('[aria-current="true"]');
     activeBtn?.scrollIntoView({block: 'nearest'});
-    $('lookupSection').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+    $('targetDetail').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
     $('targetDetail').focus({preventScroll: true});
   }
+}
+
+function monitoringReference(query) {
+  const term = query.toLowerCase().replace(/[ .-]/g,'');
+  if (['cnviii','cn8','baep','baeps','baer','abr','auditorybrainstemresponse','vestibulocochlear'].includes(term))
+    return ['CN VIII · Auditory monitoring','Brainstem auditory evoked potentials (BAEPs) sample the auditory pathway. They do not assess vestibular function. This guide has no dedicated CN VIII mapping card.','29298210'];
+  if (term==='dwave') return ['D-wave · Corticospinal conduction','In spinal cord tumour surgery, a spinal electrode can record a descending volley after motor cortex stimulation. This differs from a muscle MEP and does not measure a distance to a tract.','36217537'];
+  return null;
 }
 
 function renderLookup(mapHemi = null) {
   const {matches} = state;
   const active = state.selectedId ? PROTOCOL_BY_ID[state.selectedId] ?? null : null;
   $('lookupStatus').textContent = `Showing ${matches.length} of ${TARGET_PROTOCOLS.length} anatomical testing cards.`;
+  const reference = monitoringReference(state.query);
+  const note = $('monitoringReference');
+  note.hidden = !reference;
+  note.replaceChildren();
+  if (reference) {
+    const [title, text, pmid] = reference;
+    note.append(el('h3',{textContent:title}), el('p',{textContent:text}),
+      el('a',{href:'https://pubmed.ncbi.nlm.nih.gov/'+pmid+'/', textContent:'Read the review on PubMed'}));
+    $('lookupStatus').textContent = title + ' · Reference overview';
+  }
   const sheetBtn = $('openTestingSheet');
   if (sheetBtn) sheetBtn.disabled = !active;
 
@@ -205,6 +223,8 @@ function renderLookup(mapHemi = null) {
   }
   syncCurrentRow();
   renderDetail(active);
+  $('territoryMap').hidden = Boolean(reference && !active);
+  list.parentElement.hidden = Boolean(reference && !active);
   territoryMap?.update({selectedId: state.selectedId, hemi: mapHemi});
   const labLink = document.querySelector('[data-lab-link]');
   if (labLink) {
@@ -450,3 +470,17 @@ renderTasks();
 renderModalities();
 mountDrills();
 renderSources();
+
+// Honour both a direct link and an in-page jump into a folded reference.
+function openReference() {
+  const section = document.getElementById(location.hash.slice(1));
+  if (section?.matches('details.testing-fold')) section.open = true;
+}
+window.addEventListener('hashchange', openReference);
+for (const link of document.querySelectorAll('.testing-jumps a')) {
+  link.addEventListener('click', () => {
+    const target = document.getElementById(link.hash.slice(1));
+    if (target?.matches('details.testing-fold')) target.open = true;
+  });
+}
+openReference();

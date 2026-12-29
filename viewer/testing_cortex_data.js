@@ -29,7 +29,7 @@ export const CORTEX_PROTOCOLS = Object.freeze([
     monitoringTasks: Object.freeze(['dulip-fluency-phonological', 'dulip-fluency-syntactic', 'task-double-task']),
     execution: 'Probe 55b and posterior MFG with action naming (DuLIP Table 3) and verb generation; track phonological/syntactic fluency during resection.',
     errorSignature: 'Action-naming block, verb inflection error, or word-finding arrest.',
-    blindSpot: 'Preoperative fMRI disagreed with DES in 3 of 4 stimulated DuLIP cases (Roux 2003: 66% correlation); negative fMRI never clears pMFG.',
+    blindSpot: 'In Roux et al., language fMRI sensitivity against stimulation ranged from 22% to 66% depending on task and analysis threshold. A negative scan cannot exclude a functional site.',
     lessonId: 'fat-language',
     sourceIds: ['dulip2015', 'roux2003', 'lubrano2014'],
   }),
@@ -48,7 +48,7 @@ export const CORTEX_PROTOCOLS = Object.freeze([
     errorSignature: 'Gradual speech or motor initiation slowdown and dynamic aphasia without primary motor twitches.',
     blindSpot: 'Asleep MEP monitoring misses SMA/pre-SMA initiation deficits completely.',
     lessonId: 'motor-beyond-m1',
-    sourceIds: ['dulip2015', 'krainik2001', 'giampiccolo2021'],
+    sourceIds: ['dulip2015', 'sentence', 'giampiccolo2021', 'smaOutcome'],
   }),
   Object.freeze({
     id: 'ctx-precentral-left',
@@ -82,7 +82,7 @@ export const CORTEX_PROTOCOLS = Object.freeze([
     errorSignature: 'Semantic paraphasias, living-object anomia, or auditory semantic comprehension failure.',
     blindSpot: 'Automatic counting or isolated phonological repetition leaves temporal semantic comprehension untested.',
     lessonId: 'language-networks',
-    sourceIds: ['dulip2015', 'moritz2013'],
+    sourceIds: ['dulip2015', 'coello2013'],
   }),
   Object.freeze({
     id: 'ctx-mpsts-left',
@@ -116,7 +116,7 @@ export const CORTEX_PROTOCOLS = Object.freeze([
     errorSignature: 'Anomia (especially non-living objects), lexical-semantic errors, or reading arrest.',
     blindSpot: 'Object naming alone misses adjacent basal temporal reading cortex.',
     lessonId: 'reading-route',
-    sourceIds: ['dulip2015', 'moritz2013', 'coello2013'],
+    sourceIds: ['dulip2015', 'reading', 'coello2013'],
   }),
   Object.freeze({
     id: 'ctx-amtg-left',
@@ -133,7 +133,7 @@ export const CORTEX_PROTOCOLS = Object.freeze([
     errorSignature: 'Proper-name or famous-face anomia, delayed word retrieval, or speech arrest.',
     blindSpot: 'Expecting anterior temporal cortex to always be silent; DuLIP Case 2 found positive naming sites in anterior MTG.',
     lessonId: 'ventral-stream',
-    sourceIds: ['dulip2015', 'moritz2013', 'duffau2013'],
+    sourceIds: ['dulip2015', 'properNames'],
   }),
   Object.freeze({
     id: 'ctx-smg-left',

@@ -32,7 +32,7 @@ const ALIASES = {
 const COMPOSITE_SUBJECTS = {
   'ILF + uncinate fasciculus': ['ILF', 'UF'],
   'uncinate fasciculus (via temporal pole from MTG)': ['UF'],
-  'SLF/arcuate fasciculus': ['SLF1', 'SLF2', 'SLF3', 'AF'],
+  'SLF/arcuate fasciculus': ['AF'],
   'corticopontine fibers': ['CPT_F', 'CPT_P', 'CPT_O'],
   'MdLF-I': ['MdLF'],
   'MdLF-II': ['MdLF'],

@@ -28,7 +28,7 @@ export function createDebriefController({
       '<div id="debriefScorecard" class="sim-score-grid" aria-label="Clinical scorecard"></div>' +
       '<div id="debriefDiagnosticScore" class="sim-diag-card" hidden></div>' +
       '<div id="debriefFalseNegatives" class="sim-fn-box" hidden><h3 class="sim-subhead">False-Negative Mapping Calls</h3><p class="sim-help">The selected task or mode could miss a response at a simulated cortical site or tract.</p><ul id="debriefFnList" class="sim-fn-list"></ul></div>' +
-      '<div class="sim-debrief-section"><h3 class="sim-subhead">HCP1065 Tract Integrity (X-Ray Ground Truth)</h3><ul id="debriefTracts" class="sim-tract-audit-list"></ul></div>' +
+      '<div class="sim-debrief-section"><h3 class="sim-subhead">HCP1065 streamline overlap</h3><p class="sim-help">Each percentage counts sampled atlas streamlines touched by the simulated aspirator. It cannot measure axons lost or prove function is intact. Any overlap with a critical tract caps the exercise score at 79/100 (grade C).</p><ul id="debriefTracts" class="sim-tract-audit-list"></ul></div>' +
       '<details class="sim-debrief-details" open><summary>Session Timeline Audit (<span id="debriefEventCount">0</span> events)</summary><ol id="debriefTimeline" class="sim-timeline-list"></ol></details>' +
       '<footer class="sim-debrief-actions"><button type="button" id="exportJsonBtn" class="sim-btn-primary">Export Session JSON</button><button type="button" id="printAuditBtn" class="sim-btn-secondary">Print / Save Audit PDF</button><button type="button" id="retryCaseBtn" class="sim-btn-secondary">Retry Case</button><button type="button" id="nextCaseBtn" class="sim-btn-secondary">Next Case</button></footer>' +
       '</div></div>';
@@ -165,7 +165,7 @@ export function createDebriefController({
       {
         name: 'Onco-Functional Balance',
         score: d.oncoFunctionalBalance.score,
-        detail: `EoR ${d.oncoFunctionalBalance.breakdown.eorPercent}% (${d.oncoFunctionalBalance.breakdown.resectedVoxels}/${d.oncoFunctionalBalance.breakdown.totalVoxels} voxels) · ${d.oncoFunctionalBalance.breakdown.criticalBreaches.length} critical tract breach${d.oncoFunctionalBalance.breakdown.criticalBreaches.length === 1 ? '' : 'es'}`,
+        detail: `EoR ${d.oncoFunctionalBalance.breakdown.eorPercent}% (${d.oncoFunctionalBalance.breakdown.resectedVoxels}/${d.oncoFunctionalBalance.breakdown.totalVoxels} voxels) · ${d.oncoFunctionalBalance.breakdown.criticalBreaches.length} critical overlap${d.oncoFunctionalBalance.breakdown.criticalBreaches.length === 1 ? '' : 's'}`,
       },
       {
         name: 'Mapping Efficiency',
@@ -221,7 +221,7 @@ export function createDebriefController({
     const diagDetail = document.createElement('p');
     diagDetail.className = 'sim-score-detail';
     diagDetail.textContent = diag.total > 0
-      ? `${diag.correct} of ${diag.total} blind bedside deficit classifications matched ground truth.`
+      ? `${diag.correct} of ${diag.total} blind bedside deficit classifications matched the simulated responses.`
       : 'No bedside deficit classifications were logged during mapping.';
     debriefDiagnosticScore.append(diagHead, diagDetail);
     if (diag.mistakes?.length > 0) {
@@ -231,7 +231,7 @@ export function createDebriefController({
         const li = document.createElement('li');
         const expLbl = DEFICIT_OPTION_BY_ID[m.expected]?.label ?? m.expected;
         const callLbl = DEFICIT_OPTION_BY_ID[m.called]?.label ?? m.called;
-        li.textContent = `[+${Math.round(m.timeSec)}s] Called "${callLbl}" — ground truth: "${expLbl}"${m.tractId ? ` (${m.tractId})` : ''}.`;
+        li.textContent = `[+${Math.round(m.timeSec)}s] Called "${callLbl}" — simulated response: "${expLbl}"${m.tractId ? ` (${m.tractId})` : ''}.`;
         ul.appendChild(li);
       }
       debriefDiagnosticScore.appendChild(ul);
@@ -255,7 +255,7 @@ export function createDebriefController({
     for (const [tractId, cfg] of Object.entries(thresholds)) {
       const entry = dmgById.get(tractId);
       const pct = entry ? entry.percent : 0;
-      const status = pct >= 20 ? 'transected' : pct > 5 ? 'risk' : 'preserved';
+      const status = pct > 0 ? 'risk' : 'clear';
       const row = document.createElement('li');
       row.className = 'sim-tract-audit-row';
       const left = document.createElement('span');
@@ -263,11 +263,7 @@ export function createDebriefController({
       const right = document.createElement('span');
       right.className = 'sim-tract-status';
       right.dataset.status = status;
-      right.textContent = status === 'transected'
-        ? `Transected ${pct}%`
-        : status === 'risk'
-          ? `Margin ${pct}%`
-          : `Preserved (${pct}%)`;
+      right.textContent = pct > 0 ? `${pct}% overlap` : 'No recorded overlap';
       row.append(left, right);
       debriefTracts.appendChild(row);
     }

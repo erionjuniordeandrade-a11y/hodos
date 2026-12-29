@@ -254,13 +254,13 @@ function checkEvidence(evidence,hemi){
   const rowIds=evidence.rows.map(r=>r.id).sort();
   assert.deepEqual(rowIds,[...evidence.anchors].sort(),`${hemi}: every tested bundle is reached from its own anchor`);
   for(const fact of evidence.facts){
-    assert.equal(fact.verb,'injury causes');
+    assert.equal(fact.verb,'injury may cause');
     assert(injury.some(r=>r[0]===fact.subject&&r[3]===fact.object&&r[5]===fact.quote),`${hemi} ${fact.bundle}: statement not verbatim in CONNECTION_ROWS: ${fact.quote.slice(0,80)}`);
     for(const link of fact.links){
       const id=/^PMID (\d+)$/.exec(link.text)?.[1];
       assert(id&&link.href===`https://pubmed.ncbi.nlm.nih.gov/${id}/`&&PMID_RECORDS[id],`${hemi} ${fact.bundle}: PMID link ${link.text}`);
     }
-    if(!fact.links.length)assert.match(fact.sources,/^No (PMID on the cited slides|slide or PMID recorded for this statement)\.$/);
+    if(!fact.links.length)assert.match(fact.sources,/^No (supporting PMID attached to this statement|slide or PMID recorded for this statement)\.$/);
   }
   for(const object of evidence.named)assert(injury.some(r=>r[3]===object),`${hemi}: named deficit not in the graph: ${object}`);
   let without=0;

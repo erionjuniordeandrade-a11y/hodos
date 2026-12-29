@@ -90,8 +90,28 @@ export function createPostopReplay(storage){
 /** A lecture owns its presentation. 'follow' resolves to its stated example side;
  * Explore's hemisphere/network settings are independently snapshotted by the app.
  * The shared scene grammar retains its original null/follow semantics elsewhere. */
-export function resolveTeachingScene(lesson,step){
+// Second perspectives expose the other axis of the comparison. Keep the
+// same side, overlays and reference objects throughout the relationship.
+const comparisonViews = {
+  'insular-floor':['superior','left','posterior','left','superior','anterior'],
+  'motor-cst':['superior','superior','superior','anterior','superior','left','anterior','left','medial','anterior'],
+  'optic-radiation':['inferior','inferior','anterior','posterior','medial'],
+  'internal-capsule':['superior','superior','superior','left','anterior','superior','left'],
+  'brainstem-corridors':['lateral','anterior','lateral','superior','posterior','posterior','anterior'],
+  'limen-crossroads':['anterior','left','inferior','left','inferior','anterior','inferior'],
+  'reading-route':['inferior','superior','inferior','posterior','inferior','anterior','left','inferior'],
+};
+export function resolveTeachingScene(lesson,step,phase='orient'){
   const resolved=resolveScene(step,TEACHING_GUIDES[lesson.id].hemisphere);
+  if(phase==='compare' && resolved.camera){
+    const view=resolved.camera.view;
+    const lateral=resolved.side==='R'?'right':'left';
+    const requested=comparisonViews[lesson.id]?.[lesson.steps.indexOf(step)];
+    const alternate=requested==='lateral'?lateral:requested;
+    const second=alternate&&alternate!==view?alternate:
+      view==='superior'?lateral:view==='medial'?'posterior':'superior';
+    resolved.camera={...resolved.camera,view:second};
+  }
   return {...resolved,network:resolved.network??{mode:'off',focus:null}};
 }
 

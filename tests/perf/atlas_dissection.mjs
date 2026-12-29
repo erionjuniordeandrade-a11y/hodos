@@ -75,7 +75,7 @@ try{
     await page.locator('#lessonAnswer summary').click();assert.equal(await page.locator('#lessonAnswer>p').innerText(),step.answer);
     await page.screenshot({path:`${out}/question-${id}.png`});
     await page.locator('#lessonNext').click();assert.equal(await page.locator('.lesson-check>p').innerText(),TEACHING_GUIDES[id].question);
-    await page.locator('#lessonAnswer summary').click();assert.equal(await page.locator('#lessonAnswer>p').innerText(),step.answer);
+    await page.locator('#lessonAnswer summary').click();assert.equal(await page.locator('#lessonAnswer>p').innerText(),TEACHING_GUIDES[id].explanation);
     report.questions.push(id);
   }
   await page.goto(`${base}/atlas-sources.html`);assert.match(await page.locator('#dissection-references').innerText(),/AANS.*NREF/);

@@ -539,7 +539,7 @@ function fact(claim){
     for(const source of claim.sources)sources.append(el('span',{},
       el('a',{href:`https://pubmed.ncbi.nlm.nih.gov/${source.pmid}/`,target:'_blank',rel:'noopener noreferrer',textContent:`PMID ${source.pmid}`}),
       ` · ${source.citation}`));
-  }else sources.textContent=claim.cites.length?'No PMID on the cited slides.':'No slide or PMID recorded for this statement.';
+  }else sources.textContent=claim.cites.length?'No supporting PMID attached to this statement.':'No slide or PMID recorded for this statement.';
   article.append(sources);
   return article;
 }
@@ -1121,9 +1121,9 @@ function bindDrag(){
 function fillNotes(){
   const [year,month,day]=EVIDENCE_SOURCES.pmidsResolved.split('-').map(Number);
   const checked=new Date(Date.UTC(year,month-1,day)).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
-  $('pmidNote').textContent=`${count(CLAIMS_WITH_PMID)} of ${count(CLAIMS.length)} statements cite a slide that lists a PMID; the others say so where they appear. `+
-    `PMIDs are the ones listed on the cited slide. Each was checked to exist at NCBI on ${checked}; the papers were not re-read against each sentence.`;
-  $('unplacedNote').textContent=`${plural(UNPLACED_CLAIMS,'statement')} about the sagittal stratum and the temporal stem ${UNPLACED_CLAIMS===1?'is':'are'} not placed, because the atlas has no single bundle for either.`;
+  $('pmidNote').textContent=`${count(CLAIMS_WITH_PMID)} of ${count(CLAIMS.length)} statements have a linked reference from the cited slides. `+
+    `The identifiers were checked at NCBI on ${checked}. Clinical interpretation awaits independent review.`;
+  $('unplacedNote').textContent=`${plural(UNPLACED_CLAIMS,'statement')} with no unique bundle match ${UNPLACED_CLAIMS===1?'is':'are'} unplaced. An unspecified SLF branch cannot be assigned to every subdivision.`;
   $('provenance').textContent=`Statements: ${EVIDENCE_SOURCES.graph}. Slides and PMIDs: ${EVIDENCE_SOURCES.deck}.`;
 }
 

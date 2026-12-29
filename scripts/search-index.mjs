@@ -25,7 +25,6 @@ const PRIMARY_TRACTS = {
   'apraxia of speech': 'SLF3',
   dysarthria: 'SLF3',
   neglect: 'SLF2',
-  'optic ataxia': 'SLF1',
   'phonological paraphasia': 'AF',
   'pure alexia': 'ILF',
   'semantic paraphasia': 'IFOF',
@@ -38,10 +37,11 @@ const DEFICIT_LESSONS = {
 };
 const DEFICIT_RELATED_OVERRIDES = {
   anomia: ['IFOF', 'AF', 'ILF', 'UF'],
+  'semantic paraphasia': ['EMC'],
 };
 const TRACT_SEARCH_TERMS = {
   AF: ['Broca', 'aphasia', 'afasia', 'fasciculo arqueado'],
-  CST: ['weakness', 'foot drop', 'pe caido', 'hemiparesis', 'paresis', 'hemiplegia', 'fraqueza', 'hemiparesia', 'trato corticoespinhal'],
+  CST: ['trato corticoespinal', 'weakness', 'foot drop', 'pe caido', 'hemiparesis', 'paresis', 'hemiplegia', 'fraqueza', 'hemiparesia', 'trato corticoespinhal'],
   OR: ['hemianopia', 'hemianopsia', 'visual field cut', 'radiacao optica', 'alca de meyer'],
   FAT: ['akinetic mutism', 'stuttering', 'mutismo acinetico', 'gagueira', 'trato frontal obliquo'],
   SLF2: ['hemispatial neglect', 'negligencia hemiespacial', 'negligencia'],
@@ -131,6 +131,15 @@ function deficitHits(tracts) {
       for (const term of deficitTerms(protocol.errorSignature)) add(term, tract, protocol.families, false);
     }
   }
+  // Related reading may live in a sourced discussion rather than a
+  // quotation. These are study destinations, not a diagnostic classifier.
+  for(const [term,id] of Object.entries({
+    'SMA syndrome':'FAT', 'phonemic paraphasia':'AF', 'cerebellar mutism':'DRTT',
+    'amnesia':'F', 'abulia':'TR_A', 'apathy':'C_FP',
+  })){
+    const tract=tracts.find(t=>t.id===id);
+    if(tract&&!groups.has(normalizeQuickSearch(term))) add(term,tract,[id],false);
+  }
   return [...groups.values()].map(({label, candidates}) => {
     const preferred = PRIMARY_TRACTS[label];
     candidates.sort((a, b) => Number(b.tract.id === preferred) - Number(a.tract.id === preferred) ||
@@ -181,8 +190,21 @@ export function generateSearchIndex({tracts, surface}) {
     k: 'practice', id: key, t: name, u: href.replace(/^\.\//, '/').replace(/\.html$/, ''),
     q: PRACTICE_SEARCH_TERMS[key],
   }));
-  const index = [...hits, ...deficitHits(tracts), ...parcelHits(surface), ...LESSONS.map(({id, title}) => ({
-    k: 'lesson', id, t: title,
+  const clinical = [
+    {k:'topic', t:'Left insular glioma', u:'/practice#left-insular-glioma', s:['insular glioma','glioma insular','left insula']},
+    {k:'topic', t:'Auditory monitoring · CN VIII', u:'/testing?q=BAEP#lookupSection', s:['BAEP','BAER','ABR','CN VIII','CN8','auditory brainstem response']},
+    {k:'topic', t:'D-wave monitoring', u:'/testing?q=D-wave#lookupSection', s:['D-wave','D wave','Dwave']},
+    {k:'topic', t:'Afterdischarges during stimulation', u:'/labs/drills?puzzle=2', s:['afterdischarge','after-discharge','ECoG']},
+    {k:'topic', t:'Deep landmarks · reference index', u:'/practice#landmarks', s:['STN','subthalamic nucleus','substantia nigra','red nucleus','facial colliculus','anterior choroidal','anterior choroidal artery']},
+  ];
+  const topics = {
+    'insular-floor':['lenticulostriate','lenticulostriates','perforators','corona radiata'],
+    'internal-capsule':['PLIC','ALIC','posterior limb','genu'],
+    'optic-radiation':['temporal lobectomy','anterior temporal lobectomy','temporal resection'],
+    'reading-route':['alexia without agraphia'],
+  };
+  const index = [...clinical,...hits, ...deficitHits(tracts), ...parcelHits(surface), ...LESSONS.map(({id, title}) => ({
+    k: 'lesson', id, t: title, s:topics[id],
   })), ...practice];
   const json = JSON.stringify(index);
   const bytes = Buffer.byteLength(json);

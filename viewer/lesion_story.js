@@ -4,12 +4,9 @@
 // literal slice of TEMPLATES; the only free text on the page is a verbatim quote object from
 // lesion_model.js's evidenceFor/namedDeficits.
 //
-// Reviewer correction (2026-09-27), applied here instead of the original section 7 text:
-// DRTT_L and DRTT_R each have three applying claims, but every one carries a site or the
-// bilateral condition, so headlines() drops all three and namedDeficits() is empty for a
-// DRTT-only lesion. The old rules would then say "No quoted evidence for any bundle it cuts",
-// which is false: there IS quoted evidence, it just only holds for a named site or a bilateral
-// lesion. Sentence 4 is now the first match of named / qualified / otherSide / noneQuoted, and
+// A bilateral-only fornix claim or a site-specific optic radiation claim may apply to the
+// selected hemisphere while failing headlines(). Keep those quotes in the qualified branch.
+// Sentence 4 is the first match of named / qualified / otherSide / noneQuoted, and
 // topUnquoted is a conditional addendum right after it, not a fifth alternative.
 import {evidenceFor as defaultEvidenceFor, headlines} from './lesion_model.js';
 import {bundleLabel} from './atlas_glossary.js';

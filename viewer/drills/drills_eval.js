@@ -64,7 +64,7 @@ export function evaluatePuzzleDecision(puzzle, choiceId, seed = puzzle.seed, spa
   const span = Math.max(1e-6, oracleUtility - atlasOnlyUtility);
   const rawNormalized = (chosenUtility - atlasOnlyUtility) / span;
   return {
-    puzzleNumber: puzzle.number, puzzleId: puzzle.id, choice, choiceId, optimalChoiceId: best.id, atlasChoiceId: atlasChoice.id,
+    puzzleNumber: puzzle.number, puzzleId: puzzle.id, choice, choiceId, preferredChoice: best, optimalChoiceId: best.id, atlasChoiceId: atlasChoice.id,
     oracleUtility, atlasOnlyUtility, chosenUtility,
     rawNormalizedScore: Math.round(rawNormalized * 1000) / 1000,
     normalizedScore: Math.round(clamp(rawNormalized, 0, 1) * 1000) / 1000,

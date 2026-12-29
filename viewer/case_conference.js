@@ -1,4 +1,4 @@
-import {CASES,CASE_VERSION} from './case_content.js';
+import {previousChoice,CASES,CASE_VERSION} from './case_content.js';
 import {createCaseStore,historyEntry} from './case_state.js';
 import {ACTIVE_STATUSES,createCaseAudio} from './case_audio.js';
 import {CASE_IMAGES,IMAGE_CAPTION} from './case_images.js';
@@ -82,11 +82,19 @@ function draftField(container,id,label,key,placeholder){
 function updateSaveStatus(){const n=$('saveStatus');if(n&&active)n.textContent=store.persistent(active.id)?'Text and self-assessment saved on this device. Audio is never saved here.':store.notice||'Session only. Download your text before leaving, or choose device saving.';const cb=$('rememberCase');if(cb&&active)cb.checked=store.persistent(active.id);}
 function download(blob,name){const url=URL.createObjectURL(blob),a=el('a',{href:url,download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);}
 function exportText(){const r=store.get(active.id);download(new Blob([`${active.title}\nFictional teaching case | ${CASE_VERSION}\n\nInitial interpretation\n${r.initial}\n\nAfter the finding\n${r.revision}${decisionText(r)}\n\nWritten response\n${r.response}\n\nResponse modality: ${r.mode}\nAudio is downloaded separately.\n\nSelf-assessment\n${active.rubric.map((v,i)=>`${v.title}: ${r.ratings[i]||'not assessed'}`).join('\n')}\n`],{type:'text/plain'}),`hodos-${active.id}-response.txt`);}
-function decisionText(r){if(!active.decision)return '';const o=active.decision.options.find(o=>o.id===r.decision?.optionId);return `\n\nDecision: ${active.decision.question}\n${o?o.label:'No choice committed.'}`;}
+function earlierAnswer(r){
+ const label=previousChoice(active,r);
+ return label?'Previous edition · '+label:'';
+}
+function decisionText(r){if(!active.decision)return '';const o=active.decision.options.find(o=>o.id===r.decision?.optionId);return `\n\n${earlierAnswer(r)}\nDecision: ${active.decision.question}\n${o?o.label:'No choice committed.'}`;}
 let pendingChoice=null;
 function sourceLine(c,ids){if(!ids?.length)return null;const line=el('p',{class:'option-sources'});for(const id of ids)line.append(sourceLink(c,id));return line;}
 function decide(body){
  const d=active.decision,r=store.get(active.id),chosen=r.decision?.optionId;
+ if(r.previousDecision){
+  body.append(p(earlierAnswer(r),'response-copy'));
+  if(!chosen)body.append(p('This question has changed. Choose again for the current edition.','muted'));
+ }
  body.append(p(d.question,'prompt'),p('Commit to one option. Your choice is locked for this attempt; afterwards the author’s rationale for every option is shown. Reset this case to choose again.','muted'));
  const set=el('fieldset',{class:'decision-options'});set.append(el('legend',{class:'sr-only'},d.question));
  d.options.forEach((o,i)=>{const id=`decision-${i}`,row=el('div',{class:'decision-option'}),input=el('input',{type:'radio',name:'decision',id,value:o.id});
@@ -123,6 +131,12 @@ function renderAudio(){
 }
 function respond(body){
  const r=store.get(active.id);body.append(p('Explain your interpretation, the key relationships, what the new finding changes, and what remains uncertain. Aim for about a minute aloud or a concise written response. There is no countdown.','prompt'));
+ const checklist=el('details',{class:'response-checklist'});
+ checklist.append(el('summary',{},'Four points to check before you finish'));
+ const points=el('ul');
+ for(const item of active.rubric)points.append(el('li',{},item.prompt));
+ checklist.append(points);
+ body.append(checklist);
  const choices=el('div',{class:'response-choice','aria-label':'Response format'});for(const [mode,title] of [['written','Write'],['spoken','Speak']])choices.append(button(title,()=>{if(canMove()){store.update(active.id,{mode});render(true);}},{'aria-pressed':String(r.mode===mode)}));body.append(choices);
  if(r.mode==='written')draftField(body,'finalResponse','Your conference response','response','Make your reasoning explicit.');
  else{body.append(el('div',{id:'audioPanel'}));renderAudio();}
@@ -132,6 +146,7 @@ function debrief(body){
  body.append(p(practiced&&!r.reviewOnly?'Practice response completed. Compare your reasoning below.':'Review mode. You can read the debrief without completing a practice response.','status'));
  body.append(p('Draft teaching debrief. Source-linked and awaiting independent clinical review; not an individualized recommendation.','draft-note'));
  const mine=el('details');mine.append(el('summary',{},'Your interpretation and response'),p(r.initial||'No initial interpretation entered.','response-copy'),p(r.revision||'No reconsideration entered.','response-copy'),p(r.response||'No written final response entered.','response-copy'));
+ if(r.previousDecision)mine.append(p(earlierAnswer(r),'response-copy'));
  if(active.decision){const o=active.decision.options.find(o=>o.id===r.decision?.optionId);mine.append(p(o?`Decision: ${o.label}`:'No decision was committed.','response-copy'));}
  if(r.mode==='spoken')mine.append(p(audio?.state.blob?'Use your local recording below to compare.':'No replayable audio is available in this session. Any saved spoken-practice check is a self-report.'));
  body.append(mine);if(r.mode==='spoken'){body.append(el('div',{id:'audioPanel'}));renderAudio();}
@@ -166,7 +181,12 @@ function render(focus=false){
   if(name==='Debrief')debrief(body);
   saveTools(body);
   const actions=el('div',{class:'stage-actions'}),back=button('Previous',()=>navigate(active.id,r.stage-1));back.disabled=r.stage===0||r.reviewOnly;actions.append(back);if(r.reviewOnly)actions.append(button('Practice this case',()=>navigate(active.id,r.maxStage),{class:'primary'}));
-  actions.append(r.stage<last?button(name==='Respond'?'View debrief':'Continue',()=>navigate(active.id,r.stage+1),{class:'primary'}):button('Return to cases',()=>navigate(),{class:'primary'}));body.append(actions);
+  actions.append(r.stage<last?button(name==='Respond'?'View debrief':'Continue',()=>navigate(active.id,r.stage+1),{class:'primary'}):button('Return to cases',()=>navigate(),{class:'primary'}));if(name==='Decide'&&active.decision?.requiresCommit&&!r.decision){
+    const forward=actions.querySelector('.primary');
+    forward.disabled=true;
+    forward.textContent='Commit a choice to continue';
+  }
+  body.append(actions);
  }
  if(focus)(document.getElementById('stageTitle')||main.querySelector('h1'))?.focus({preventScroll:true});
  const ann=$('caseAnnounce');

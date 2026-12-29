@@ -1,3 +1,4 @@
+import { renderReviewRows } from './drills/drills_review.js';
 import { mountDrillsViewport } from './drills/drills_viewport.js';
 import { SURGICAL_PUZZLES } from './drills/drills_data.js';
 import {
@@ -11,8 +12,6 @@ import { buildTractSpatialIndex } from './sim/sim_spatial.js';
 
 const TASK_LABELS = new Map(DULIP_TASKS.map((t) => [t.id, t.shortName || t.name]));
 
-// Display names for the depth bands; the keys stay critical/caution/safe for CSS and tests.
-const RISK_LABELS = { critical: 'Close', caution: 'Intermediate', safe: 'Distant' };
 const byId = (id) => document.getElementById(id);
 const ui = {
   prompt: byId('promptPanel'), reveal: byId('revealPanel'), benchmark: byId('benchmarkPanel'),
@@ -24,10 +23,10 @@ const ui = {
   statusText: byId('drillsViewStatusText'), retry: byId('drillsRetryBtn'), reset: byId('drillsResetView'),
   revealTitle: byId('revealTitle'), verdict: byId('revealVerdict'), shift: byId('revealShift'), you: byId('scoreYou'), oracle: byId('scoreOracle'),
   atlas: byId('scoreAtlas'), youBar: byId('scoreYouBar'), oracleBar: byId('scoreOracleBar'), atlasBar: byId('scoreAtlasBar'),
-  scoreNote: byId('scoreNote'), day7: byId('day7Text'), month6: byId('month6Text'), probability: byId('outcomeProb'),
-  lived: byId('livedSim'), sculpt: byId('sculptDepthRange'), sculptValue: byId('sculptDepthValue'),
-  sculptRisk: byId('sculptRisk'), sculptEor: byId('sculptEor'), sculptDay7: byId('sculptDay7'),
-  sculptMonth6: byId('sculptMonth6'), sculptThreatened: byId('sculptThreatened'), takeaway: byId('takeaway'),
+  scoreNote: byId('scoreNote'), day7: byId('day7Text'), month6: byId('month6Text'), reason: byId('choiceReason'),
+  tractLink: byId('tractLink'), evidence: byId('evidenceLink'), geometry: byId('geometryPanel'),
+  sculpt: byId('sculptDepthRange'), sculptValue: byId('sculptDepthValue'),
+  sculptRisk: byId('sculptRisk'), sculptThreatened: byId('sculptThreatened'), takeaway: byId('takeaway'),
   next: byId('nextPuzzleBtn'), benchmarkMean: byId('benchmarkMean'), benchYou: byId('benchYou'),
   benchYouBar: byId('benchYouBar'), benchRows: byId('benchmarkRows'), export: byId('exportBenchmarkBtn'),
   restart: byId('restartBenchmarkBtn'), announce: byId('drillsAnnounce'), dialog: byId('qrDialog'),
@@ -93,10 +92,22 @@ function renderChoices(puzzle) {
 }
 
 let promptKey = null;
-let promptStartedAt = 0;
+let promptStartedAt = null;
 let promptExpiredAnnounced = false;
 function tickTimer() {
   if (!ui.timer || promptKey === null || state.phase !== 'prompt') return;
+  if (promptStartedAt === null) {
+    // Wait for a readable question, even when the atlas finishes loading off screen.
+    const stem = ui.stem.getBoundingClientRect();
+    const drawer = byId('drillsDrawer').getBoundingClientRect();
+    const top = Math.max(0, drawer.top);
+    // On phones the drawer uses display:contents and has no clipping box.
+    const bottom = drawer.height ? Math.min(innerHeight, drawer.bottom) : innerHeight;
+    const visible = Math.min(stem.bottom, bottom) - Math.max(stem.top, top);
+    if (document.hidden || ui.dialog.open || !stem.height || visible < Math.min(stem.height * 0.9, innerHeight / 2)) return;
+    promptStartedAt = performance.now();
+    ui.timer.dataset.running = 'true';
+  }
   const clock = puzzleCountdown(promptStartedAt, performance.now());
   if (ui.timer.textContent !== clock.text) ui.timer.textContent = clock.text;
   ui.timer.dataset.over = String(clock.over);
@@ -110,16 +121,14 @@ setInterval(tickTimer, 250);
 function renderPrompt(puzzle) {
   const ready = Boolean(viewport && spatialIndex);
   const key = `${state.mode}:${state.puzzleIndex}`;
-  if (!ready) {
-    promptKey = null;
+  if (!ready || key !== promptKey) {
+    promptKey = ready ? key : null;
+    promptStartedAt = null;
     promptExpiredAnnounced = false;
-    if (ui.timer) { ui.timer.textContent = '1:30'; ui.timer.dataset.over = 'false'; }
-  } else if (key !== promptKey) {
-    promptKey = key;
-    promptStartedAt = performance.now();
-    promptExpiredAnnounced = false;
+    ui.timer.textContent = '1:30';
+    ui.timer.dataset.over = 'false';
+    ui.timer.dataset.running = 'false';
   }
-  tickTimer();
   ui.kicker.textContent = `${state.mode === 'benchmark' ? 'Hodos-Bench · blind' : '90-Second Puzzle'} · ${puzzle.number} of 6`;
   ui.title.textContent = state.mode === 'benchmark' ? puzzle.corridor : puzzle.title;
   ui.stem.textContent = puzzle.clinicalPrompt;
@@ -128,8 +137,8 @@ function renderPrompt(puzzle) {
   ui.eor.textContent = `${puzzle.eorStartPct}%`;
   ui.utterance.textContent = `Patient: “${puzzle.patientUtterance}”`;
   ui.ask.textContent = state.mode === 'benchmark'
-    ? 'Choose the next move with 1–4. Feedback stays hidden until all six decisions are complete.'
-    : 'What is your next move? Press 1–4 on the corresponding choices.';
+    ? 'Choose a response. Review follows all six decisions.'
+    : 'Choose your next move or press 1–4.';
   renderChoices(puzzle);
   ui.stageTitle.textContent = `${puzzle.corridor} · ${puzzle.eorStartPct}% EoR`;
   ui.ecogChip.hidden = puzzle.ecogState !== 'AFTERDISCHARGE';
@@ -141,10 +150,16 @@ function renderPrompt(puzzle) {
 function renderReveal(puzzle) {
   const evaluation = state.evaluation;
   const choice = evaluation.choice;
-  ui.revealTitle.textContent = `Puzzle ${puzzle.number} · decision reveal`;
-  ui.verdict.textContent = choice.isOptimal
-    ? `Your choice matched the exact oracle. ${choice.label}`
-    : `Your choice differed from the exact oracle. ${choice.label}`;
+  const best = evaluation.preferredChoice;
+  ui.revealTitle.textContent = `Puzzle ${puzzle.number} · ${choice.isOptimal ? 'You chose the preferred response' : 'Reconsider this choice'}`;
+  ui.verdict.textContent = `Your choice · ${choice.label}`;
+  ui.takeaway.textContent = choice.isOptimal ? best.detail : `Preferred response · ${best.label}. ${best.detail}`;
+  ui.reason.textContent = choice.teachingTakeaway;
+  ui.tractLink.href = `/tracts/${puzzle.tractPage}`;
+  ui.tractLink.textContent = `Explore ${puzzle.tractPage.toUpperCase()} anatomy ↗`;
+  ui.evidence.href = `https://pubmed.ncbi.nlm.nih.gov/${puzzle.sourcePmid}/`;
+  ui.evidence.textContent = `${puzzle.sourceLabel} · PubMed ↗`;
+  ui.reveal.querySelector('details').open = false;
   const primaryTract = puzzle.keyTracts[0];
   const shiftMm = evaluation.tractShifts[primaryTract]?.magnitudeMm ?? Math.hypot(...puzzle.atlasShiftMm);
   ui.shift.textContent = `Modeled ${primaryTract} offset from the group atlas · ${shiftMm.toFixed(1)} mm. Synthetic teaching shift, not a patient-specific measurement.`;
@@ -154,12 +169,9 @@ function renderReveal(puzzle) {
   setMeter(ui.youBar, evaluation.normalizedScore);
   setMeter(ui.oracleBar, 1);
   setMeter(ui.atlasBar, 0);
-  ui.scoreNote.textContent = `Oracle Normalized Score ${evaluation.normalizedScore.toFixed(2)} on a teaching scale from the atlas-only baseline (0.00) to the exact oracle (1.00). The utility weights are authored synthetic priors, not clinical outcome rates.`;
+  ui.scoreNote.textContent = 'Scores use fictional assumptions about resection and recovery. The preferred response scores 1.00 and the atlas-only reference scores 0.00. This exercise cannot assess clinical competence.';
   ui.day7.textContent = choice.day7Outcome;
   ui.month6.textContent = choice.month6Outcome;
-  ui.probability.textContent = `Synthetic teaching estimates · Day 7 transient deficit ${choice.transientProbPct}% · Month 6 persistent deficit ${choice.permanentProbPct}%. Herbet-style plasticity gradient.`;
-  ui.lived.textContent = choice.livedPatientSim;
-  ui.takeaway.textContent = choice.teachingTakeaway;
   ui.sculpt.value = String(state.sculptDepthMm);
   if (viewport) viewport.setRevealed(true, evaluation);
   updateSculptor(puzzle);
@@ -175,52 +187,48 @@ function describeProximity(t, radiusMm) {
 
 function updateSculptor(puzzle, result = evaluateSculptedDepth(puzzle, Number(ui.sculpt.value), spatialIndex)) {
   setOutput(ui.sculptValue, `${result.extraDepthMm > 0 ? '+' : ''}${result.extraDepthMm} mm`);
-  ui.sculptRisk.textContent = `Synthetic outcome curve · ${RISK_LABELS[result.riskLevel]||result.riskLevel} · ${result.livedSpeechOrVisionSample}`;
-  ui.sculptRisk.dataset.level = result.riskLevel;
-  ui.sculptEor.textContent = `${result.eorPct}%`;
-  ui.sculptDay7.textContent = `${result.transientProbPct}% synthetic transient-deficit estimate`;
-  ui.sculptMonth6.textContent = `${result.permanentProbPct}% synthetic persistent-deficit estimate`;
-  const view = viewport?.setSculptDepthMm(result.extraDepthMm);
-  const outcomeBoundary = result.threatenedTracts.length
-    ? `Authored risk boundary · ${result.threatenedTracts.map((t) => `${t.tractId} ${t.status}`).join(', ')}`
-    : 'Authored risk curve remains below its boundary';
-  const nearby = view?.threatenedTracts ?? [];
-  const radius = Number(view?.cavityRadiusMm) || 0;
-  const proximity = nearby.length
-    ? nearby.map((t) => describeProximity(t, radius)).join(', ')
-    : 'no loaded bundle within the rendered cavity margin';
-  ui.sculptThreatened.textContent = `${outcomeBoundary}. Schematic sphere against group-atlas HCP1065 streamlines · ${proximity}.`;
+  const view = viewport.setSculptDepthMm(result.extraDepthMm);
+  const nearby = view.threatenedTracts;
+  const radius = view.cavityRadiusMm;
+  const intersections = nearby.filter(t => t.minDistanceMm <= radius);
+  ui.sculptRisk.textContent = `Sphere radius ${radius.toFixed(1)} mm · ${intersections.length} displayed bundle${intersections.length === 1 ? '' : 's'} intersected`;
+  ui.sculptRisk.dataset.level = intersections.length ? 'critical' : nearby.length ? 'caution' : 'neutral';
+  ui.sculptThreatened.textContent = nearby.length
+    ? nearby.map(t => describeProximity(t, radius)).join('. ') + '.'
+    : 'No displayed bundle near the sphere wall.';
 }
 
 function renderBenchmark() {
   const summary = summarizeBenchmark(state);
-  ui.benchmarkMean.textContent = `Normalized score ${summary.meanNormalizedScore.toFixed(2)} across ${summary.completedCount} decisions. Exact oracle 1.00 · supplied Bayesian information-gain teaching benchmark 0.76 · atlas-only baseline 0.00.`;
+  const matches = summary.perPuzzle.filter(row => row.isOptimal).length;
+  byId('reviewKicker').textContent = state.mode === 'benchmark' ? 'Blind benchmark' : 'Practice review';
+  ui.benchmarkMean.textContent = `You chose the preferred response in ${matches} of ${summary.completedCount} decisions. Open a case to compare your reasoning.`;
   setOutput(ui.benchYou, summary.meanNormalizedScore.toFixed(2));
   setMeter(ui.benchYouBar, summary.meanNormalizedScore);
-  ui.benchRows.replaceChildren();
-  for (const row of summary.perPuzzle) {
-    const item = document.createElement('li');
-    const number = document.createElement('span');
-    const verdict = document.createElement('span');
-    const score = document.createElement('output');
-    number.textContent = `Puzzle ${row.puzzleNumber}`;
-    verdict.textContent = row.answered ? (row.isOptimal ? 'Exact-oracle choice' : 'Other choice') : 'Not answered';
-    setOutput(score, row.answered ? row.normalizedScore.toFixed(2) : '—');
-    item.append(number, verdict, score);
-    ui.benchRows.append(item);
+  ui.benchmark.querySelector('details.drills-details').open = false;
+  renderReviewRows(ui.benchRows, summary, state.seed);
+  ui.announce.textContent = ui.benchmarkMean.textContent;
+}
+
+function focusPanel(title) {
+  title.focus({ preventScroll: true });
+  if (matchMedia('(max-width: 860px)').matches) {
+    title.closest('.drills-question, .drills-panel').scrollIntoView({ block: 'start' });
+  } else {
+    byId('drillsDrawer').scrollTop = 0;
   }
-  ui.announce.textContent = `Blind benchmark complete. Normalized score ${summary.meanNormalizedScore.toFixed(2)}.`;
 }
 
 function render(event = null) {
   const puzzle = SURGICAL_PUZZLES[state.puzzleIndex];
   const isPrompt = state.phase === 'prompt';
   const isReveal = state.phase === 'revealed' && state.mode !== 'benchmark';
-  const isSummary = state.phase === 'summary' && state.mode === 'benchmark';
+  const isSummary = state.phase === 'summary';
   document.body.dataset.phase = state.phase;
   document.body.dataset.mode = state.mode;
   ui.prompt.hidden = !isPrompt;
   ui.reveal.hidden = !isReveal;
+  ui.geometry.hidden = !isReveal;
   ui.benchmark.hidden = !isSummary;
   ui.legend.hidden = !isReveal;
   ui.switcher.hidden = state.mode === 'benchmark';
@@ -233,11 +241,18 @@ function render(event = null) {
     button.toggleAttribute('data-done', Boolean(state.results[Number(button.dataset.puzzle)]));
   });
   ui.next.textContent = Object.keys(state.results).length === 6 ? 'Review puzzles' : 'Next puzzle →';
-  if (isPrompt) renderPrompt(puzzle); else promptKey = null;
+  if (isPrompt) renderPrompt(puzzle);
+  else {
+    promptKey = null;
+    ui.timer.dataset.running = 'false';
+  }
   if (isReveal) renderReveal(puzzle);
-  if (isSummary) renderBenchmark();
+  if (isSummary) {
+    renderBenchmark();
+    focusPanel(byId('benchmarkTitle'));
+  }
   if (event?.blind && !event.complete) ui.announce.textContent = `Puzzle recorded. Next is puzzle ${puzzle.number}.`;
-  if (event?.type === 'PUZZLE_SELECTED') ui.title.focus({ preventScroll: true });
+  if (event?.type === 'PUZZLE_SELECTED') focusPanel(ui.title);
 }
 
 function choose(choiceId) {
@@ -246,8 +261,8 @@ function choose(choiceId) {
     return { ok: false, reason: 'viewport_not_ready' };
   }
   const event = transition({ type: 'CHOOSE', choiceId });
-  if (event.ok && event.blind && !event.complete) ui.title.focus({ preventScroll: true });
-  if (event.ok && !event.blind) ui.revealTitle.focus({ preventScroll: true });
+  if (event.ok && event.blind && !event.complete) focusPanel(ui.title);
+  if (event.ok && !event.blind) focusPanel(ui.revealTitle);
   return event;
 }
 
@@ -255,13 +270,13 @@ function startBenchmark() {
   const trainingLevel = ui.level.value || 'unprovided';
   state = createDrillsState({ mode: 'benchmark', trainingLevel, seed: state.seed, puzzleIndex: 0 });
   render();
-  ui.title.focus({ preventScroll: true });
+  focusPanel(ui.title);
 }
 
 function usePracticeMode() {
   state = createDrillsState({ mode: 'practice', trainingLevel: state.trainingLevel, seed: state.seed, puzzleIndex: 0 });
   render();
-  ui.title.focus({ preventScroll: true });
+  focusPanel(ui.title);
 }
 
 function challengeUrl() {
@@ -339,8 +354,7 @@ ui.level.addEventListener('change', () => {
   }
 });
 ui.next.addEventListener('click', () => {
-  if (Object.keys(state.results).length === 6) transition({ type: 'SELECT_PUZZLE', index: 0 });
-  else transition({ type: 'NEXT' });
+  transition({ type: 'NEXT' });
 });
 ui.sculpt.addEventListener('input', () => {
   const puzzle = SURGICAL_PUZZLES[state.puzzleIndex];
@@ -355,7 +369,7 @@ ui.qrClose.addEventListener('click', () => ui.dialog.close());
 ui.dialog.addEventListener('close', () => ui.qrOpen.focus());
 ui.dialog.addEventListener('click', (event) => { if (event.target === ui.dialog) ui.dialog.close(); });
 ui.qrCopy.addEventListener('click', copyQrLink);
-ui.restart.addEventListener('click', startBenchmark);
+ui.restart.addEventListener('click', () => state.mode === 'benchmark' ? startBenchmark() : usePracticeMode());
 ui.export.addEventListener('click', () => {
   const text = summarizeBenchmark(state).exportableJsonText;
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));

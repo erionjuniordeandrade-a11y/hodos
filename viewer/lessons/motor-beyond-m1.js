@@ -11,7 +11,7 @@ export const SOURCES={
 export const REGIONS={
   mbMedialSequence:{name:'Medial motor sequence and function',text:'6ma, 6mp and 4 are population parcel references used to orient pre-SMA, SMA proper and M1. Cytoarchitectonic probability maps and HCP parcel outlines are different reference systems; functional accounts distinguish contributions without making each parcel an exclusive action stage.',sources:['M1','MB1','MB3'],evidenceClass:'atlas'},
   mbInitiationConnections:{name:'Candidate connections in an initiation account',text:'FAT and frontostriatal pathways are distinct anatomical relationships discussed in axonal mapping. FAT is available as a population bundle here, while the frontostriatal route is not a separate selectable sample; gross caudate and putamen meshes do not identify its endpoints.',sources:['MB2','R9','D2','D3'],evidenceClass:'experimental_anatomy'},
-  mbLevelMap:{name:'A body-map claim belongs to a level and method',text:'The corona radiata, posterior limb and cerebral peduncle are separate levels in the body-map discussion. The sources cited here support population CST reconstructions and a method-specific capsular observation, but not a detailed corona-radiata or peduncular effector order.',sources:['D2','M4','M5','R8','D3'],evidenceClass:'reconstruction'},
+  mbLevelMap:{name:'A body-map claim belongs to a level and method',text:'The corona radiata, posterior limb and cerebral peduncle are separate levels in the body-map discussion. Compare the capsular observations of Holodny and colleagues with Jang’s review of brainstem somatotopy. Neither study labels individual fibres in this rendering.',sources:['D2','M4','M5','R8','D3','R15'],evidenceClass:'reconstruction'},
 };
 
 const l=lesson('motor-beyond-m1','Motor beyond M1: SMA, initiation and the CST body map',16,
@@ -39,14 +39,14 @@ const l=lesson('motor-beyond-m1','Motor beyond M1: SMA, initiation and the CST b
     scene({side:'L',bundles:['FAT'],ghost:['CST'],regions:cortex(44,55),deep:true,deepRegions:['CAU','PUT'],surface:.13,camera:{view:'left',tweenMs:650}}),
     {regions:['mbInitiationConnections'],evidenceClass:'experimental_anatomy',targets:[bundle('FAT','FAT, frontal aslant tract'),bundle('CST','CST, corticospinal tract'),parcel(44,'6ma, anterior medial premotor'),parcel(55,'6mp, posterior medial premotor'),deep('CAU','Caudate nucleus'),deep('PUT','Putamen')]}
   ),
-  step('Keep connectional anatomy separate from recovery',
-    'Vergani and colleagues describe SMA white-matter connections, while a surgical series reports a group recovery pattern. The anatomical relationships shown here do not establish opposite-SMA recruitment as the cause of recovery or explain an individual course.',
+  step('Recognise SMA syndrome and its variable course',
+    'After supplementary motor area resection, a patient may move the opposite limbs less spontaneously. Reduced speech initiation can accompany this SMA syndrome, especially after left medial frontal surgery.',
     'Show CC and FAT with CST dimmed, then rotate to the medial view and compare both with 6ma and 6mp.',
     ['Vergani and colleagues describe SMA white-matter connections.','Krainik and colleagues report a group recovery pattern after SMA-region surgery.','The surgical series does not establish opposite-SMA recruitment as its cause.','The population bundle display does not measure recruitment or explain an individual recovery course.'],
-    'Separate anatomical context from a causal recovery account. Do not infer recruitment or an individual course from a population bundle display.',
-    'Do the displayed callosal and frontal-aslant bundles establish that opposite-SMA recruitment caused recovery in the surgical series?',
-    'No. The anatomy study describes SMA white-matter connections and the surgical series reports a group recovery pattern, but the display does not measure recruitment or show that the connections caused recovery.',
-    ['MB4','M9','D2'],
+    'In the Krainik series, 11 of 23 patients developed motor deficits and all 11 recovered within weeks to months. In a separate peri-Rolandic cohort, 12 of 22 patients with persistent deficits had no intraoperative MEP reduction. Resections involving SMA, dorsal premotor and anterior cingulate cortex featured in this subgroup.',
+    'How could a patient have a persistent initiation deficit despite stable motor evoked potentials?',
+    'MEPs sample motor output under stimulation. Initiating movement depends on a wider medial frontal network. Consider the extent of premotor and cingulate involvement and investigate competing causes, including haemorrhage and ischaemia.',
+    ['MB4','M9','D2','R11','MB2'],
     scene({side:'L',bundles:['CC','FAT'],ghost:['CST'],regions:cortex(44,55),surface:.1,camera:{view:'medial',tweenMs:650}}),
     {regions:['mbMedialSequence','mbInitiationConnections'],evidenceClass:'association',targets:[bundle('CC','CC, corpus callosum'),bundle('FAT','FAT, frontal aslant tract'),bundle('CST','CST, corticospinal tract'),parcel(44,'6ma, anterior medial premotor'),parcel(55,'6mp, posterior medial premotor')]}
   ),
@@ -73,7 +73,7 @@ const l=lesson('motor-beyond-m1','Motor beyond M1: SMA, initiation and the CST b
     {regions:['mbLevelMap'],evidenceClass:'reconstruction',targets:[bundle('CST','CST, corticospinal tract'),parcel(8,'4, primary motor reference')]}
   ),
   step('At the posterior limb, attach the map to its method',
-    'In a small DTI study of ten people (20 reconstructed CSTs), Holodny and colleagues found hand fibres anterolateral to foot fibres in 17 tracts; in the other three, hand and foot fibres were intermixed. These study-specific observations do not label the displayed population CST or establish an individual capsular map. The posterior limb itself is not separately segmented here.',
+    'Holodny and colleagues reconstructed the CST in the third quarter of the posterior limb, counting from front to back. In 17 of 20 tracts the hand fibres lay anterolateral to foot fibres.',
     'Show the population CST beside the gross thalamic and lentiform references. State the hand–foot relationship reported in the DTI study, then note that the displayed scene does not provide an individual capsular map.',
     ['Holodny and colleagues reconstructed 20 CSTs in a DTI study of ten people.','Hand fibres lay anterolateral to foot fibres in 17 tracts.','Hand and foot fibres were intermixed in the other three tracts.','The posterior limb is not separately segmented here; the population CST does not establish an individual capsular map.'],
     'Report the hand–foot pattern as a study-specific finding. It does not establish a universal order or map an individual capsule.',
@@ -83,14 +83,14 @@ const l=lesson('motor-beyond-m1','Motor beyond M1: SMA, initiation and the CST b
     scene({side:'L',bundles:['CST'],deep:true,deepRegions:['THA','PUT','GP'],regions:cortex(8),surface:.06,camera:{view:'anterior',tweenMs:650}}),
     {regions:['mbLevelMap'],evidenceClass:'reconstruction',targets:[bundle('CST','CST, corticospinal tract'),deep('THA','Thalamus'),deep('PUT','Putamen'),deep('GP','Globus pallidus'),parcel(8,'4, primary motor reference')]}
   ),
-  step('At the peduncle, leave the body-part order unresolved',
-    'The cerebral peduncle is a separate level from the posterior limb and requires level-specific evidence. The sources cited here do not provide an effector-specific peduncular order. The Hodos scene has no brainstem or peduncular target, and its CST remains a population-average sample without body-part subdivisions. Do not extend a capsular account below its studied level.',
+  step('Follow the changing hand–leg relationship',
+    'The relative positions of hand and leg fibres change as the corticospinal tract descends. A capsular sketch cannot simply be carried down the brainstem.',
     'Keep the CST and gross subcortical meshes in an anterior view. Name the peduncle as a level that needs separate evidence and note that it is absent as a selectable structure in this scene.',
-    ['The displayed bundles are population-averaged reconstructions.','The subcortical meshes are gross references without brainstem nuclei.','Cortical-origin comparisons of descending tracts do not supply a peduncular effector map.','A capsular somatotopy source cannot establish an ordering at another level.'],
-    'A resident explanation should name the level and the evidence required to support a body-part claim. This display cannot provide an individual peduncular boundary or surgical margin.',
-    'Can the shape of this CST sample carry a capsular body map down to the cerebral peduncle?',
-    'No. The scene has no peduncular structure or effector labels, and the cited capsular evidence is specific to its own level and method. A peduncular order remains a separate evidence question.',
-    ['D2','D3','M4','M5'],
+    ['In the mid-to-lateral cerebral peduncle, Jang’s review places the hand medial to the leg.','In the basis pontis the hand lies ventromedial to the leg. In the medullary pyramid the hand is again medial.'],
+    'Few diffusion studies informed each level. Use this pattern to formulate a localisation question and compare it with the actual section and examination.',
+    'How does the reported hand-to-leg axis change between the cerebral peduncle and the basis pontis?',
+    'The axis is roughly medial to lateral in the peduncle. It runs ventromedial to dorsolateral in the basis pontis. These reported positions do not identify individual fibres in this rendering.',
+    ['D2','D3','M4','M5','R15'],
     scene({side:'L',bundles:['CST'],deep:true,deepRegions:['THA','PUT'],regions:cortex(8,55),surface:.04,camera:{view:'anterior',tweenMs:650}}),
     {regions:['mbLevelMap','atlasProvenance'],evidenceClass:'reconstruction',targets:[bundle('CST','CST, corticospinal tract'),deep('THA','Thalamus'),deep('PUT','Putamen'),parcel(8,'4, primary motor reference'),parcel(55,'6mp, posterior medial premotor')]}
   ),
@@ -98,6 +98,8 @@ const l=lesson('motor-beyond-m1','Motor beyond M1: SMA, initiation and the CST b
 
 export const LESSONS=[l];
 export const GUIDES={'motor-beyond-m1':{
+    explanation:'Distinguish initiating movement from generating force. Review medial premotor cortex and its connections alongside the CST. Capsular tractography placed the hand anterolateral to the foot in most samples, while the peduncular literature reports a more medial hand position.',
+
   shortTitle:'SMA, initiation and CST body maps',hemisphere:'L',
   question:'How would you connect medial frontal initiation with descending motor anatomy while keeping every body-map claim tied to its level and evidence?',
   takeaways:[

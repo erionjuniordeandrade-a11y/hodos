@@ -52,7 +52,7 @@ export const TUTORIAL_STEPS = Object.freeze([
   Object.freeze({
     id: 'debrief', title: 'Close and review the case',
     where: 'Right panel',
-    explanation: 'Before closing, alternate aspiration with Monopolar HF for CST or 60 Hz Bipolar for language. Review your decisions in the debrief.',
+    explanation: 'Map the CST with Monopolar HF and language with 60 Hz Bipolar. The subcortical HF threshold helps estimate proximity. The dMEP trace monitors motor function and cannot measure distance.',
     actionCue: 'Confirm cavity closure, then inspect the 3D replay and scorecard.',
     targetSelector: '#closeCavityBtn', hintWorldPoint3: null,
   }),
@@ -249,9 +249,9 @@ function nextSafetyAction(sim) {
   }
   if (sim && getPerforatorIschemia(sim).active) {
     if (sim.perforatorIschemia?.mapBoostActive) {
-      return item('wait_for_mep', 'Resection paused. Watch the dMEP trace recover before resuming.', false, '#mapStatus');
+      return item('wait_for_mep', 'Resection paused. Reassess the dMEP trace. Recovery may be incomplete.', false, '#mapStatus');
     }
-    return item('raise_map', 'dMEP alarm! Right panel · Direct Cortical MEP → click Raise MAP + Pause. Wait for recovery before resuming aspiration.',
+    return item('raise_map', 'dMEP alarm! Right panel · Direct Cortical MEP → click Raise MAP + Pause. Reassess the trace and review possible causes.',
       false, '#raiseMapBtn');
   }
   const advice = sim?.stage === 'CORTICAL_MAPPING' || sim?.stage === 'SUBCORTICAL_RESECTION' ? vitalsAdvice(sim) : null;

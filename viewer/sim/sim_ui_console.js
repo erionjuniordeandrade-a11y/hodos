@@ -1,3 +1,4 @@
+import { UNCHANGED_TASK_LABEL } from './sim_dulip.js';
 import { createMonitoringController } from './sim_ui_monitoring.js';
 import { normalizeHfIsiMs, STIM_CURRENT_LIMITS_MA } from './sim_neurophys_core.js';
 import { createHudRenderer } from './sim_ui_hud.js';
@@ -8,15 +9,16 @@ const $ = (id) => document.getElementById(id);
 export const TAG_LABEL_PRESETS = Object.freeze([
   'Speech Arrest',
   'Anomia / Lexical Access',
+  'Reading Disruption',
   'Semantic Paraphasia',
   'Phonological Paraphasia',
   'Articulatory Slur',
   'Motor / MEP',
   'Sensory Paresthesia',
-  'Neglect Shift',
-  'Visual Field Cut',
+  'Spatial Shift',
+  'Visual Miss',
   'Initiation Arrest',
-  'Negative Site',
+  UNCHANGED_TASK_LABEL,
 ]);
 
 export function createConsoleController({ dispatch, formatClock, onScenarioChange, onResetView, onGuidanceChange, onReview }) {

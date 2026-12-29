@@ -474,7 +474,7 @@ export function handleResectVoxels(state, action, spatialIndex) {
   ];
 
   const breachNote = step.criticalBreaches.length > 0
-    ? ` — WARNING: >20% transection of ${step.criticalBreaches.map((b) => b.label).join(', ')}`
+    ? ` — First simulated streamline overlap with ${step.criticalBreaches.map((b) => b.label).join(', ')}`
     : '';
   const nextTimeline = appendTimeline(state.timeline, {
     timeSec: nextElapsedSec,

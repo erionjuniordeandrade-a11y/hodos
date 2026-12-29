@@ -111,7 +111,7 @@ export function createEventHandlers({
           patientUi.appendFeedEntry(nextState, {
             kind: 'event',
             meta: 'Stage 4 · Debrief',
-            text: `Cavity closed at ${nextState.eorPercent}% EoR. X-Ray HCP1065 tracts revealed for ground-truth audit.`,
+            text: `Cavity closed at ${nextState.eorPercent}% EoR. Inspect the resection against HCP1065 atlas streamlines.`,
             statusLabel: `Grade ${nextState.debrief?.grade ?? '—'}`,
             statusKind: 'normal',
           });
@@ -249,13 +249,13 @@ export function createEventHandlers({
         } else if (event.removedCount > 0) {
           const breach = event.criticalBreaches?.length
             ? nextState.mode === 'graded'
-              ? ' WARNING: Eloquent margin breached.'
-              : ` WARNING: ${event.criticalBreaches.map((b) => `${b.label} ${b.percent}%`).join(', ')} exposed.`
+              ? ' First contact with a simulated critical pathway.'
+              : ` WARNING: ${event.criticalBreaches.map((b) => `${b.label} ${b.percent}%`).join(', ')} atlas streamline overlap.`
             : '';
-          if (event.criticalBreaches?.length) {
+          if (nextState.monitoring?.ischemiaAlarm) {
+            consoleUi.showAlert(`Direct Cortical MEP (Strip) drop to ${Math.round(nextState.monitoring.mepAmplitudePct)}% (≤50% of baseline). Pause and assess the cause. Review the MAP control.${breach}`, 'seizure', 4500);
+          } else if (event.criticalBreaches?.length) {
             consoleUi.showAlert(breach.trim(), 'seizure', 4500);
-          } else if (nextState.monitoring?.ischemiaAlarm) {
-            consoleUi.showAlert(`Direct Cortical MEP (Strip) drop to ${Math.round(nextState.monitoring.mepAmplitudePct)}% (≤50% of baseline). Raise MAP and pause resection.`, 'seizure', 4500);
           } else if (nextState.monitoring?.mepStatus === 'warning') {
             consoleUi.showAlert(`Direct Cortical MEP (Strip) warning (${Math.round(nextState.monitoring.mepAmplitudePct)}% of baseline).`, 'warn', 3500);
           }

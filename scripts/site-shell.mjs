@@ -18,7 +18,7 @@ export const SOURCES_LINK={key:'sources',label:'Sources',href:'./atlas-sources.h
 // One row per practice tool. `duration` is stated only where the tool itself states one.
 export const PRACTICE_TOOLS=Object.freeze([
   {key:'lesion-lab',name:'Lesion Lab',href:'./labs/lesion-lab.html',purpose:'Place a lesion sphere in group-average white matter and read which sampled bundles it cuts.',duration:null},
-  {key:'awake-sim',name:'Awake Mapping Simulator',href:'./labs/awake-sim.html',purpose:'Rehearse awake cortical mapping with simulated stimulation and live ECoG in four cases.',duration:null},
+  {key:'awake-sim',name:'Awake Mapping Simulator',href:'./labs/awake-sim.html',purpose:'Practise awake mapping with simulated ECoG across four anatomies, each with low-grade, high-grade and redo variants.',duration:null},
   {key:'testing',name:'Testing Guide',href:'./testing.html',purpose:'Match tracts and cortical territories to mapping tasks and continuous monitoring.',duration:null},
   {key:'drills',name:'90-Second Puzzles',href:'./labs/drills.html',purpose:'Timed surgical anatomy puzzles on the reference brain.',duration:'90 seconds each'},
   {key:'case-conference',name:'Case Conference',href:'./case-conference.html',purpose:'Commit to an anatomical interpretation of a fictional glioma case, then compare it with the debrief.',duration:null},

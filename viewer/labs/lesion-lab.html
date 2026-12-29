@@ -39,7 +39,7 @@
       <fieldset id="lesionControls" class="lab-controls lab-glass" disabled>
         <legend>Lesion controls</legend>
         <div class="lab-control"><span class="lab-control-label" id="hemiLabel">Hemisphere</span><div class="lab-options" role="group" aria-labelledby="hemiLabel"><button type="button" data-hemi="L" aria-pressed="true">Left</button><button type="button" data-hemi="R" aria-pressed="false">Right</button></div></div>
-        <div class="lab-control"><span class="lab-control-label" id="presetLabel">Surgical territories</span><div class="lab-presets" role="group" aria-labelledby="presetLabel"><button type="button" data-preset="left-sma" aria-pressed="false">Left SMA</button><button type="button" data-preset="left-insula" aria-pressed="false">Left insula</button><button type="button" data-preset="left-temporoparietal" aria-pressed="false">Left temporoparietal</button><button type="button" data-preset="left-occipitotemporal" aria-pressed="false">Left occipitotemporal</button><button type="button" data-preset="right-parietal" aria-pressed="false">Right parietal</button><button type="button" data-preset="third-ventricle" aria-pressed="false">Third ventricle</button></div></div>
+        <div class="lab-control"><span class="lab-control-label" id="presetLabel">Surgical territories · each preset selects its labelled side</span><div class="lab-presets" role="group" aria-labelledby="presetLabel"><button type="button" data-preset="left-sma" aria-pressed="false">Left SMA</button><button type="button" data-preset="left-insula" aria-pressed="false">Left insula</button><button type="button" data-preset="left-temporoparietal" aria-pressed="false">Left temporoparietal</button><button type="button" data-preset="left-occipitotemporal" aria-pressed="false">Left occipitotemporal</button><button type="button" data-preset="right-parietal" aria-pressed="false">Right parietal</button><button type="button" data-preset="third-ventricle" aria-pressed="false">Third ventricle</button></div></div>
         <div class="lab-control"><span class="lab-control-label" id="lensLabel">Test lens</span><div class="lab-lens-options" role="group" aria-labelledby="lensLabel"><button type="button" data-lens="all" aria-pressed="true">All cut</button><button type="button" data-lens="asleep-mep" aria-pressed="false">Asleep MEP</button><button type="button" data-lens="awake-naming" aria-pressed="false">Awake naming</button><button type="button" data-lens="tailored" aria-pressed="false">Tailored</button></div><p id="lensNote" class="lab-help" aria-live="polite">Show every cut bundle at standard brightness.</p>
           <details class="lab-battery">
             <summary>Build custom battery</summary>
@@ -129,11 +129,11 @@
       <p>The test does not model oedema, infiltration, cortical injury, plasticity, brain shift, retraction or where one person's tracts run. Only the chosen hemisphere's association and projection bundles and the commissures are tested; cerebellar pathways and cranial nerves are not.</p>
       <p><a href="./atlas-sources.html">Atlas provenance and sampling limits</a></p>
     </div>
-    <div><p class="lab-eyebrow">Where the statements come from</p><h2>Quoted, never written here.</h2>
-      <p>Every statement is a verbatim sentence from the author’s white matter teaching notes, as recorded in the Hodos connections graph. The lab writes no deficit of its own: a bundle without a quoted statement says No quoted evidence.</p>
-      <p id="pmidNote">PMIDs are the ones listed on the slide a statement cites. Each was checked to exist at NCBI; the papers were not re-read against each sentence.</p>
+    <div><p class="lab-eyebrow">Where the statements come from</p><h2>From the teaching notes.</h2>
+      <p>The lab displays selected excerpts from the Hodos connections graph. Case details were removed from one example. A bundle without a statement shows “No quoted evidence”.</p>
+      <p id="pmidNote">Selected slide references link to PubMed. Clinical interpretation awaits independent review.</p>
       <p>The lab tests whole bundles. Statements that need damage on both sides, or that place the injury at one site of a bundle, stay under their bundle with that condition shown. Statements that name a visual field or a side of space are placed with the opposite hemisphere.</p>
-      <p id="unplacedNote">Statements about the sagittal stratum and the temporal stem are not placed, because the atlas has no single bundle for either.</p>
+      <p id="unplacedNote">A statement without a unique matching bundle, including one about the SLF without a specified branch, remains unplaced.</p>
       <p class="lab-aside">Educational draft awaiting independent clinical review. Not for patient-specific planning.</p>
       <p><a href="./connections.html">Browse the full connections graph</a></p>
       <p id="provenance" class="lab-provenance"></p>

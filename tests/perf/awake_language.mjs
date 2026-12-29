@@ -19,6 +19,10 @@ const posterior = {
   id: 'left-posterior-temporal', task: 'do80_naming', control: [581, 555],
   point: [509, 459], call: 'anomia', cue: /I know it, I can’t say it/i,
 };
+const reading = {
+  task: 'reading_aloud', point: [552, 600],
+  call: 'reading_error', cue: /I can see the letters.*\nAfter release.*Now I can/,
+};
 const repeat = {
   task: 'repetition_phonological', point: [509, 411],
   call: 'phonological_paraphasia', cue: /[a-z]+-[a-z]+-[a-z]+\.\.\./i,
@@ -48,6 +52,9 @@ async function checkCase(spec) {
       await page.screenshot({ path: out + '/' + spec.id + '-' + call + '.png' });
     }
     await click('[data-classify-deficit="' + call + '"]');
+    if (call === 'normal') {
+      assert.match(await page.locator('#dropLastSiteTagBtn').innerText(), /No change on task/i);
+    }
     expected.push({ task, call });
   }
   try {
@@ -55,7 +62,9 @@ async function checkCase(spec) {
     await page.locator('#simViewport canvas').waitFor();
     await page.locator('#simViewportStatus').waitFor({ state: 'hidden' });
     await click('.sim-task-item[data-task-id="' + spec.task + '"]');
-    if (spec === posterior) await click('.sim-task-item[data-task-id="' + repeat.task + '"]');
+    if (spec === posterior) {
+      for (const { task } of [repeat, reading]) await click('.sim-task-item[data-task-id="' + task + '"]');
+    }
     await click('#startMappingBtn');
     await page.locator('body[data-stage="CORTICAL_MAPPING"]').waitFor();
     await trial({ task: spec.task, point: spec.control, call: 'normal',
@@ -66,6 +75,13 @@ async function checkCase(spec) {
     if (spec === posterior) {
       await page.locator('#activeTaskSelect').selectOption(repeat.task);
       await trial(repeat);
+      await page.locator('#activeTaskSelect').selectOption(reading.task);
+      for (const kind of ['word', 'pseudoword']) {
+        const prompt = await page.locator('#stimulusVisual').innerText();
+        assert.ok(prompt.includes('Read this ' + kind + ' aloud'));
+        assert.match(prompt, /Baseline.*correctly/);
+        await trial(reading);
+      }
     }
     await click('#closeCavityBtn');
     await click('#confirmCloseCavityBtn');
@@ -75,6 +91,10 @@ async function checkCase(spec) {
     assert.equal(log.scenarioId, spec.id);
     assert.equal(log.calibration.calibrationMethod, 'positive_response');
     const events = log.timeline.filter(t => t.action === 'COMPLETE_STIMULATION').map(t => t.detail);
+    if (spec === posterior) {
+      assert.deepEqual(events.filter(t => t.activeTaskId === reading.task).map(t => t.readingItem), ['garden', 'miplen']);
+      assert.match(await page.locator('#debriefSummary').innerText(), /2 valid reading trials with 2 disruptions/);
+    }
     assert.equal(events.length, expected.length);
     assert.equal(log.classifications.length, expected.length);
     assert.equal(log.falseNegatives.length, 0);

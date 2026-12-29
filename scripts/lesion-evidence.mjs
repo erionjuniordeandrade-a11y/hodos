@@ -24,7 +24,7 @@ if(!edgesPath||!deckPath)throw Error('Pass --edges=<edges.jsonl> and --deck=<mas
 export const GRAPH_TO_ATLAS={
   'arcuate fasciculus':{families:['AF']},
   'right arcuate fasciculus':{families:['AF'],side:'R'},
-  'SLF':{families:['SLF1','SLF2','SLF3']},
+  // SLF without a branch designation cannot establish a deficit in any one branch.
   'SLF-1':{families:['SLF1']},'SLF-2':{families:['SLF2']},'SLF-3':{families:['SLF3']},
   'IFOF':{families:['IFOF']},'ILF':{families:['ILF']},'VOF':{families:['VOF']},
   'FAT':{families:['FAT']},'right FAT':{families:['FAT'],side:'R'},
@@ -36,13 +36,11 @@ export const GRAPH_TO_ATLAS={
   'CST':{families:['CST']},'DRTT':{families:['DRTT']},
 };
 // Quoted structures without a single atlas bundle. Their statements are counted, not placed.
-const UNPLACED=['sagittal stratum','temporal stem'];
+const UNPLACED=['sagittal stratum','temporal stem','SLF'];
 
 // The graph's hemisphere tag is kept only where the sentence or its section heading names the
 // lesion's side. These tags name something else, so the side is left unstated.
-const SIDE_NOT_THE_LESION={
-  'DRTT|ipsilateral deficit (right dentate lesion)':'names the dentate nucleus, not a cerebral hemisphere',
-};
+const SIDE_NOT_THE_LESION={};
 // These sentences name the side of space that is lost (a visual field, a hemispace). Vision and
 // spatial attention are contralateral, so the lesion is in the opposite hemisphere; shown for the
 // other side, the statement would pair a right field defect with a right hemisphere lesion.
@@ -50,23 +48,17 @@ const SIDE_OPPOSITE_SPACE={
   'IFOF|allocentric neglect':'R',
   'optic radiation|right inferior quadrantanopia':'L',
 };
-const SIDE_FROM_SUBJECT={'right FAT|negative motor responses / SMA syndrome / Foix-Chavany-Marie syndrome':'R'};
+const SIDE_FROM_SUBJECT={};
 const CONDITION={
   'fornix|impaired new learning (bilateral)':'bilateral',
-  'fornix|durable anterograde amnesia (bilateral)':'bilateral',
-  'DRTT|cerebellar mutism':'bilateral',
   'uncinate fasciculus|proper-name anomia':'dominant',
 };
 // Sentences that place the injury at one part of the bundle. The lab tests whole bundles, so it
 // cannot tell whether the sphere sits there; the page shows these words, quoted, and keeps the
 // statement out of its headline list. Each value is a verbatim fragment of the quote.
 const SITE={
-  'DRTT|ipsilateral deficit (right dentate lesion)':['a right dentate lesion'],
-  'DRTT|cerebellar mutism':['bilateral proximal injury to this outflow'],
-  'DRTT|child mute on day 2':['a proximal injury'],
-  "Meyer's loop|contralateral superior quadrantanopia":['standard anterior temporal lobectomies','Opening the temporal horn through its roof or lateral wall'],
+  "Meyer's loop|contralateral superior quadrantanopia":['standard anterior temporal lobectomies'],
   'optic radiation|visual field deficit':['A direct lateral approach to the atrium'],
-  'optic radiation|visual field problem':['Lesions of the medial occipital lobe and the splenium'],
 };
 
 const edges=(await readFile(edgesPath,'utf8')).trim().split('\n').map(line=>JSON.parse(line));
@@ -90,7 +82,12 @@ const used={side:new Set(),space:new Set(),added:new Set(),condition:new Set()},
 const claims=[];
 for(const row of CONNECTION_ROWS.filter(r=>r[1]==='Tract'&&r[2]==='INJURY_CAUSES')){
   const [subject,,relation,object,,quote]=row;
-  const matches=edges.filter(e=>e.subj===subject&&e.rel===relation&&e.obj===object&&e.quote===quote);
+  // T03 (7033710) replaced the teaching vignette with a non-case summary. Pin both
+  // versions so re-export cannot silently attach deck citations to different prose.
+  const summary=subject==='optic radiation' && object==='right inferior quadrantanopia' &&
+    quote==='In the dominant hemisphere, a right inferior quadrantanopia from the optic radiation combined with alexia from VOF/ILF/word-form disconnection can severely impair reading.';
+  const matches=edges.filter(e=>e.subj===subject&&e.rel===relation&&e.obj===object&&
+    (e.quote===quote || (summary && createHash('sha256').update(e.quote).digest('hex')==='180f7b4b507db8bc58a1498724621e1d606ce70da8cdcbf44d0694bda03d4af9')));
   if(matches.length!==1)throw Error(`Expected one upstream edge for ${subject} → ${object}, found ${matches.length}`);
   if(!(subject in GRAPH_TO_ATLAS)&&!UNPLACED.includes(subject))throw Error(`Unmapped graph subject: ${subject}`);
   const edge=matches[0],key=`${subject}|${object}`;
@@ -108,7 +105,9 @@ for(const row of CONNECTION_ROWS.filter(r=>r[1]==='Tract'&&r[2]==='INJURY_CAUSES
     if(!site)throw Error(`No site fragment of ${key} is in its quote`);
     usedSites.add(site);
   }
-  claims.push([subject,object,quote,cites,[...new Set(cites.flatMap(slidePmids))],side,CONDITION[key]||null,site]);
+  // A slide's healthy-subject callosal tractography study does not establish a disconnection syndrome.
+  const pmids=[...new Set(cites.flatMap(slidePmids))].filter(id=>!(subject==='corpus callosum'&&id==='16854598'));
+  claims.push([subject,object,quote,cites,pmids,side,CONDITION[key]||null,site]);
 }
 for(const [name,table] of [['side',SIDE_NOT_THE_LESION],['space',SIDE_OPPOSITE_SPACE],['added',SIDE_FROM_SUBJECT],['condition',CONDITION]])
   for(const key of Object.keys(table))if(!used[name].has(key))throw Error(`Stale ${name} override: ${key}`);
@@ -142,7 +141,7 @@ const q=value=>JSON.stringify(value);
 const out=[
   `// Generated by scripts/lesion-evidence.mjs on ${checked}. Do not edit by hand; rerun the script.`,
   '// Provenance for the lesion lab. The statements themselves live in connections_data.js; each row',
-  '// here is [subject, object, verbatim quote, cited deck slides, PMIDs those slides list, lesion side',
+  '// here is [subject, object, teaching text, cited deck slides, PMIDs those slides list, lesion side',
   '// the sentence names (L, R or null), condition the sentence names (bilateral, dominant or null),',
   '// the words of the quote that place the injury at one part of the bundle (or null)].',
   `export const EVIDENCE_SOURCES=${q({graph:`wm-kg-pilot edges.jsonl @ ${graphCommit}`,deck:`WM teaching series master deck notes (master_extract.json sha256 ${createHash('sha256').update(deckBytes).digest('hex').slice(0,12)})`,pmidsResolved:checked})};`,

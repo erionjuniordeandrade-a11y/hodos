@@ -29,18 +29,18 @@ const l=lesson('limen-crossroads','The limen crossroads',16,
     'Name both pathways and the level and axis of their relationship. The displayed population geometry does not establish shared fibres or an individual boundary.',
     ['R3','Q4','D2'],
     scene({side:'follow',surface:.1,camera:{view:'left',tweenMs:650},bundles:['UF','IFOF','AC','OR'],regions:cortex(111,172,93)}),
-    {regions:['lcLimenLayers'],evidenceClass:'experimental_anatomy',targets:[bundle('UF','UF, Uncinate fasciculus'),bundle('IFOF','IFOF, Inferior fronto-occipital fasciculus'),bundle('AC','AC, Anterior commissure'),bundle('OR','OR, Optic radiation'),parcel(111,'L_AVI_ROI, anterior ventral insula'),parcel(172,'L_TGv_ROI, ventral temporal cortex'),parcel(93,'L_OFC_ROI, orbitofrontal cortex')]}
+    {regions:['lcLimenLayers'],evidenceClass:'experimental_anatomy',targets:[bundle('UF','UF, Uncinate fasciculus'),bundle('IFOF','IFOF, Inferior fronto-occipital fasciculus'),bundle('AC','AC, Anterior commissure'),bundle('OR','OR, Optic radiation'),parcel(111,'AVI, anterior ventral insula'),parcel(172,'TGv, ventral temporal cortex'),parcel(93,'OFC, orbitofrontal cortex')]}
   ),
   step('Set the UF and IFOF at different levels',
     'At the limen, dissection accounts describe the UF as anterior and inferior to the IFOF in the subinsular corridor. Their anatomical relationship varies along the course through the temporal stem.',
     'Show UF and IFOF together, then rotate between lateral and anterior views; first state their relationship at a fixed level, then compare the projected appearance from each camera view.',
     ['At the limen, the UF is anterior and inferior to the IFOF in the cited dissection account.','Their anatomical relationship varies along the course.','Rotating the camera changes projected appearance, not the anatomical relationship at a fixed level.'],
-    'For teaching, identify the anatomical level and axis before describing one structure as above or below another, and do not treat a projection as a changed anatomical relationship.',
+    'In 14 hemispheres, Ribas and colleagues placed the uncinate under the anterior third of the inferior limiting sulcus. Under the posterior two thirds the IFOF lay superficial to the optic radiation.',
     'Why is "one lies above the other" incomplete when describing these pathways?',
     'Their anatomical relationship varies along the course. Rotating the camera changes its projected appearance, not the anatomical relationship at a fixed level. State the limen or temporal-stem level and the direction being compared.',
     ['R3','Q4','V2','D2'],
     scene({side:'follow',surface:.08,camera:{view:'anterior',tweenMs:650},bundles:['UF','IFOF'],regions:cortex(111,172)}),
-    {regions:['lcLimenLayers'],evidenceClass:'experimental_anatomy',targets:[bundle('UF','UF, Uncinate fasciculus'),bundle('IFOF','IFOF, Inferior fronto-occipital fasciculus'),parcel(111,'L_AVI_ROI, anterior ventral insula'),parcel(172,'L_TGv_ROI, ventral temporal cortex')]}
+    {regions:['lcLimenLayers'],evidenceClass:'experimental_anatomy',targets:[bundle('UF','UF, Uncinate fasciculus'),bundle('IFOF','IFOF, Inferior fronto-occipital fasciculus'),parcel(111,'AVI, anterior ventral insula'),parcel(172,'TGv, ventral temporal cortex')]}
   ),
   step('Distinguish the EMC family from the capsule layer',
     'Ribas distinguishes superficial extreme-capsule short association fibres from deeper external-capsule pathways, including UF and IFOF. Other dissection accounts describe passage through both capsules; the displayed EMC family cannot resolve this tissue distinction. The extreme and external capsules are absent from the scene.',
@@ -51,7 +51,7 @@ const l=lesson('limen-crossroads','The limen crossroads',16,
     'The deeper external capsule carries the long ventral pathways, including UF and IFOF. The superficial extreme capsule contains short association fibres in this account. The EMC display family cannot resolve this tissue distinction.',
     ['Q4','R3','D2'],
     scene({side:'follow',surface:.08,camera:{view:'left',tweenMs:650},bundles:['IFOF'],ghost:['EMC'],regions:cortex(111,172)}),
-    {regions:['lcLimenLayers'],evidenceClass:'experimental_anatomy',targets:[bundle('IFOF','IFOF, Inferior fronto-occipital fasciculus'),bundle('EMC','EMC, Extreme-capsule family'),parcel(111,'L_AVI_ROI, anterior ventral insula'),parcel(172,'L_TGv_ROI, ventral temporal cortex')]}
+    {regions:['lcLimenLayers'],evidenceClass:'experimental_anatomy',targets:[bundle('IFOF','IFOF, Inferior fronto-occipital fasciculus'),bundle('EMC','EMC, Extreme-capsule family'),parcel(111,'AVI, anterior ventral insula'),parcel(172,'TGv, ventral temporal cortex')]}
   ),
   step('Read the anterior and posterior commissural limbs',
     'The anterior commissure is described as two limbs with different directions and neighbours. The anterior limb has olfactory relationships described in anatomical studies; the relevant olfactory structures are not rendered here. OFC provides cortical orientation only. The posterior limb continues into temporal white matter; the scene displays a family reference rather than two isolated limb meshes.',
@@ -62,7 +62,7 @@ const l=lesson('limen-crossroads','The limen crossroads',16,
     'The posterior limb continues toward temporal white matter. The anterior limb has a different olfactory relationship; its relevant olfactory structures are not rendered, and OFC provides cortical orientation only. The atlas does not isolate either limb as a separate mesh.',
     ['V4','R3','D2'],
     scene({side:'follow',surface:.06,camera:{view:'anterior',tweenMs:650},bundles:['AC'],regions:cortex(93,172)}),
-    {regions:['lcCommissuralLimbs'],evidenceClass:'experimental_anatomy',targets:[bundle('AC','AC, Anterior commissure'),parcel(93,'L_OFC_ROI, orbitofrontal cortex'),parcel(172,'L_TGv_ROI, ventral temporal cortex')]}
+    {regions:['lcCommissuralLimbs'],evidenceClass:'experimental_anatomy',targets:[bundle('AC','AC, Anterior commissure'),parcel(93,'OFC, orbitofrontal cortex'),parcel(172,'TGv, ventral temporal cortex')]}
   ),
   step('Place the posterior limb beneath the pallidum',
     'The posterior AC limb takes a deep and medial course beneath the pallidum toward the temporal stem. The gross pallidal mesh is an orientation landmark.',
@@ -73,7 +73,7 @@ const l=lesson('limen-crossroads','The limen crossroads',16,
     "The pallidum helps orient the limb's deep relationship on the way toward the temporal stem. Its gross mesh does not delineate the limb or establish an individual boundary.",
     ['V4','R3','D2','D3'],
     scene({side:'follow',surface:.04,camera:{view:'medial',tweenMs:650},bundles:['AC'],ghost:['IFOF'],deep:true,deepRegions:['GP'],regions:cortex(172)}),
-    {regions:['lcCommissuralLimbs','lcLimenLayers'],evidenceClass:'experimental_anatomy',targets:[bundle('AC','AC, Anterior commissure'),bundle('IFOF','IFOF, Inferior fronto-occipital fasciculus'),deep('GP','Globus pallidus'),parcel(172,'L_TGv_ROI, ventral temporal cortex')]}
+    {regions:['lcCommissuralLimbs','lcLimenLayers'],evidenceClass:'experimental_anatomy',targets:[bundle('AC','AC, Anterior commissure'),bundle('IFOF','IFOF, Inferior fronto-occipital fasciculus'),deep('GP','Globus pallidus'),parcel(172,'TGv, ventral temporal cortex')]}
   ),
   step('Keep the optic radiation at the deep temporal edge',
     'Beneath the posterior inferior limiting insular sulcus, optic radiations occupy a deeper layer than the anterior commissure and external-capsule pathways. Compare OR with the dimmed AC and IFOF references, while distinguishing this dissection-derived order from the unsegmented scene. The external capsule is absent from the scene.',
@@ -84,22 +84,24 @@ const l=lesson('limen-crossroads','The limen crossroads',16,
     'The optic radiation is deepest. The anterior commissure and external-capsule pathways, including IFOF, are more superficial at this level. The scene cannot segment the layer boundaries.',
     ['Q4','D2'],
     scene({side:'follow',surface:.06,camera:{view:'medial',tweenMs:650},bundles:['OR'],ghost:['IFOF','AC'],regions:cortex(172)}),
-    {regions:['lcLimenLayers'],evidenceClass:'experimental_anatomy',targets:[bundle('OR','OR, Optic radiation'),bundle('IFOF','IFOF, Inferior fronto-occipital fasciculus'),bundle('AC','AC, Anterior commissure'),parcel(172,'L_TGv_ROI, ventral temporal cortex')]}
+    {regions:['lcLimenLayers'],evidenceClass:'experimental_anatomy',targets:[bundle('OR','OR, Optic radiation'),bundle('IFOF','IFOF, Inferior fronto-occipital fasciculus'),bundle('AC','AC, Anterior commissure'),parcel(172,'TGv, ventral temporal cortex')]}
   ),
-  step('Integrate the stem without inventing a plane',
-    'At the limen, UF lies anterior and inferior to IFOF. In the inferior-limiting-sulcus dissection account, external-capsule pathways are superficial to the anterior commissure, with optic radiations deeper still; this level-specific sequence does not define a universal operative plane. The extreme capsule, claustrum, external capsule and temporal horn remain absent from the scene.',
+  step('What changes behind the limen?',
+    'In 14 cadaveric hemispheres, Ribas and colleagues studied which fibres a transsylvian incision would cross along the inferior limiting sulcus.',
     'Keep UF, IFOF, AC and OR visible, rotate from lateral to medial, and narrate the cited sequence at its stated level before comparing its projected appearance from each view.',
     ['At the limen, UF lies anterior and inferior to IFOF.','In the cited inferior-limiting-sulcus account, external-capsule pathways are superficial to the anterior commissure, with optic radiations deeper still.','The extreme capsule, claustrum, external capsule and temporal horn remain absent from the scene.','Population reference geometry does not establish individual anatomy or surgical safety.'],
     'A resident should present the named pathway, level and neighbouring structure, then state what the atlas cannot resolve. This level-specific sequence does not define a universal operative plane.',
-    'Why does the cited limen sequence not define a universal operative plane?',
-    'It describes relationships at a particular dissection level: UF is anterior and inferior to IFOF at the limen, external-capsule pathways are superficial to the anterior commissure, and optic radiations are deeper still. The atlas does not render the thin layer boundaries, so the sequence cannot establish an individual plane.',
+    'What did the 6 mm example just behind the limen cross, and why does its starting point matter?',
+    'The authors estimated that a 6 mm incision beginning just behind the limen would cross the uncinate while sparing the IFOF and optic radiation. A longer or more posterior incision brings these pathways into play. The cadaveric measurement cannot define a safe length in an individual.',
     ['R3','Q4','D2'],
     scene({side:'follow',surface:.06,camera:{view:'follow',tweenMs:650},bundles:['UF','IFOF','AC','OR'],ghost:['EMC'],deep:true,deepRegions:['GP','AMY','HIP'],regions:cortex(111,172,93)}),
-    {regions:['lcLimenLayers','lcCommissuralLimbs'],evidenceClass:'schematic',targets:[bundle('UF','UF, Uncinate fasciculus'),bundle('IFOF','IFOF, Inferior fronto-occipital fasciculus'),bundle('AC','AC, Anterior commissure'),bundle('OR','OR, Optic radiation'),bundle('EMC','EMC, Extreme-capsule family'),deep('GP','Globus pallidus'),parcel(111,'L_AVI_ROI, anterior ventral insula'),parcel(172,'L_TGv_ROI, ventral temporal cortex'),parcel(93,'L_OFC_ROI, orbitofrontal cortex')]}
+    {regions:['lcLimenLayers','lcCommissuralLimbs'],evidenceClass:'schematic',targets:[bundle('UF','UF, Uncinate fasciculus'),bundle('IFOF','IFOF, Inferior fronto-occipital fasciculus'),bundle('AC','AC, Anterior commissure'),bundle('OR','OR, Optic radiation'),bundle('EMC','EMC, Extreme-capsule family'),deep('GP','Globus pallidus'),parcel(111,'AVI, anterior ventral insula'),parcel(172,'TGv, ventral temporal cortex'),parcel(93,'OFC, orbitofrontal cortex')]}
   ),
 ],{regionCards:['lcLimenLayers','lcCommissuralLimbs']});
 
 export const LESSONS=[l];
 export const GUIDES={
-  'limen-crossroads':{shortTitle:'Limen & temporal-stem stack',hemisphere:'L',question:'How do the UF, IFOF, anterior commissure and optic radiation change their relationships along the limen and temporal stem?',takeaways:[{step:0,text:'Name the level and axis before interpreting a visible crossing.'},{step:3,text:'Distinguish the anterior and posterior commissural limbs by their neighbours.'},{step:6,text:'State the level-specific layer sequence and what the scene cannot segment.'}]},
+  'limen-crossroads':{
+    explanation:'Near the limen the uncinate lies anteriorly. Farther back, the Ribas dissections place the IFOF superficial to the anterior commissural fibres and optic radiation. Follow the posterior commissural limb toward temporal white matter.',
+    shortTitle:'Limen & temporal-stem stack',hemisphere:'L',question:'How do the UF, IFOF, anterior commissure and optic radiation change their relationships along the limen and temporal stem?',takeaways:[{step:0,text:'Name the level and axis before interpreting a visible crossing.'},{step:3,text:'Distinguish the anterior and posterior commissural limbs by their neighbours.'},{step:6,text:'State the level-specific layer sequence and what the scene cannot segment.'}]},
 };

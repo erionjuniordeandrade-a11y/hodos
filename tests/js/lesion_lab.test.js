@@ -84,7 +84,7 @@ test('evidence per bundle: side-specific statements apply to one hemisphere and 
   assert(neglectL.length&&neglectL.every(c=>!c.applies));
   assert(neglectR.length&&neglectR.every(c=>c.applies));
   // Bundles with no statement in the graph stay empty: the page then says "No quoted evidence".
-  const unquoted=['MdLF','PAT','AR','CBT','CPT_F','CPT_O','CPT_P','CS_A','CS_P','CS_S','ML','RST','TR_S'];
+  const unquoted=['CST','DRTT','EMC','SLF1','TR_A','TR_P','MdLF','PAT','AR','CBT','CPT_F','CPT_O','CPT_P','CS_A','CS_P','CS_S','ML','RST','TR_S'];
   for(const hemi of ['L','R'])
     assert.deepEqual(labBundles(tractMeta,hemi).filter(b=>!claimsFor(b.id,hemi).length).map(b=>b.id).sort(),
       ['AC',...unquoted.map(f=>`${f}_${hemi}`)].sort(),`${hemi}: bundles without a quoted statement`);
@@ -156,13 +156,10 @@ test('lab links restore allowed values and discard malformed ones',()=>{
 
 test('segment-to-segment distance handles crossing, parallel, skew and degenerate segments',()=>{
   const d=(...v)=>Math.sqrt(segmentSegmentDistance2(...v));
-  // Two segments that cross at the origin.
   assert.equal(d(-1,0,0,1,0,0,0,-1,0,0,1,0),0);
-  // Skew segments 3 mm apart along z.
   assert(Math.abs(d(-1,0,0,1,0,0,0,-1,3,0,1,3)-3)<1e-9);
-  // Parallel segments 2 mm apart that overlap along x.
   assert(Math.abs(d(0,0,0,4,0,0,1,2,0,6,2,0)-2)<1e-9);
-  // Collinear segments with a 1 mm gap: the nearest points are the facing ends.
+  // Collinear segments with a 1 mm gap.
   assert(Math.abs(d(0,0,0,1,0,0,2,0,0,5,0,0)-1)<1e-9);
   // A point (degenerate segment) against a segment, and two points.
   assert(Math.abs(d(0,5,0,0,5,0,-1,0,0,1,0,0)-5)<1e-9);
@@ -246,7 +243,7 @@ test('the load lifecycle: one table of moves, and the flags the browser gates re
   assert.deepEqual(flags('slow','loaded'),{ready:true,loading:false,slow:false,error:null});
   assert.deepEqual(flags('error'),{ready:false,loading:false,slow:false,error:'boom'});
   assert.deepEqual(flags('loaded','switch'),{ready:true,loading:true,slow:false,error:null});
-  // A failed hemisphere switch keeps the lab usable; the next successful switch clears the error (it stayed set before).
+  // A successful hemisphere switch clears the previous error.
   assert.deepEqual(flags('loaded','switch','error'),{ready:true,loading:false,slow:false,error:'boom'});
   assert.deepEqual(flags('loaded','switch','error','switch','loaded'),{ready:true,loading:false,slow:false,error:null});
   assert.deepEqual(flags('loaded','switch','switch','loaded'),flags('loaded'),'a second switch while one is in flight is refused');

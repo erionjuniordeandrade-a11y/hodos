@@ -120,7 +120,7 @@ export function renderDulipStimulusVisual(container, {
     caption.textContent = !marked ? 'Mark the middle of the line' : Math.abs(lineBisectionOffsetPct) >= 6
       ? (state.mode === 'graded'
         ? `Patient mark placed ${lineBisectionOffsetPct > 0 ? '+' : ''}${lineBisectionOffsetPct.toFixed(1)}% off midpoint`
-        : `Patient bisection shifted ${lineBisectionOffsetPct > 0 ? '+' : ''}${lineBisectionOffsetPct.toFixed(1)}% rightward (left hemispatial neglect)`)
+        : `Patient mark ${Math.abs(lineBisectionOffsetPct).toFixed(1)}% ${lineBisectionOffsetPct > 0 ? 'right' : 'left'} of midpoint`)
       : 'Patient mark near the midpoint';
     wrap.append(bar, caption);
     container.appendChild(wrap);
@@ -130,32 +130,22 @@ export function renderDulipStimulusVisual(container, {
   if (t.stimulusType === 'visual_quadrant') {
     const grid = document.createElement('div');
     grid.className = 'stim-quad-grid';
-    const cells = [
-      { key: 'upper_left', label: 'UL' },
-      { key: 'upper_right', label: 'UR' },
-      { key: 'lower_left', label: 'LL' },
-      { key: 'lower_right', label: 'LR' },
-    ];
-    const contraRight = state.scenario.hemisphere === 'L';
-    const key = t.quadrantKey;
-    const targetKeys = ['upper_left', 'upper_right', 'lower_left', 'lower_right'].includes(key)
-      ? [key]
-      : key === 'right_field'
-        ? ['upper_right', 'lower_right']
-        : key === 'lower_contra'
-          ? [contraRight ? 'lower_right' : 'lower_left']
-          : [contraRight ? 'upper_right' : 'upper_left'];
-    for (const c of cells) {
-      const div = document.createElement('div');
-      div.className = 'stim-quad-cell';
-      const active = targetKeys.includes(c.key);
-      div.dataset.active = String(active);
-      div.textContent = active ? (t.peripheralItem || c.label) : c.label;
-      grid.appendChild(div);
+    for (const key of ['upper_left', 'upper_right', 'lower_left', 'lower_right']) {
+      const cell = document.createElement('div');
+      cell.className = 'stim-quad-cell';
+      const item = key === t.quadrantKey ? t.peripheralItem : key === t.comparisonKey ? t.comparisonItem : null;
+      cell.dataset.quadrant = key;
+      cell.dataset.active = String(Boolean(item));
+      if (item) {
+        const picture = taskPicture(item);
+        picture.setAttribute('aria-label', `${key.replace('_', ' ')} · ${item}`);
+        cell.append(picture);
+      }
+      grid.appendChild(cell);
     }
     const caption = document.createElement('p');
     caption.className = 'stim-carrier';
-    caption.textContent = `Center fixation: "${t.fovealItem}" + ${t.quadrant}: "${t.peripheralItem}"`;
+    caption.textContent = 'Look at the cross and name both pictures.';
     container.append(grid, caption);
     return;
   }
@@ -173,6 +163,20 @@ export function renderDulipStimulusVisual(container, {
     }
     container.append(movementCue(t, side, active), sub);
     updateMovement(container, t, motorBeatPhase, onset);
+    return;
+  }
+
+  if (t.stimulusType === 'print') {
+    const cue = document.createElement('p');
+    cue.className = 'stim-carrier';
+    cue.textContent = `Read this ${t.readingKind} aloud`;
+    const print = document.createElement('p');
+    print.className = 'stim-object-label';
+    print.textContent = t.targetWord;
+    const baseline = document.createElement('p');
+    baseline.className = 'stim-carrier';
+    baseline.textContent = 'Baseline · read correctly without stimulation';
+    container.append(cue, print, baseline);
     return;
   }
 

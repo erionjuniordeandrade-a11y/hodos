@@ -123,8 +123,8 @@ const language=lecture('language-networks','Language networks · dorsal, ventral
     anatomy:['Saur’s repetition task and tractography motivated a dorsal temporofrontal route through arcuate/superior-longitudinal territory.','A functional stream is an explanatory grouping. AF and SLF III remain separate atlas objects rather than two names for one rendered bundle.'],
     surgical:'For a perisylvian or deep frontal lesion, distinguish phonological sequencing and repetition findings from impaired comprehension or a primary speech-motor limitation.',
     question:'Repetition is disproportionately impaired while understanding a simple instruction is relatively preserved. Which pathway question does that pattern raise?',
-    answer:'It raises a question about dorsal speech-sound and articulatory integration. Characterize the errors and compare auditory, language and motor-speech performance; the dissociation does not prove that one named fascicle is injured.',
-    sources:['N5','D2'],evidenceClass:'functional_measurement',scene:languageScene({regions:cortex(129,74),bundles:['AF'],ghost:['SLF3']}),
+    answer:'With fluent output, poor repetition and relatively preserved comprehension suggest a conduction aphasia profile. Examine phonological errors and motor speech, then consider dorsal auditory–articulatory connections. The syndrome does not identify one fascicle.',
+    sources:['N5','D2','R21'],evidenceClass:'functional_measurement',scene:languageScene({regions:cortex(129,74),bundles:['AF'],ghost:['SLF3']}),
     targets:[tract('AF','Arcuate fasciculus'),tract('SLF3','SLF III'),parcel(129,'STSdp · posterior superior temporal'),parcel(74,'44 · inferior frontal')],
   },
   {
@@ -180,8 +180,8 @@ const language=lecture('language-networks','Language networks · dorsal, ventral
     anatomy:['A task profile can favour one pathway question while leaving several cortical and subcortical mechanisms possible.','A structural lesion, altered network physiology and task-performance confounds are not interchangeable explanations.'],
     surgical:'The presentation should connect the error type, task dissociation and actual operative/postoperative anatomy. This atlas supplies the comparison of routes, not the lesion or its mechanism.',
     question:'Meaning-related substitutions occur while repetition is relatively preserved. Which observations would strengthen or weaken a ventral-pathway explanation?',
-    answer:'Check baseline performance, picture recognition, comprehension and reproducibility of the error. Relate the pattern to the individual lesion and the task actually performed. A reproducible dissociation may strengthen a ventral-processing hypothesis; impaired visual recognition or inconsistent performance changes the question. Neither a semantic error nor the atlas image uniquely identifies IFOF injury.',
-    sources:['N5','N6','R7'],evidenceClass:'schematic',scene:languageScene({regions:cortex(75,129),bundles:['IFOF','EMC'],ghost:['AF','FAT'],surface:.12}),
+    answer:'Fluent speech, impaired comprehension and relatively spared repetition fit a transcortical sensory aphasia profile. Compare picture recognition, comprehension and reproducibility with baseline. Consistent semantic substitutions support a ventral processing hypothesis, while visual recognition errors suggest an alternative.',
+    sources:['N5','N6','R7','R21'],evidenceClass:'schematic',scene:languageScene({regions:cortex(75,129),bundles:['IFOF','EMC'],ghost:['AF','FAT'],surface:.12}),
     targets:[tract('IFOF','IFOF'),tract('EMC','Extreme capsule'),tract('AF','Arcuate'),tract('FAT','Frontal aslant')],
   },
 ]);

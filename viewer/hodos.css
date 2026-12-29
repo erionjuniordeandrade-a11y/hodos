@@ -1352,3 +1352,13 @@ h1,h1 span{text-wrap:balance}
 @media(max-width:760px){.klingler-actions>.klingler-more{display:inline-flex;align-items:center}}
 body>.practice-crumb{margin:var(--space-2xs) var(--page-gutter) 0}
 .lab-hud-title .practice-crumb{display:flex;min-height:2rem}
+
+#lessonBundleKey:not([hidden]){display:flex;position:absolute;left:8px;top:8px;z-index:3;gap:.5rem;flex-wrap:wrap;max-width:calc(100% - 24px);padding:.35rem .5rem;background:var(--color-plate);border-radius:var(--radius);pointer-events:none;font:600 12px/1.2 var(--font-body);color:var(--color-ink)}
+#lessonBundleKey span{white-space:nowrap}
+#lessonBundleKey span:before{content:'';display:inline-block;width:.8rem;height:.23rem;background:var(--key-tint);vertical-align:middle;margin-right:.35rem}
+@media screen and (max-width:760px){
+  #lessonBundleKey:not([hidden]){max-width:calc(100% - 138px)}
+  body[data-mode=lesson] #atlasWorkspace .atlas-stage .stage-head{padding-block:0;row-gap:0}
+  body[data-mode=lesson] #atlasWorkspace .atlas-stage .scene-readout{row-gap:0;padding-block:0}
+  body[data-mode=lesson] #atlasWorkspace .atlas-stage .scene-readout h2{font-size:14px;margin-block:0}
+}

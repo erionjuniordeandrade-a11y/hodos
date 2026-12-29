@@ -413,7 +413,24 @@ function candidateIds(group,side){
   return s?[`${fam}_${s}`]:[`${fam}_L`,`${fam}_R`];
 }
 /** Reflect the selection on the chips: pressed state, tint swatch in pick order, count, limit. */
+// The palette follows the actual on-screen order, including changes
+// triggered by inspecting one bundle. Direction colour has its own key.
+function syncLessonKey(){
+  const key=$('lessonBundleKey');
+  if(!key)return;
+  key.replaceChildren();
+  key.hidden=!currentLesson||!selectedBundles.length||cinematic||scene.state.cinematic.tractDirectionColor;
+  if(key.hidden)return;
+  selectedBundles.forEach((id,i)=>{
+    const item=document.createElement('span');
+    item.textContent=id.replace(/_([LR])$/,' · $1');
+    item.title=bundleLabel(id);
+    item.style.setProperty('--key-tint',tintCss(tintForIndex(i)));
+    key.append(item);
+  });
+}
 function syncPicker(){
+  syncLessonKey();
   const full=selectedBundles.length>=MAX_BUNDLES;
   for(const chip of document.querySelectorAll('#pathwayGroups .bundle-chip')){
     const i=selectedBundles.indexOf(chip.dataset.bundle),on=i>=0;
@@ -510,14 +527,14 @@ function applySceneEffects(resolved,{authored=false,keepCamera=false}={}){
     else if(resolved.view)scene.setView(resolved.view==='top'?'superior':resolved.view);
   }
 }
-function applyStep(lesson,step,{authored=false}={}){
+function applyStep(lesson,step,{authored=false,phase=currentPhase}={}){
   if(lesson&&!currentLesson&&!exploration)exploration=exploreSnapshot();
   currentStep=step;currentLesson=lesson;if(!step){lastResolvedTrace=false;$('lessonSceneStatus').hidden=true;restoreExploration({retain:true});return;}
   $('explorationStatus').hidden=true;
-  const resolved=resolveTeachingScene(lesson,step);
+  const resolved=resolveTeachingScene(lesson,step,phase);
   const hemisphere=resolved.side??'both';$('atlasHemisphere').value=hemisphere;scene.setHemisphere(hemisphere);syncMedialLabel();
   applySceneEffects(resolved,{authored});
-  if(exploreWantsLit({optedOut:litOptOut,lessonId:lesson.id,dissecting:klingler.active}))setCinematic(true);
+  if(resolved.bundleIds.length && exploreWantsLit({optedOut:litOptOut,lessonId:lesson.id,dissecting:klingler.active}))setCinematic(true);
   if(!resolved.regions.length&&resolved.bundleIds.length&&resolved.network.mode==='off'){
     $('pickedClass').textContent='Pathway reference';
     $('pickedName').textContent=resolved.bundleIds.length===1?bundleLabel(resolved.bundleIds[0]):`${resolved.bundleIds.length} pathways in comparison`;
@@ -618,7 +635,7 @@ function renderCompareAndTouch(){
 }
 function inspectLessonTarget(target){
   if(!currentLesson||!currentStep)return;
-  const authored=resolveTeachingScene(currentLesson,currentStep);
+  const authored=resolveTeachingScene(currentLesson,currentStep,currentPhase);
   const focused=focusTeachingTarget(authored,target);
   $('explorationStatus').hidden=true;
   scene.setHemisphere(authored.side??'both');$('atlasHemisphere').value=authored.side??'both';syncMedialLabel();
@@ -660,6 +677,7 @@ function setCinematic(on){
   if(on&&slicePanel?.open)slicePanel.setOpen(false);
   // The Peel owns the cortex here, so the Layers surface level is neither changed nor used until exit.
   if(on)paintCortex();
+  syncLessonKey();
   scene.setCinematic(on);
   if(on){const ids=cinematicEntryBundles(selectedBundles,scene.tractMeta.bundles.map(b=>b.id));
     if(ids!==selectedBundles)applyBundles(ids,currentGhosts);}
@@ -848,7 +866,7 @@ $('atlasCopyLink').addEventListener('click',async()=>{
 $('atlasFit').addEventListener('click',()=>{scene?.setView(scene.state.view);});
 $('atlasCinematic').addEventListener('click',()=>{litOptOut=cinematic;setCinematic(!cinematic);closeViews();});
 $('atlasKlingler')?.addEventListener('click',()=>{sendKlingler({type:klingler.active?'exit':'enter',step:klingler.active?klingler.step:1});closeViews();});
-$('atlasDirectionColor')?.addEventListener('click',()=>{if(!scene)return;const next=$('atlasDirectionColor').getAttribute('aria-pressed')!=='true';$('atlasDirectionColor').setAttribute('aria-pressed',String(next));scene.setTractDirectionColor(next);$('cinematicLegend').hidden=!(cinematic||next);closeViews();});
+$('atlasDirectionColor')?.addEventListener('click',()=>{if(!scene)return;const next=$('atlasDirectionColor').getAttribute('aria-pressed')!=='true';$('atlasDirectionColor').setAttribute('aria-pressed',String(next));scene.setTractDirectionColor(next);syncLessonKey();$('cinematicLegend').hidden=!(cinematic||next);closeViews();});
 // The level applies on every input, with no easing, so prefers-reduced-motion needs no separate path. Glass and Solid are written to the URL, the Peel percent is not.
 $('cinematicPeelRange').addEventListener('input',()=>sendCortex({type:'level',value:$('cinematicPeelRange').value}));
 for(const b of document.querySelectorAll('[data-cortex-mode]'))b.addEventListener('click',()=>sendCortex({type:'mode',mode:b.dataset.cortexMode}));

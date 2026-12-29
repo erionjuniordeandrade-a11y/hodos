@@ -80,11 +80,17 @@ export function mountAnatomyLessons(root,{onStep=()=>{},onPhase=()=>{},onInspect
     root.append(el('h2',{id:'lessonCurrentTitle',tabindex:'-1'},'Learn the white matter you operate through.'));
     if(state.error)root.append(el('p',{role:'status',class:'lesson-error'},state.error));
     const entry=el('div',{class:'library-entry'});
-    if(progress.lastLesson){const lesson=LESSONS.find(l=>l.id===progress.lastLesson),guide=TEACHING_GUIDES[lesson.id],saved=progress.get(lesson.id);
-      const resume=button(`Continue: ${guide.shortTitle}`,'lessonResume',()=>start(lesson.id,{resume:true}));
-      resume.append(el('small',{},`step ${saved.step+1} of ${lesson.steps.length} · ~${lesson.minutes} min`));entry.append(resume);
+    const reviewed=ORDERED_IDS.filter(id=>progress.get(id)?.reviewed).length;
+    const last=progress.lastLesson;
+    const remaining=ORDERED_IDS.slice(ORDERED_IDS.indexOf(last)+1).concat(ORDERED_IDS);
+    const nextId=progress.get(last)?.reviewed?remaining.find(id=>!progress.get(id)?.reviewed):last;
+    if(reviewed)root.append(el('p',{class:'learning-save-note'},`${reviewed} of ${ORDERED_IDS.length} lessons reviewed`));
+    if(nextId){const lesson=LESSONS.find(l=>l.id===nextId),guide=TEACHING_GUIDES[lesson.id],saved=progress.get(lesson.id);
+      const resume=button(`${saved?'Continue':'Start'}: ${guide.shortTitle}`,'lessonResume',()=>start(lesson.id,{resume:true}));
+      resume.append(el('small',{},`${saved?'step '+(saved.step+1)+' of '+lesson.steps.length:lesson.steps.length+' steps'} · ~${lesson.minutes} min`));entry.append(resume);
     }else{const firstId=ORDERED_IDS[0],first=LESSONS.find(l=>l.id===firstId),guide=TEACHING_GUIDES[firstId];
       const begin=button('Start lesson 01','lessonStart',()=>start(firstId));
+      if(reviewed)begin.textContent='Revisit lesson 01';
       begin.append(el('small',{},`${guide.shortTitle} · ${first.steps.length} steps, ~${first.minutes} min`));entry.append(begin);
     }
     entry.append(button('Explore the 3D atlas','lessonExplore',explore));root.append(entry);
@@ -231,7 +237,7 @@ export function mountAnatomyLessons(root,{onStep=()=>{},onPhase=()=>{},onInspect
       const guide=TEACHING_GUIDES[lesson.id],step=lesson.steps[state.step];
       onMode(phase==='recap'?'recap':'lesson');
       const identity=`${lesson.id}:${state.step}`;
-      if(identity!==lastScene){lastScene=identity;onStep(lesson,step);}
+      if(readingId!==lastScene){lastScene=readingId;onStep(lesson,step,{phase});}
       onPhase(lesson,step,phase);
       if(LEARNING_PHASES.includes(phase))progress.visit(lesson.id,state.step,phase);
       const top=el('div',{class:'lesson-top'});top.append(button('← Lessons','lessonLibrary',library));
@@ -277,9 +283,13 @@ export function mountAnatomyLessons(root,{onStep=()=>{},onPhase=()=>{},onInspect
         actions.append(el('a',{href:practice.href},practice.label));
         handoff.append(el('h3',{id:'lessonPracticeTitle'},'Practise these pathways'),actions);
         body.append(handoff);
+        if(lesson.id==='insular-floor'){
+          actions.append(el('a',{href:'/labs/drills?puzzle=1'},'Try the insular puzzle'),
+            el('a',{href:'/case-conference#insular/0'},'Defend the medial limit'));
+        }
         appendTeachback(body,lesson,guide,state);
         const challenge=el('section',{class:'lesson-check'});challenge.append(el('h3',{},'Return to the question'),el('p',{},guide.question));
-        const answer=el('details',{id:'lessonAnswer'});answer.append(el('summary',{},'Review the explanation'),el('p',{},lesson.steps.at(-1).answer));challenge.append(answer);body.append(challenge);
+        const answer=el('details',{id:'lessonAnswer'});answer.append(el('summary',{},'Review the explanation'),el('p',{},guide.explanation||lesson.steps.at(-1).answer));challenge.append(answer);body.append(challenge);
         const record=progress.get(lesson.id);body.append(button(record?.reviewed?'Marked reviewed':'Mark reviewed','lessonReview',()=>{
           if(!progress.get(lesson.id))progress.visit(lesson.id,state.step,'explain');progress.review(lesson.id);render(state);
         }),progressNote());

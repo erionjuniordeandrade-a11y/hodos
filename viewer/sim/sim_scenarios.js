@@ -18,6 +18,7 @@ const VALID_DEFICIT_TYPES = Object.freeze([
   'visual_miss',
   'mep_twitch',
   'anomia',
+  'reading_error',
   'sensory_paresthesia',
   'hesitation',
 ]);
@@ -233,7 +234,7 @@ export function validateScenario(scenario) {
         errors.push(`Invalid thresholdMa for ${tractId}: ${cfg.thresholdMa}`);
       }
       if (!Array.isArray(cfg.validTasks) || cfg.validTasks.length === 0) {
-        errors.push(`validTasks must be non-empty for ${tractId}`);
+        errors.push(`Invalid task coverage for ${tractId}`);
       }
       if (!VALID_DEFICIT_TYPES.includes(cfg.deficitType)) {
         errors.push(`Invalid deficitType for ${tractId}: ${cfg.deficitType}`);

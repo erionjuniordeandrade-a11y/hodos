@@ -97,15 +97,15 @@ export function createTractLayer({ tractGroup }) {
       const mat = entry.material;
       if (debriefReveal) {
         const damage = readTractDamage(tractDamageMap, tractId);
-        if (damage > 0.05) {
+        if (damage > 0) {
           mat.color.setHex(0xe65f68);
           mat.emissive.setHex(0x761f2a);
           mat.emissiveIntensity = 0.36;
           mat.opacity = 0.86;
           entry.mesh.renderOrder = 8;
         } else {
-          const preservedHex = entry.isMotor ? 0xffd166 : 0x38e8ff;
-          mat.color.setHex(preservedHex);
+          const baseHex = entry.isMotor ? 0xffd166 : 0x38e8ff;
+          mat.color.setHex(baseHex);
           mat.color.lerp(new THREE.Color(0xb9cbd2), 0.32);
           mat.emissive.copy(mat.color);
           mat.emissiveIntensity = 0.12;

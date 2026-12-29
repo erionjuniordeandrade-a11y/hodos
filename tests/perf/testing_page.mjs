@@ -89,6 +89,13 @@ try {
   assert.equal(await page.evaluate(() => window.__testingTest.selectedId), 'ctx-pmfg-left');
   report.checks.push('Kind, hemisphere, mode, and search filters update lookup, focus, and URL target');
 
+  for (const id of ['tasksSection', 'modalitiesSection', 'sourcesSection']) {
+    const section = page.locator('#' + id);
+    assert.equal(await section.evaluate(el => el.open), false);
+    await page.locator('.testing-jumps a[href="#' + id + '"]').click();
+    assert(await section.locator('.section-head').isVisible(), id);
+    await section.locator('summary').click();
+  }
   const drill = page.locator('[data-drill="drill-sma-fat-mep"]');
   await drill.locator('[data-option="a"]').click();
   assert.equal(

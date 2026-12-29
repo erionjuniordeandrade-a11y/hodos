@@ -1,3 +1,4 @@
+import { verifyPuzzleFeedback } from './drills_feedback_checks.js';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -129,7 +130,9 @@ try {
   assert((await page.locator('#month6Text').innerText()).trim().length > 0, 'Month 6 outcome is missing');
   assert.equal(await page.locator('#day7Text').evaluate((element) => element.parentElement.querySelector('h4')?.textContent.trim()), 'Day 7');
   assert.equal(await page.locator('#month6Text').evaluate((element) => element.parentElement.querySelector('h4')?.textContent.trim()), 'Month 6');
-  assert.match(await page.locator('#outcomeProb').innerText(), /\d+%.*\d+%/s, 'Reveal is missing synthetic outcome probabilities');
+  assert.doesNotMatch(await page.locator('#revealPanel').innerText(), /\d+%/, 'Never present synthetic outcome probabilities as case feedback');
+  assert.match(await page.locator('#evidenceLink').getAttribute('href'), /^https:\/\/pubmed\.ncbi\.nlm\.nih\.gov\/\d+\/$/);
+  assert.equal(await page.locator('#tractLink').getAttribute('href'), '/tracts/ifof');
   const practiceChoiceOrder = await page.locator('.drills-choice').evaluateAll((buttons) => buttons.map((button) => ({
     id: button.dataset.choice,
     label: button.querySelector('.drills-choice-label')?.textContent.trim(),
@@ -147,8 +150,8 @@ try {
 
   const preSculpt = await canvasPng(page, '#drillsCanvas');
   const priorRisk = await page.locator('#sculptRisk').innerText();
-  const priorDay7 = await page.locator('#sculptDay7').innerText();
-  const priorMonth6 = await page.locator('#sculptMonth6').innerText();
+  const priorDay7 = await page.locator('#day7Text').innerText();
+  const priorMonth6 = await page.locator('#month6Text').innerText();
   await page.locator('#sculptDepthRange').evaluate((input) => {
     input.value = '10';
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -159,13 +162,11 @@ try {
   const cavityDiff = changedPixels(preSculpt, postSculpt);
   assert(cavityDiff > 100, `Sculptor changed only ${cavityDiff} cavity pixels`);
   assert.notEqual(await page.locator('#sculptRisk').innerText(), priorRisk, 'Sculptor did not update risk');
-  const nextDay7 = await page.locator('#sculptDay7').innerText();
-  const nextMonth6 = await page.locator('#sculptMonth6').innerText();
-  assert.match(nextDay7, /%/);
-  assert.match(nextMonth6, /%/);
-  assert.notEqual(nextDay7, priorDay7, 'Sculptor did not update Day-7 risk');
-  assert.notEqual(nextMonth6, priorMonth6, 'Sculptor did not update Month-6 risk');
-  report.checks.push(`Puzzle 1 keyboard choice revealed oracle score and outcomes. Sculptor changed ${cavityDiff} pixels and updated live risk.`);
+  assert.equal(await page.locator('#day7Text').innerText(), priorDay7, 'The geometry slider rewrote the Day 7 vignette');
+  assert.equal(await page.locator('#month6Text').innerText(), priorMonth6, 'The geometry slider rewrote the Month 6 vignette');
+  assert.doesNotMatch(await page.locator('#geometryPanel').innerText(), /\d+%/, 'Geometry must not predict deficits');
+  assert.match(await page.locator('#sculptRisk').innerText(), /Sphere radius 20.0 mm/);
+  report.checks.push(`Puzzle 1 revealed feedback and fictional follow-up. Moving the radius changed ${cavityDiff} pixels and the geometric readout without inventing clinical risks.`);
 
   await page.locator('#openQrBtn').click();
   await page.locator('#qrDialog[open]').waitFor({ state: 'visible' });
@@ -185,6 +186,8 @@ try {
   report.checks.push('Tumor Board QR rendered an inline SVG and copied its deterministic challenge link.');
   await page.locator('#closeQrBtn').click();
   await page.locator('#qrDialog[open]').waitFor({ state: 'hidden' });
+
+  await verifyPuzzleFeedback(page, report);
 
   await page.locator('#trainingLevelSelect').selectOption('senior-resident');
   await page.locator('#benchmarkModeBtn').click();
@@ -210,6 +213,10 @@ try {
   assert.equal(await outputValue(page, '#benchInfo'), '0.76');
   assert.equal(await outputValue(page, '#benchAtlas'), '0.00');
   assert.equal(await page.locator('#benchmarkRows li').count(), 6);
+  const miss = page.locator('#benchmarkRows details').filter({ hasText: 'Preferred response' }).first();
+  await miss.locator('summary').click();
+  assert.match(await miss.innerText(), /Your choice/);
+  assert.match(await miss.locator('a').getAttribute('href'), /mode=practice/);
   const downloadPromise = page.waitForEvent('download');
   await page.locator('#exportBenchmarkBtn').click();
   const download = await downloadPromise;

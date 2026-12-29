@@ -12,7 +12,7 @@ export const NODE_TYPES={
 };
 
 export const VERBS={CONNECTS:'connects',TERMINATES_IN:'terminates in',MEMBER_OF:'is part of',HUB_OF:'is a hub of',
-  INJURY_CAUSES:'injury causes',MONITORED_BY:'is tested by',SUPPORTS:'supports',CLAIMS:'claims'};
+  INJURY_CAUSES:'injury may cause',MONITORED_BY:'is tested by',SUPPORTS:'supports',CLAIMS:'claims'};
 
 // Repeated (subject, relation, object) statements merge into one link that carries every quote.
 export function buildGraph(rows){
@@ -46,16 +46,16 @@ export const VIEWS=[
     intro:'The notes quote four models for which tract carries word meaning to the frontal lobe. Select each tract to read the claim behind it. The question is contested, so teach it as a debate.'},
   {id:'shared',title:'Shared network nodes',blurb:'Areas that sit in two or more networks',focus:'area 44',links:sharedNodes,
     intro:'Area 44, the SMA and the intraparietal sulcus each belong to more than one network. A resection there is expected to touch every network the area belongs to.'},
-  {id:'fat',title:'Frontal aslant tract',blurb:'FAT and its neighbours',focus:'FAT',links:g=>around(g,'FAT'),intro:'Everything the notes state about the frontal aslant tract.'},
-  {id:'sma',title:'Supplementary motor area',blurb:'SMA and its neighbours',focus:'SMA',links:g=>around(g,'SMA'),intro:'Everything the notes state about the supplementary motor area.'},
-  {id:'arcuate',title:'Arcuate fasciculus',blurb:'The dorsal phonological route',focus:'arcuate fasciculus',links:g=>around(g,'arcuate fasciculus'),intro:'Everything the notes state about the arcuate fasciculus.'},
-  {id:'ifof',title:'Inferior fronto-occipital fasciculus',blurb:'IFOF and its neighbours',focus:'IFOF',links:g=>around(g,'IFOF'),intro:'Everything the notes state about the IFOF.'},
+  {id:'fat',title:'Frontal aslant tract',blurb:'FAT and its neighbours',focus:'FAT',links:g=>around(g,'FAT'),intro:'Selected notes on the frontal aslant tract.'},
+  {id:'sma',title:'Supplementary motor area',blurb:'SMA and its neighbours',focus:'SMA',links:g=>around(g,'SMA'),intro:'Selected notes on the supplementary motor area.'},
+  {id:'arcuate',title:'Arcuate fasciculus',blurb:'The dorsal phonological route',focus:'arcuate fasciculus',links:g=>around(g,'arcuate fasciculus'),intro:'Selected notes on the arcuate fasciculus.'},
+  {id:'ifof',title:'Inferior fronto-occipital fasciculus',blurb:'IFOF and its neighbours',focus:'IFOF',links:g=>around(g,'IFOF'),intro:'Selected notes on the IFOF.'},
   {id:'routes',title:'Tract routes',blurb:'Which tracts link which cortical areas',focus:null,
     links:g=>g.links.filter(l=>(l.rel==='CONNECTS'||l.rel==='TERMINATES_IN')&&l.st==='Tract'&&l.ot==='CorticalArea'),
     intro:'Tracts and the cortical areas the notes say they connect or end in.'},
   {id:'deficits',title:'Injury and testing',blurb:'What a tract costs and how it is tested',focus:null,
     links:g=>g.links.filter(l=>l.st==='Tract'&&(l.rel==='INJURY_CAUSES'||l.rel==='MONITORED_BY')),
-    intro:'Each tract links to the deficit its injury causes and the intraoperative test that monitors it. A tract without a test link has no test named in the notes.'},
+    intro:'The notes associate tracts with possible deficits and tasks. A missing link means this selection has no example.'},
   {id:'all',title:'Whole graph',blurb:'Every structure and link',focus:null,links:g=>g.links,intro:'The complete graph. Use Find to open one structure.'},
 ];
 

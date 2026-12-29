@@ -42,8 +42,8 @@ export async function verifyCorticalMapping(page, { report, captureWindowScreens
   const mepInitStats = await measureCanvasStats(page, '#mepCanvas', { minWidth: 160, minHeight: 40 });
   assert(mepInitStats.colorBuckets >= 3, `Expected non-blank dMEP #mepCanvas, got ${JSON.stringify(mepInitStats)}`);
 
-  // Wave 4 checks: 11 Call-the-Deficit chips (incl. anomia & sensory_paresthesia), Reset View, no duplicate quickDebriefBtn, Stage-2 resection blocked
-  assert.equal(await page.locator('#deficitClassifierChips .sim-classify-chip').count(), 11, 'Expected all 11 deficit classification chips');
+  // Wave 4 checks: 12 Call-the-Deficit chips (incl. anomia & sensory_paresthesia), Reset View, no duplicate quickDebriefBtn, Stage-2 resection blocked
+  assert.equal(await page.locator('#deficitClassifierChips .sim-classify-chip').count(), 12, 'Expected all 12 deficit classification chips');
   assert.equal(await page.locator('#deficitClassifierChips [data-classify-deficit="anomia"]').isVisible(), false);
   assert.equal(await page.locator('#deficitClassifierChips [data-classify-deficit="sensory_paresthesia"]').isVisible(), false);
   assert.equal(await page.locator('#quickDebriefBtn').count(), 0, 'Duplicate #quickDebriefBtn must be removed');

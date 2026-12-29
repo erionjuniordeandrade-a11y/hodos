@@ -175,6 +175,7 @@ function dispatch(action) {
   const { state: nextState, event } = simTransition(prevState, action, spatialIndex);
   state = nextState;
   if (event.type === 'MODE_SWITCH_RESET') tickAccumSec = 0;
+  if (prevState.stage !== state.stage) lastTickMs = performance.now();
   if (prevState.hemostasis !== state.hemostasis) viewport?.setHemostasis(state.hemostasis);
   if (activeDelivery && state.simState !== 'STIMULATING') {
     activeDelivery = null;
@@ -183,6 +184,10 @@ function dispatch(action) {
   if (!event.ok) handleRejectedEvent(event);
   else handleAcceptedEvent(prevState, nextState, event);
   renderAll(event);
+  if (event.type === 'BATTERY_SELECTED' && window.matchMedia('(max-width: 860px)').matches
+    && !rehearsalUi.paused() && tutorialUi?.getTutorialState().status !== 'active') {
+    simViewportEl.parentElement.scrollIntoView({ block: 'start' });
+  }
   return { state, event };
 }
 
@@ -267,6 +272,7 @@ async function initViewport() {
         const durationSec = mode === 'hold' ? 0.5 : consoleUi.getPresetDuration();
         const { event } = dispatch({
           type: 'START_STIMULATION',
+          readingIndex: patientUi.getReadingIndex(),
           point3: hitInfo.point3,
           durationSec,
           surface: getEffectiveSurface(hitInfo),
@@ -358,11 +364,17 @@ async function initViewport() {
   }
 }
 
+document.addEventListener('visibilitychange', () => { lastTickMs = performance.now(); });
+
 function startAnimationLoop() {
   lastTickMs = performance.now();
   function frame(now) {
-    const dt = Math.min(0.1, Math.max(0.004, (now - lastTickMs) / 1000));
-    lastTickMs = now;
+    // Cap animation steps for the trace and sound. The case clock must
+    // count visible time even when WebGL paints fewer than ten frames/s.
+    // Bound catch-up after a system sleep and never charge a hidden tab.
+    const visibleSec = document.hidden ? 0 : Math.min(5, Math.max(0, (now - lastTickMs) / 1000));
+    const dt = Math.min(0.1, Math.max(0.004, visibleSec));
+    lastTickMs = Math.max(now, lastTickMs);
     if (activeDelivery && state.simState === 'STIMULATING') {
       const elapsedSec = (now - activeDelivery.startedAtMs) / 1000;
       if (activeDelivery.mode === 'hold') consoleUi.setHoldTimer(true, elapsedSec);
@@ -380,8 +392,8 @@ function startAnimationLoop() {
     simAudio.tickStimMonitor(dt);
 
     if (state.stage === 'CORTICAL_MAPPING' || state.stage === 'SUBCORTICAL_RESECTION') {
-      patientUi.tickPacing(dt);
-      tickAccumSec += dt;
+      patientUi.tickPacing(visibleSec);
+      tickAccumSec += visibleSec;
       if (tickAccumSec >= 1.0) {
         const wholeSec = Math.floor(tickAccumSec);
         tickAccumSec -= wholeSec;

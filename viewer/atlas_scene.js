@@ -213,7 +213,7 @@ export async function createAtlasScene(mount,{onPick=()=>{},onHover=()=>{},onSta
   }
   const observer=new ResizeObserver(resize);observer.observe(mount);
   // A disclosure or a wrapped legend can resize without moving the camera.
-  const overlays=mount.querySelectorAll('.cinematic-peel, .cinematic-legend');
+  const overlays=mount.querySelectorAll('.cinematic-peel, .cinematic-legend, .canvas-touch-lock, #lessonBundleKey');
   const overlayObserver=new ResizeObserver(()=>{
     if(annotations.length){annotationStamp='';requestDraw();}
   });

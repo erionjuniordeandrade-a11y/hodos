@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialState, simTransition } from '../../viewer/sim/sim_fsm.js';
 import { SCENARIOS } from '../../viewer/sim/sim_scenarios.js';
-import { DULIP_TASKS } from '../../viewer/sim/sim_dulip.js';
+import { tasksForScenario } from '../../viewer/sim/sim_dulip.js';
 import {
   createRehearsal, rehearsalTransition, sampleTrial, teamCall, readback, REHEARSAL_PHASES,
 } from '../../viewer/sim/sim_rehearsal.js';
@@ -78,7 +78,7 @@ test('only a heard, answered rehearsal cue supplies the baseline mark or picture
 test('Every chosen task gets its own unstimulated reference, including the correct visual field', () => {
   for (const sc of SCENARIOS) {
     const sim = initial(sc);
-    const ids = DULIP_TASKS.map(task => task.id);
+    const ids = tasksForScenario(sc).map(task => task.id);
     const { send, get } = run(sim, ids);
     send('SIDE', sc.hemisphere);
     send('CHECK_IN');
@@ -87,6 +87,10 @@ test('Every chosen task gets its own unstimulated reference, including the corre
       assert.equal(get().phase, 'waiting');
       const original = sampleTrial(get(), sim);
       assert.equal(original.trial.taskId, id);
+      if (id === 'visual_field_naming' && sc.visual_field_target_quadrant === 'right_field') {
+        assert.equal(original.quadrant, 'upper_right');
+        assert.equal(original.trial.comparisonKey, 'lower_left');
+      }
       send('ANSWER');
       send('REPEAT');
       assert.equal(sampleTrial(get(), sim).trial.trialIndex, original.trial.trialIndex + 1);
@@ -98,8 +102,11 @@ test('Every chosen task gets its own unstimulated reference, including the corre
     assert.deepEqual(flow.samples.map(s => s.taskId), ids);
     assert.ok(flow.samples.every(s => s.response && s.attempts === 2));
     assert.equal(flow.reference, sim.monitoring.mepAmplitudePct);
-    if (sc.visual_field_target_quadrant) {
-      assert.equal(flow.samples.at(-1).quadrant, sc.visual_field_target_quadrant);
+    const visual = flow.samples.find(s => s.taskId === 'visual_field_naming');
+    if (sc.visual_field_target_quadrant === 'right_field') {
+      assert.equal(visual.quadrant, 'lower_right', 'repeat samples the other quadrant on the same side');
+    } else if (sc.visual_field_target_quadrant) {
+      assert.equal(visual.quadrant, sc.visual_field_target_quadrant);
     }
     assert.equal(send('FIELD').phase, 'reference', 'no field until clinical stage accepts battery');
   }

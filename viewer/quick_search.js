@@ -94,6 +94,7 @@ function mountLookup({input, panel, results, status}) {
     }
     status.textContent = failed ? 'Quick lookup unavailable. Browse all tract sheets.' :
       !index ? 'Loading quick lookup…' :
+      hits[0]?.suggested ? 'Similar spellings. Check the structure before opening.' :
       hits.length ? hits.length + (hits.length === 1 ? ' quick match' : ' quick matches') : 'No quick matches.';
   };
 

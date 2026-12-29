@@ -112,3 +112,38 @@ body[data-stage=DEBRIEF] #patientPanel,body[data-stage=DEBRIEF] #stimEcogPanel{d
   .sim-delivery-row,.sim-tag-controls{flex-wrap:wrap}
   .sim-delivery-row .sim-inline-label{display:inline}
 }
+
+/* Keyboard targeting uses the same field and projected window as touch. */
+.sim-aim{position:absolute;z-index:4;width:20px;height:20px;border:2px solid white;box-shadow:0 0 0 2px var(--color-stage);border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+.sim-aim[data-inside=false]{border-style:dashed;opacity:.75}
+.sim-aim::after{content:"";position:absolute;inset:6px;border-radius:50%;background:white}
+#simKeyboardHelp{position:absolute;z-index:5;left:50%;top:52px;transform:translateX(-50%);width:max-content;max-width:90%;margin:0;padding:5px 8px;background:var(--color-stage);color:var(--color-ink);font-size:13px;line-height:1.3;pointer-events:none;border-radius:var(--radius)}
+#simViewport:not(:has(canvas:focus-visible)) + #simKeyboardHelp,body:is([data-stage=PREOP_BATTERY],[data-stage=DEBRIEF]) #simKeyboardHelp{display:none}
+#simViewport canvas:focus-visible{outline:2px solid var(--color-parcel-focus);outline-offset:-3px}
+.sim-clinical-drawer .source-footer a{display:inline-flex;align-items:center;min-height:32px;font-size:13px}
+@media (max-width:860px){
+  .sim-patient-card .sim-amplitude-readout button{min-width:48px;min-height:40px;font-size:14px}
+  .sim-patient-card .sim-control-head label,.sim-clinical-drawer .sim-feed-text{font-size:14px}
+  .sim-patient-card .sim-feed-section{padding-top:0;border:0}
+  .sim-patient-card .sim-feed-meta,.sim-patient-card .sim-subhead,.sim-clinical-drawer .sim-mep-sub,.sim-clinical-drawer .sim-task-item-meta,.sim-clinical-drawer .sim-help,.sim-classify-chip,.sim-clinical-drawer .sim-control-label{font-size:12px}
+  .sim-tool-btn .tool-name,.sim-delivery-row #resetViewBtn,.sim-hud .hud-metric output,.sim-hud .hud-metric .hud-state-pill,#hudSimState::before,.sim-mode-bar .sim-drawer-toggle{font-size:12px}
+  .sim-tool-palette .sim-tool-btn{min-height:42px;overflow-wrap:anywhere;line-height:1.2}
+  .sim-tool-palette .sim-tools-row{flex-wrap:nowrap}
+  .sim-tool-palette .sim-tools-row .sim-tool-btn{flex:1 1 56px}
+  .sim-tool-palette .sim-tool-btn[data-tool=monopolar]{flex-basis:72px}
+  .sim-page .sim-clinical-drawer .source-footer a{min-height:40px;font-size:14px}
+}
+
+.sim-patient-card #stimAmplitude{width:100%;accent-color:var(--color-ink);margin:1px 0}
+.sim-patient-card .sim-amplitude-readout button{font-size:13px}
+@media (max-width:375px){
+  .sim-tool-palette .sim-tool-btn .tool-name{font-size:11px;letter-spacing:-.02em}
+  .sim-tool-palette .sim-delivery-row .sim-inline-label{display:none}
+  .sim-tool-palette .sim-delivery-group{gap:2px}
+  .sim-tool-palette .sim-delivery-row #resetViewBtn{font-size:11px;padding-inline:4px}
+  .sim-patient-card .sim-control-head label{font-size:12px}
+  .sim-patient-card .sim-range-ticks{display:none}
+}
+@media (max-height:650px) and (max-width:520px){
+  .sim-page:is([data-stage=CORTICAL_MAPPING],[data-stage=SUBCORTICAL_RESECTION]) .sim-viewport-wrap{height:51svh;min-height:300px}
+}

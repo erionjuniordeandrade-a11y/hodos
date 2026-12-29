@@ -148,7 +148,7 @@ export function renderTestingSheet(
       el(
         'section',
         {className: 'sheet-section'},
-        el('h3', {textContent: 'Verified PubMed / DOI sources'}),
+        el('h3', {textContent: 'References and scope'}),
         el(
           'ol',
           {className: 'sheet-sources'},

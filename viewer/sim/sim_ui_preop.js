@@ -4,6 +4,7 @@
 
 import {
   AWAKE_BATTERY_TASKS,
+  tasksForScenario,
   BATTERY_FRAMEWORK_LABEL,
   applyDoubleTaskSwap,
   computeBatteryBudgetCost,
@@ -252,7 +253,7 @@ export function createPreopController({ scenarios, formatClock, onStartMapping, 
     if (batteryTaskList.dataset.renderedScenario !== renderKey) {
       batteryTaskList.dataset.renderedScenario = renderKey;
       batteryTaskList.replaceChildren();
-      for (const task of AWAKE_BATTERY_TASKS) {
+      for (const task of tasksForScenario(sc)) {
         const label = document.createElement('label');
         label.className = 'sim-task-item';
         label.dataset.taskId = task.id;

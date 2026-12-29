@@ -19,10 +19,11 @@
   var fallbackSrc=video.getAttribute(narrow?'data-src-narrow':'data-src');
   var src=(av1Supported&&av1Src)||fallbackSrc;
   if(!src)return;
-  var userPaused=false, onScreen=true, ready=false, ended=false;
+  var userPaused=narrow, onScreen=true, ready=false, ended=false;
   var label=function(){var playing=!video.paused;toggle.textContent=ended?'Replay':playing?'Pause the walkthrough':'Play the walkthrough';toggle.setAttribute('aria-pressed',String(playing));};
   var settle=function(){if(!ready||ended)return;if(!userPaused&&onScreen&&!reduced.matches){var p=video.play();if(p&&p.catch)p.catch(function(){});}else video.pause();label();};
-  video.addEventListener('canplay',function(){if(ready)return;ready=true;video.parentNode.classList.add('is-live');toggle.hidden=false;settle();},{once:true});
+  video.addEventListener('canplay',function(){if(ready)return;ready=true;toggle.hidden=false;settle();label();},{once:true});
+  video.addEventListener('playing',function(){video.parentNode.classList.add('is-live');});
   video.addEventListener('play',label);video.addEventListener('pause',label);
   video.addEventListener('ended',function(){ended=true;label();});
   toggle.addEventListener('click',function(){if(ended){ended=false;userPaused=false;video.currentTime=0;}else userPaused=!video.paused;settle();});
@@ -61,7 +62,8 @@
   var userPaused=false, onScreen=false, ready=false, requested=false;
   var label=function(){var playing=!video.paused;toggle.textContent=playing?'Pause the walkthrough':'Play the walkthrough';toggle.setAttribute('aria-pressed',String(playing));};
   var settle=function(){if(!ready)return;if(!userPaused&&onScreen&&!reduced.matches){var p=video.play();if(p&&p.catch)p.catch(function(){});}else video.pause();label();};
-  video.addEventListener('canplay',function(){if(ready)return;ready=true;video.parentNode.classList.add('is-live');toggle.hidden=false;settle();},{once:true});
+  video.addEventListener('canplay',function(){if(ready)return;ready=true;toggle.hidden=false;settle();label();},{once:true});
+  video.addEventListener('playing',function(){video.parentNode.classList.add('is-live');});
   video.addEventListener('play',label);video.addEventListener('pause',label);
   toggle.addEventListener('click',function(){userPaused=!video.paused;settle();});
   reduced.addEventListener('change',settle);
@@ -81,12 +83,20 @@
   }catch(e){return;}
   var id=saved&&typeof saved.lastLesson==='string'?saved.lastLesson:'';
   if(!/^[a-z0-9][a-z0-9-]{0,79}$/.test(id))return;
-  var title='',num=0;
+  var title='',num=0,completed=0;
   try{
     var ld=document.querySelector('script[type="application/ld+json"]');
     var data=ld&&JSON.parse(ld.textContent||'{}');
     var course=data&&Array.isArray(data['@graph'])&&data['@graph'].find(function(n){return n['@type']==='Course'});
     if(course&&Array.isArray(course.hasPart)){
+      var ids=course.hasPart.map(function(part){return part.url.split('/').pop();});
+      completed=ids.filter(function(key){return saved.lessons?.[key]?.reviewed===true;}).length;
+      if(saved.lessons?.[id]?.reviewed===true){
+        var after=ids.indexOf(id)+1;
+        var next=ids.slice(after).concat(ids).find(function(key){return !saved.lessons?.[key]?.reviewed;});
+        if(!next){cta.textContent='Review all lessons';cta.href='./lessons';return;}
+        id=next;
+      }
       var index=course.hasPart.findIndex(function(part){
         return typeof part?.url==='string'&&part.url.endsWith('/lessons/'+id);
       });
@@ -112,8 +122,8 @@
   // Let a long lesson name wrap separately from the one-line action.
   var resumeTitle=document.createElement('p');
   resumeTitle.id='resumeTitle';
-  resumeTitle.textContent=title;
+  resumeTitle.textContent=(completed?completed+' reviewed · ':'')+title;
   cta.parentElement.before(resumeTitle);
-  cta.textContent=num?'Continue lesson '+String(num).padStart(2,'0'):'Continue lesson';
+  cta.textContent=num?(record?'Continue lesson ':'Start lesson ')+String(num).padStart(2,'0'):'Continue lesson';
   cta.setAttribute('aria-labelledby','open resumeTitle');
 })();

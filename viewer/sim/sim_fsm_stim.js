@@ -1,5 +1,6 @@
 // FSM handlers for stimulation delivery and response window completion. Zero DOM deps.
 
+import { createTrialPrompt } from './sim_dulip.js';
 import { normalizeHfIsiMs } from './sim_neurophys_core.js';
 import { normalizePoint3 } from './sim_spatial.js';
 import {
@@ -61,6 +62,8 @@ export function handleStartStimulation(state, action, spatialIndex) {
   if (startedFromAfterdischarge && amplitudeMa === 0) {
     return reject(state, 'STIMULATION_REJECTED', 'blocked_during_afterdischarge', { simState: state.simState });
   }
+  const activeTaskId = action.activeTaskId !== undefined ? action.activeTaskId : state.activeTaskId;
+  const reading = activeTaskId === 'reading_aloud' ? createTrialPrompt(activeTaskId, action.readingIndex) : null;
   const pendingStimulation = {
     point3,
     corticalContact: action.corticalContact !== false,
@@ -73,7 +76,8 @@ export function handleStartStimulation(state, action, spatialIndex) {
       (isHf ? (surface === 'subcortical' ? 'cathodal' : 'anodal') : 'biphasic'),
     isiMs: isHf ? normalizeHfIsiMs(action.isiMs ?? settings?.isiMs) : null,
     amplitudeMa,
-    activeTaskId: action.activeTaskId !== undefined ? action.activeTaskId : state.activeTaskId,
+    activeTaskId,
+    ...(reading && { readingItem: reading.targetWord, readingKind: reading.readingKind }),
     startedFromAfterdischarge,
     startedAtSec: state.elapsedSec,
   };
@@ -143,6 +147,8 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
   const stimIndex = state.stimHistory.length;
   const trueDeficit = result.trueDeficit ?? (result.deficitTriggered ? (result.deficitType ?? 'speech_arrest') : 'normal');
 
+  const readingLog = pending.readingItem
+    ? { readingItem: pending.readingItem, readingKind: pending.readingKind } : {};
   const nextStimHistory = [
     ...state.stimHistory,
     {
@@ -155,6 +161,7 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
       amplitudeMa: result.amplitudeMa,
       durationSec: result.durationSec,
       activeTaskId: result.activeTaskId,
+      ...readingLog,
       gyrusId: result.gyrusId,
       deficitTriggered: result.deficitTriggered,
       deficitType: result.deficitType,
@@ -319,6 +326,7 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
     summary = `Silent stimulation (${modeLabel}, ${result.amplitudeMa.toFixed(1)} mA, ${effectiveDuration.toFixed(1)}s, task: ${result.activeTaskId ?? 'none'}).`;
   }
 
+  if (pending.readingItem) summary += ` Printed ${pending.readingKind} “${pending.readingItem}”.`;
   const stimTool = result.mode === 'taniguchi_hf' ? 'monopolar' : 'bipolar';
   const nextTimeline = appendTimeline(state.timeline, {
     timeSec: nextElapsedSec,
@@ -341,6 +349,7 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
       hitTractId: result.hitTractId,
       corticalSiteId: result.corticalSiteId,
       activeTaskId: result.activeTaskId,
+      ...readingLog,
       falseNegative: Boolean(result.falseNegative),
       afterdischargeTriggered: result.afterdischargeTriggered,
       invalidatedByAd: Boolean(result.invalidatedByAd),

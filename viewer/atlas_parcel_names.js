@@ -69,11 +69,11 @@ export const PARCEL_NAMES = Object.freeze({
 });
 
 const PARCEL_ALIASES = Object.freeze({
-  '4': 'M1 precentral gyrus motor strip rolandic hand knob',
+  '4': 'area 4 BA4 BA 4 M1 precentral gyrus motor strip rolandic hand knob',
   '3b': 'S1 postcentral gyrus sensory rolandic',
   '1': 'S1 postcentral gyrus sensory',
   '2': 'S1 postcentral gyrus sensory',
-  '44': 'Broca IFG inferior frontal gyrus pars opercularis language',
+  '44': 'Broca BA44 BA 44 area 44 IFG inferior frontal gyrus pars opercularis language',
   '45': 'Broca IFG inferior frontal gyrus pars triangularis language',
   '47l': 'IFG inferior frontal gyrus pars orbitalis',
   '55b': 'premotor language MFG middle frontal gyrus',

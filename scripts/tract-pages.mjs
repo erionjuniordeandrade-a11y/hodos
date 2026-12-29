@@ -1,3 +1,4 @@
+import {teachingFor} from './tract-teaching.mjs';
 import {SITE_ORIGIN, extractSingleElement, rootAbsoluteMarkup} from './lesson-pages.mjs';
 import {withCurrent} from './site-shell.mjs';
 import {TESTING_MODES} from '../viewer/testing_protocol_data.js';
@@ -28,7 +29,7 @@ const credit = '<p class="tract-credit">HCP1065 population-average tractography 
   link('/atlas-sources', 'Sources and use terms') + '</p>';
 
 export function tractHasEvidence(tract) {
-  return [tract.connections, tract.functions, tract.deficits, tract.monitoring, tract.models,
+  return teachingFor(tract.id).length > 0 || [tract.connections, tract.functions, tract.deficits, tract.monitoring, tract.models,
     tract.lesions, tract.protocols].some(items => items.length);
 }
 
@@ -144,6 +145,11 @@ function tractPlateFigure(tract, plate) {
     ' in direction-encoded colour (red left to right, green front to back, blue up to down) inside glass cortex. Group reference template, not patient-specific localization.</figcaption></figure>';
 }
 
+function studyNote({text, pmids}) {
+  return '<p>' + escape(text) + '</p><p class="tract-source">' +
+    pmids.map(id => link('https://pubmed.ncbi.nlm.nih.gov/' + id + '/', 'PMID ' + id)).join(' · ') + '</p>';
+}
+
 function tractBody(tract, plate) {
   const hasEvidence = tractHasEvidence(tract);
   const fidelityNote = SAMPLE_FIDELITY_NOTES[tract.id]
@@ -160,7 +166,8 @@ function tractBody(tract, plate) {
   const uniqueDeficits = tract.deficits.filter(item => !lesionQuotes.has(normQuote(item.quote)));
   const content = '<div class="tract-content">' + tractPlateFigure(tract, plate) + fidelityNote +
     (hasEvidence ? '' : '<p class="tract-empty">No quoted teaching-series evidence in current draft.</p>') +
-    section('Intraoperative Mapping &amp; Monitoring Protocol', tract.protocols.map(protocol).join('')) +
+    section('What to look for', teachingFor(tract.id).map(studyNote).join('')) +
+    section('Mapping and monitoring examples', tract.protocols.map(protocol).join('')) +
     section('Reported Deficits &amp; Clinical Consequences', tract.lesions.map(lesionQuote).join('') +
       uniqueDeficits.map(quote).join('')) +
     section('Anatomical Connections &amp; Networks', tract.connections.map(quote).join('')) +

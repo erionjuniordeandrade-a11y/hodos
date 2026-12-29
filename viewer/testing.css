@@ -185,3 +185,22 @@
 @media(prefers-reduced-motion:reduce){
   .segmented button:active,.target-row:active,.detail-link:active,.drill-option:active{transform:none}
 }
+
+#monitoringReference[hidden],#territoryMap[hidden],.lookup-workbench[hidden]{display:none}
+@media print{
+  body.testing-page:not(:has(.testing-sheet-dialog[open])) :is(.studio-header,.source-footer,.testing-bar,.testing-filters,#territoryMap,#targetList,#awakeSimBanner,#lookupStatus,.detail-links,.testing-section:not(#lookupSection)){display:none}
+  body.testing-page .lookup-workbench:not([hidden]){display:block}
+  body.testing-page #targetDetail{overflow:visible;max-height:none}
+  body.testing-page :is(#targetDetail,.testing-main,.testing-section,.modality-card){background:white;color:black;padding:0;border:0}
+  body.testing-page .testing-main *{color:black;box-shadow:none}
+  body.testing-page .testing-main{font-size:10pt}
+}
+
+.testing-jumps{display:flex;gap:0 var(--space-md);flex-wrap:wrap}
+.testing-jumps a{display:flex;align-items:center;min-height:44px}
+.testing-section,#targetDetail{scroll-margin-top:70px}
+.testing-fold{display:block}
+.testing-fold summary{cursor:pointer;min-height:44px}
+.testing-fold summary h2{display:inline;margin:0;font:500 var(--text-title)/var(--lh-title) var(--font-display)}
+.testing-fold .section-head{margin:var(--space-sm) 0 var(--space-lg)}
+@media print{.testing-jumps{display:none}}

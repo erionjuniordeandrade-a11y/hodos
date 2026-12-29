@@ -27,6 +27,7 @@ jobs:
           python3 scripts/serve-hodos.py --port 51038 --bind 127.0.0.1 --directory dist/ci &
           sleep 2
           node tests/perf/hodos_publication.mjs --url=http://127.0.0.1:51038 --release=dist/ci/release.json --out=output/ci
+          node tests/perf/teaching_integrity.mjs --url=http://127.0.0.1:51038 --out=output/ci/teaching
           node tests/perf/lesson_previews.mjs --url=http://127.0.0.1:51038 --out=output/ci/previews
           node tests/perf/mips.mjs --url=http://127.0.0.1:51038 --out=output/ci/mips
           node tests/perf/views_menu.mjs --url=http://127.0.0.1:51038 --out=output/ci/views-menu

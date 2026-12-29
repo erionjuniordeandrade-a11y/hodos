@@ -58,7 +58,7 @@ test('testing registry integrity matches tracts.json families, surface.json parc
   assert.equal(TEST_LENSES.length, 4);
   assert.equal(LESION_PRESETS.length, 6);
   assert.equal(SCENARIO_DRILLS.length, 5);
-  assert.equal(Object.keys(TESTING_SOURCES).length, 33);
+  assert.equal(Object.keys(TESTING_SOURCES).length, 50);
 
   const dulipTasks = TESTING_TASKS.filter(t => t.id.startsWith('dulip-'));
   assert.equal(dulipTasks.length, 17, 'All 17 DuLIP tasks are registered');
