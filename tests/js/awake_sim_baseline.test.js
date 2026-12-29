@@ -157,3 +157,38 @@ test('a baseline-error trial is not a useful negative, and a tag that also rests
     { type: 'PLACE_TAG', point3: quietPoint, classifiedDeficit: 'anomia' }).state;
   assert.equal(close(mixed).mappingEfficiency.breakdown.baseline.taggedAsFunctional, 0);
 });
+
+test('a task mismatch does not hide a baseline error on the line or picture card', async () => {
+  const { observeTask } = await import('../../viewer/sim/sim_dulip_responses.js');
+  const { createTrialPrompt } = await import('../../viewer/sim/sim_dulip.js');
+  const mismatch = { falseNegative: { reason: 'wrong task' }, deficitType: 'neglect_shift' };
+  const line = createTrialPrompt('line_bisection', 0);
+  const normal = observeTask(line, mismatch, 0, () => 0.5);
+  assert.equal(normal.line.status, 'normal');
+  const baseline = { ...mismatch, baselineError: true };
+  const shifted = observeTask(line, baseline, 0, () => 0.5, normal);
+  assert.equal(shifted.line.status, 'neglect_shift');
+  assert.ok(shifted.lineBisectionOffsetPct > 15);
+  assert.match(shifted.line.blindDisplayText, /far to the right/);
+  assert.doesNotMatch(shifted.line.blindDisplayText, /baseline|neglect/i);
+  const held = observeTask(line, baseline, 0, () => assert.fail('mark changed'), shifted);
+  assert.equal(held.lineBisectionOffsetPct, shifted.lineBisectionOffsetPct);
+  assert.equal(observeTask(line, mismatch, 0, () => 0.5, held).line.status, 'normal');
+
+  const picture = createTrialPrompt('pptt_semantic', 0);
+  const missed = { ...mismatch, deficitType: 'semantic_paraphasia' };
+  assert.equal(observeTask(picture, missed).pointedChoice, picture.correctChoice);
+  const error = observeTask(picture, { ...missed, baselineError: true });
+  assert.equal(error.pointedChoice, picture.wrongChoice);
+  assert.ok(error.line.blindDisplayText.includes(picture.wrongChoice));
+});
+
+test('Practice explains the observed baseline error even if the site needed a different task', async () => {
+  const { practiceHint, BASELINE_HINT } = await import('../../viewer/sim/sim_dulip_responses.js');
+  const falseNegative = { reason: 'wrong task', clinicalNote: 'silent tract' };
+  for (const site of [{ corticalSiteId: 'site' }, { hitTractId: 'tract' }]) {
+    const result = { ...site, falseNegative };
+    assert.equal(practiceHint({ ...result, baselineError: true }, 'generic hint'), BASELINE_HINT);
+    assert.equal(practiceHint(result, 'generic hint'), site.hitTractId ? 'silent tract' : 'wrong task');
+  }
+});

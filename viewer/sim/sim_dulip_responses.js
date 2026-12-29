@@ -3,6 +3,18 @@
 
 export const BASELINE_HINT = 'Pre-operative baseline error, not a stimulation effect: the site response did not reproduce.';
 
+// Task mismatch remains in the mapping record, but it cannot explain a visible baseline error.
+export function practiceHint(result, fallback) {
+  if (result.baselineError) return BASELINE_HINT;
+  const corticalNote = result.corticalSiteId && !result.hitTractId
+    ? result.falseNegative?.reason ?? (result.probabilisticMiss
+      ? 'The simulated cortical response can vary between trials.'
+      : result.symptom)
+    : null;
+  const note = corticalNote ?? result.falseNegative?.clinicalNote ?? result.mepReadout?.polarityCaution;
+  return note || fallback || '';
+}
+
 function buildBlindNormalText(prompt, neglectOffsetPct) {
   switch (prompt.taskId) {
     case 'counting':
@@ -264,8 +276,9 @@ export function observeTask(trial, result, fatigue = 0, rng = Math.random, previ
   if (isExcludedTrial(result)) return { trial, invalid: true };
   const feedback = { trial, result };
   if (result.mepReadout?.mepTriggered) return feedback;
+  const silentMiss = Boolean(result.falseNegative && !result.baselineError);
   if (trial.taskId === 'pptt_semantic') {
-    feedback.pointedChoice = result.deficitType === 'semantic_paraphasia' && !result.falseNegative
+    feedback.pointedChoice = result.deficitType === 'semantic_paraphasia' && !silentMiss
       ? trial.wrongChoice : trial.correctChoice;
   }
   if (result.baselineError && trial.taskId !== 'line_bisection') {
@@ -278,9 +291,10 @@ export function observeTask(trial, result, fatigue = 0, rng = Math.random, previ
   if (trial.taskId === 'line_bisection') {
     const same = previous?.trial === trial && previous.line &&
       previous.result.deficitType === result.deficitType &&
+      Boolean(previous.result.baselineError) === Boolean(result.baselineError) &&
       Boolean(previous.result.falseNegative) === Boolean(result.falseNegative);
     feedback.line = same ? previous.line : buildPatientResponse({
-      prompt: trial, deficitType: result.deficitType, isFalseNegative: Boolean(result.falseNegative), fatigue, rng,
+      prompt: trial, deficitType: result.deficitType, isFalseNegative: silentMiss, fatigue, rng,
     });
     if (result.baselineError) feedback.line = { ...feedback.line, diagnosticHint: BASELINE_HINT };
     feedback.lineBisectionOffsetPct = feedback.line.neglectOffsetPct;

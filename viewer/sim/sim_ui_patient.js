@@ -8,7 +8,7 @@ import {
 import { createDeficitClassifier, renderSterileTags, DEFICIT_OPTION_BY_ID, DEFICIT_TAG_SUGGESTIONS } from './sim_ui_classifier.js';
 import { createLivePatientSpeech, renderDulipStimulusVisual } from './sim_ui_stimulus.js';
 import { updateMovement } from './sim_task_visuals.js';
-import { observeTask } from './sim_dulip_responses.js';
+import { observeTask, practiceHint } from './sim_dulip_responses.js';
 
 export { DEFICIT_OPTION_BY_ID } from './sim_ui_classifier.js';
 export { DEFICIT_TAG_SUGGESTIONS } from './sim_ui_classifier.js';
@@ -195,13 +195,7 @@ export function createPatientController({
       isFalseNegative: Boolean(res.falseNegative) && !timeLockedMep,
       rng: responseRng,
     });
-    const corticalNote = res.corticalSiteId && !res.hitTractId
-      ? res.falseNegative?.reason ?? (res.probabilisticMiss
-        ? 'The simulated cortical response can vary between trials.'
-        : res.symptom)
-      : null;
-    const clinicalNote = corticalNote ?? res.falseNegative?.clinicalNote ?? mep?.polarityCaution;
-    lastDiagnosticHint = clinicalNote || (timeLockedMep ? 'Stimulus-locked motor response on EMG.' : resp.diagnosticHint) || '';
+    lastDiagnosticHint = practiceHint(res, timeLockedMep ? 'Stimulus-locked motor response on EMG.' : resp.diagnosticHint);
     const interruption = liveSpeech.finish(res);
     const observation = interruption
       ? `During stimulation · ${interruption.text}\nAfter release · ${interruption.recovery}`
