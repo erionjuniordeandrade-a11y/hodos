@@ -364,7 +364,7 @@ test('bisection errors keep the simulated direction across trials and report the
       const response = generatePatientResponse({ trial, deficitType: 'neglect_shift', rng: () => 0.4 });
       assert.equal(Math.sign(response.neglectOffsetPct), sign);
       assert.ok(response.blindDisplayText.includes('far to the ' + side));
-      assert.ok(response.blindDisplayText.includes((sign > 0 ? '+' : '') + response.neglectOffsetPct + '%'));
+      assert.doesNotMatch(response.blindDisplayText + response.text, /%/);
       assert.ok(response.text.includes(side + 'ward'));
     }
   }

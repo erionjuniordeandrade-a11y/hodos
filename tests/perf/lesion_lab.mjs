@@ -129,7 +129,7 @@ async function litPixels(page){
   return lit;
 }
 // #bundleList lives inside the (inert-by-default) evidence drawer; a real UI interaction with a row
-// needs the drawer actually opened first, same as a visitor clicking "Quotes and sources" would.
+// needs the drawer actually opened first, same as a visitor clicking "Findings and sources" would.
 async function openDrawer(page){
   if(await page.evaluate(()=>document.getElementById('evidenceDrawer').inert)){
     await page.locator('#openEvidence').click();
@@ -237,7 +237,7 @@ const collectEvidence=page=>page.evaluate(async()=>{
         applying:body?body.querySelectorAll(':scope > .fact').length:null,other:body?body.querySelectorAll('.lab-other .fact').length:null,
         note:body?.querySelector(':scope > p')?.textContent??null});
       for(const article of li.querySelectorAll('.fact')){
-        const rel=article.querySelector('.fact-rel').childNodes,quote=article.querySelector('blockquote p').textContent;
+        const rel=article.querySelector('.fact-rel').childNodes,quote=article.querySelector('.study-summary p').textContent;
         facts.set(JSON.stringify([id,rel[0].textContent,quote]),{bundle:id,subject:rel[0].textContent,verb:article.querySelector('.verb').textContent,
           object:rel[rel.length-1].textContent,quote,links:[...article.querySelectorAll('.lab-sources a')].map(a=>({text:a.textContent,href:a.href})),
           sources:article.querySelector('.lab-sources').textContent});
@@ -254,13 +254,13 @@ function checkEvidence(evidence,hemi){
   const rowIds=evidence.rows.map(r=>r.id).sort();
   assert.deepEqual(rowIds,[...evidence.anchors].sort(),`${hemi}: every tested bundle is reached from its own anchor`);
   for(const fact of evidence.facts){
-    assert.equal(fact.verb,'injury may cause');
+    assert.equal(fact.verb,'reported finding');
     assert(injury.some(r=>r[0]===fact.subject&&r[3]===fact.object&&r[5]===fact.quote),`${hemi} ${fact.bundle}: statement not verbatim in CONNECTION_ROWS: ${fact.quote.slice(0,80)}`);
     for(const link of fact.links){
       const id=/^PMID (\d+)$/.exec(link.text)?.[1];
       assert(id&&link.href===`https://pubmed.ncbi.nlm.nih.gov/${id}/`&&PMID_RECORDS[id],`${hemi} ${fact.bundle}: PMID link ${link.text}`);
     }
-    if(!fact.links.length)assert.match(fact.sources,/^No (supporting PMID attached to this statement|slide or PMID recorded for this statement)\.$/);
+    assert.deepEqual(fact.links.map(l=>l.text),injury.filter(r=>r[0]===fact.subject&&r[3]===fact.object&&r[5]===fact.quote).map(r=>`PMID ${r[8]}`));
   }
   for(const object of evidence.named)assert(injury.some(r=>r[3]===object),`${hemi}: named deficit not in the graph: ${object}`);
   let without=0;
@@ -268,11 +268,11 @@ function checkEvidence(evidence,hemi){
     const model=evidenceFor(row.id,hemi);
     assert.equal(row.applying,model.applying.length,`${hemi} ${row.id}: statements shown match the quoted graph`);
     assert.equal(row.other,model.other.length,`${hemi} ${row.id}: other-side statements`);
-    if(model.applying.length){assert.equal(row.none,false);assert.match(row.evidence,/^\d+ quoted statements?/);}
+    if(model.applying.length){assert.equal(row.none,false);assert.match(row.evidence,/^\d+ study findings?/);}
     else{
       without++;assert.equal(row.none,true);
-      assert.equal(row.evidence,model.other.length?`No quoted evidence for a ${hemi==='L'?'left':'right'} hemisphere lesion`:'No quoted evidence',`${hemi} ${row.id}`);
-      if(!model.other.length)assert.equal(row.note,'No quoted evidence. The connections graph quotes no statement about injury to this bundle.');
+      assert.equal(row.evidence,model.other.length?`No study linked here for a ${hemi==='L'?'left':'right'} hemisphere lesion`:'No study linked here',`${hemi} ${row.id}`);
+      if(!model.other.length)assert.equal(row.note,'No study linked here. This selection does not establish whether injury could cause a deficit.');
     }
   }
   return {bundles:evidence.rows.length,statementsShown:evidence.facts.length,withoutQuotedEvidence:without,named:evidence.named.length};
@@ -333,7 +333,7 @@ try{
     assert.equal(await page.locator('#stageLabel').innerText(),'Right hemisphere · Grid 10 mm');
     const evidenceR=checkEvidence(await collectEvidence(page),'R');
     report.evidence={L:evidenceL,R:evidenceR};
-    report.checks.push(`Evidence: every row of both hemispheres opened; ${evidenceL.statementsShown+evidenceR.statementsShown} statements shown, all verbatim CONNECTION_ROWS quotes with valid PMID links or a stated gap; ${evidenceL.withoutQuotedEvidence}+${evidenceR.withoutQuotedEvidence} bundles say No quoted evidence`);
+    report.checks.push(`Evidence: every row of both hemispheres opened; ${evidenceL.statementsShown+evidenceR.statementsShown} statements shown, all verbatim CONNECTION_ROWS quotes with valid PMID links or a stated gap; ${evidenceL.withoutQuotedEvidence}+${evidenceR.withoutQuotedEvidence} bundles say No study linked here`);
 
     await page.locator('[data-hemi="L"]').click();
     await page.waitForFunction(()=>window.__lesionLabTest.hemi==='L'&&!window.__lesionLabTest.loading);
@@ -343,10 +343,10 @@ try{
     await page.waitForFunction(()=>window.__lesionLabTest.rows.some(r=>r.id==='MdLF_L'&&r.cut>0));
     await openDrawer(page);
     const mdlf=page.locator('li[data-bundle="MdLF_L"]');
-    assert.equal(await mdlf.locator('.lab-bundle-evidence').innerText(),'No quoted evidence');
+    assert.equal(await mdlf.locator('.lab-bundle-evidence').innerText(),'No study linked here');
     await mdlf.locator('summary').click();
-    await mdlf.getByText('No quoted evidence. The connections graph quotes no statement about injury to this bundle.').waitFor();
-    report.checks.push('MdLF_L (no quote in the graph) shows No quoted evidence and writes no statement');
+    await mdlf.getByText('No study linked here. This selection does not establish whether injury could cause a deficit.').waitFor();
+    report.checks.push('MdLF_L (no quote in the graph) shows No study linked here and writes no statement');
     await closeDrawer(page);
 
     // Esc closes the open drawer and returns focus to the control that opened it (escapeAction, lesion_model.js).

@@ -5,41 +5,35 @@
 import {
   AWAKE_BATTERY_TASKS,
   tasksForScenario,
-  BATTERY_FRAMEWORK_LABEL,
   applyDoubleTaskSwap,
-  computeBatteryBudgetCost,
   getDulipTaskById,
 } from './sim_dulip.js';
 import { loadT1Template, renderTumorMriSlices, MRI_PREVIEW_LEGEND } from './sim_mri_preview.js';
+import { appendEvidence, notice } from './sim_evidence.js';
 import { CASE_VARIANTS } from './sim_case_variants.js';
 
 const $ = (id) => document.getElementById(id);
 
-export const BATTERY_TASK_COSTS = Object.freeze(
-  Object.fromEntries(AWAKE_BATTERY_TASKS.map((t) => [t.id, t.timeCostSec])),
-);
-
-export function createPreopController({ scenarios, formatClock, onStartMapping, onGuidanceChange, onVariantChange }) {
+export function createPreopController({ scenarios, onStartMapping, onGuidanceChange, onVariantChange }) {
   const scenarioSelect = $('scenarioSelect');
   const preopPanel = $('preopPanel');
   if (preopPanel && !$('preopMriStrip')) {
     preopPanel.insertAdjacentHTML(
       'beforeend',
       '<p id="casePatientMeta" class="sim-patient-meta"></p>' +
-      '<div class="sim-mri-header"><span class="sim-subhead">Pre-Op T1 MRI (MNI152)</span><button type="button" id="expandMriBtn" class="sim-btn-tiny" data-mri-expand>Expand MRI</button></div>' +
+      '<div class="sim-mri-header"><span class="sim-subhead">Template T1 MRI (MNI152)</span><button type="button" id="expandMriBtn" class="sim-btn-tiny" data-mri-expand>Expand MRI</button></div>' +
       '<div id="preopMriStrip" class="sim-mri-strip" role="button" tabindex="0" data-mri-expand aria-label="Expand pre-operative T1 MRI tri-planar lightbox">' +
       '<figure class="sim-mri-pane"><canvas id="mriAxial" width="120" height="120" aria-label="Axial T1 MRI slice"></canvas><figcaption>AX</figcaption></figure>' +
       '<figure class="sim-mri-pane"><canvas id="mriCoronal" width="120" height="120" aria-label="Coronal T1 MRI slice"></canvas><figcaption>COR</figcaption></figure>' +
       '<figure class="sim-mri-pane"><canvas id="mriSagittal" width="120" height="120" aria-label="Sagittal T1 MRI slice"></canvas><figcaption>SAG</figcaption></figure></div>' +
       '<p id="caseVignette" class="sim-vignette"></p>' +
-      '<div class="sim-budget-box"><div class="sim-budget-head"><h2 id="batteryBudgetHeading" class="sim-subhead">Intraoperative Mapping Battery</h2><output id="batteryBudgetText" class="hud-mono">0 / 360 s</output></div>' +
-      '<progress id="batteryBudgetMeter" class="sim-budget-meter" max="100" value="0" aria-label="Intraoperative mapping battery budget"></progress><span id="batteryBudgetBar" hidden aria-hidden="true"></span>' +
-      '<p class="sim-budget-note" id="batteryBudgetNote">Double-Task replaces #2 + #5 · saves 30 s.</p>' +
-      '<div id="batterySynergyRow" hidden><span id="batterySynergyPill" class="sim-synergy-pill">Replaces #2 + #5 · saves 30 s</span></div>' +
-      '<p id="batteryValidation" class="sim-help" role="status" aria-live="polite">Select tasks tailored to the eloquent corridor within the awake budget.</p></div>' +
-      '<p class="sim-task-legend">★ Recommended</p><div id="batteryTaskList" class="sim-task-checklist" role="group" aria-label="Multimodal awake mapping tasks"></div>' +
-      '<div class="sim-preop-actions"><button type="button" id="startMappingBtn" class="sim-btn-primary" disabled>Start Cortical Mapping</button><button type="button" id="startRehearsalBtn" class="sim-btn-secondary" aria-haspopup="dialog" disabled>Rehearse surgery</button><button type="button" id="selectRecommendedBtn" class="sim-btn-ghost">Load Optimal</button></div>' +
-      '<details class="sim-risk-details"><summary>Corridor &amp; Eloquent Risk Brief &amp; Objectives</summary><div class="sim-risk-box"><p id="caseRiskBrief" class="sim-risk-text"></p><ul id="caseObjectives" class="sim-objectives"></ul></div></details>',
+      '<div class="sim-budget-box"><div class="sim-budget-head"><h2 id="batteryBudgetHeading" class="sim-subhead">Mapping tasks</h2><output id="batteryBudgetText" class="hud-mono">Choose tasks</output></div>' +
+      '<p class="sim-budget-note" id="batteryBudgetNote">Compare each task with baseline.</p>' +
+      '<div id="batterySynergyRow" hidden><span id="batterySynergyPill" class="sim-synergy-pill">Combined naming and movement</span></div>' +
+      '<p id="batteryValidation" class="sim-help" role="status" aria-live="polite">Select at least one task.</p></div>' +
+      '<p class="sim-task-legend">★ Example selection</p><div id="batteryTaskList" class="sim-task-checklist" role="group" aria-label="Multimodal awake mapping tasks"></div>' +
+      '<div class="sim-preop-actions"><button type="button" id="startMappingBtn" class="sim-btn-primary" disabled>Start Cortical Mapping</button><button type="button" id="startRehearsalBtn" class="sim-btn-secondary" aria-haspopup="dialog" disabled>Rehearse surgery</button><button type="button" id="selectRecommendedBtn" class="sim-btn-ghost">Load example</button></div>' +
+      '<details class="sim-risk-details"><summary>Case anatomy and learning objectives</summary><div class="sim-risk-box"><p id="caseRiskBrief" class="sim-risk-text"></p><ul id="caseObjectives" class="sim-objectives"></ul></div></details>',
     );
   }
 
@@ -49,7 +43,7 @@ export function createPreopController({ scenarios, formatClock, onStartMapping, 
       'beforeend',
       '<dialog id="mriLightboxDialog" class="sim-mri-dialog" aria-labelledby="mriLightboxTitle">' +
       '<div class="sim-mri-dialog-card">' +
-      '<header class="sim-mri-dialog-head"><h2 id="mriLightboxTitle">Pre-Op T1 MRI · Tri-Planar View</h2><button type="button" id="closeMriLightboxBtn" class="sim-btn-ghost">Close</button></header>' +
+      '<header class="sim-mri-dialog-head"><h2 id="mriLightboxTitle">Template T1 MRI · Tri-Planar View</h2><button type="button" id="closeMriLightboxBtn" class="sim-btn-ghost">Close</button></header>' +
       '<div class="sim-mri-dialog-grid">' +
       '<figure class="sim-mri-dialog-pane"><canvas id="mriLargeAxial" width="320" height="320" aria-label="High-resolution axial T1 MRI slice"></canvas><figcaption>Axial (AX)</figcaption></figure>' +
       '<figure class="sim-mri-dialog-pane"><canvas id="mriLargeCoronal" width="320" height="320" aria-label="High-resolution coronal T1 MRI slice"></canvas><figcaption>Coronal (COR)</figcaption></figure>' +
@@ -78,20 +72,16 @@ export function createPreopController({ scenarios, formatClock, onStartMapping, 
   const caseVignette = $('caseVignette');
   const caseRiskBrief = $('caseRiskBrief');
   const caseObjectives = $('caseObjectives');
-  const batteryBudgetHeading = $('batteryBudgetHeading');
   const batteryBudgetText = $('batteryBudgetText');
-  const batteryBudgetMeter = $('batteryBudgetMeter');
-  const batteryBudgetBar = $('batteryBudgetBar');
   const batteryBudgetNote = $('batteryBudgetNote');
   const batterySynergyRow = $('batterySynergyRow');
-  const batterySynergyPill = $('batterySynergyPill');
   const batteryValidation = $('batteryValidation');
   const batteryTaskList = $('batteryTaskList');
   const startMappingBtn = $('startMappingBtn');
   const selectRecommendedBtn = $('selectRecommendedBtn');
 
   if (batteryBudgetNote) {
-    batteryBudgetNote.title = BATTERY_FRAMEWORK_LABEL;
+    batteryBudgetNote.title = notice;
   }
   if (mriLightboxLegend) {
     mriLightboxLegend.textContent = MRI_PREVIEW_LEGEND;
@@ -124,7 +114,7 @@ export function createPreopController({ scenarios, formatClock, onStartMapping, 
     const [taskId, cfg] = Object.entries(sc.patient_profile.baselineDeficits ?? {})[0] ?? [];
     if (!cfg) return '';
     const task = getDulipTaskById(taskId)?.name ?? taskId;
-    return ` Baseline deficit: errors on about ${Math.round(cfg.errorRate * 100)}% of ${task} items before any stimulation.`;
+    return ` Baseline deficit: occasional errors on ${task} items before any stimulation.`;
   }
 
   function renderMri(scenario) {
@@ -142,7 +132,7 @@ export function createPreopController({ scenarios, formatClock, onStartMapping, 
   function renderLightboxSlices(scenario) {
     if (!scenario) return;
     if (mriLightboxTitle) {
-      mriLightboxTitle.textContent = `Pre-Op T1 MRI · ${scenario.title}`;
+      mriLightboxTitle.textContent = `Template T1 MRI · ${scenario.title}`;
     }
     renderTumorMriSlices(t1TemplateData, scenario, {
       axialCanvas: mriLargeAxial,
@@ -186,14 +176,14 @@ export function createPreopController({ scenarios, formatClock, onStartMapping, 
     caseHemisphereBadge.textContent = `${sc.hemisphere === 'L' ? 'Left' : 'Right'} Hemisphere · Awake Craniotomy`;
     preopTitle.textContent = sc.title;
     const pp = sc.patient_profile;
-    casePatientMeta.textContent = `Simulated patient · ${pp.age}y (${pp.handedness}) · Baseline ${pp.baselineLatencyMs} ms · Awake ${formatClock(sc.awake_budget_sec)}`;
+    casePatientMeta.textContent = `Fictional case · ${pp.handedness} · Scripted responses`;
     caseVignette.textContent = sc.clinical_vignette + baselineNote(sc);
     caseVignette.title = caseVignette.textContent;
 
     const tractSummary = Object.entries(sc.tract_thresholds || {})
       .map(([id, cfg]) => `${cfg.label} (${id})`)
       .join(' · ');
-    caseRiskBrief.textContent = `${sc.subtitle}. Key corridor structures: ${tractSummary}.`;
+    caseRiskBrief.textContent = 'Structures in this exercise — '+tractSummary+'.';
 
     caseObjectives.replaceChildren();
     for (const obj of sc.learning_objectives || []) {
@@ -202,48 +192,23 @@ export function createPreopController({ scenarios, formatClock, onStartMapping, 
       caseObjectives.appendChild(li);
     }
 
-    const budget = state.batteryBudgetSec;
-    const costInfo = computeBatteryBudgetCost([...draftTaskIds], BATTERY_TASK_COSTS);
-    const used = costInfo.effectiveCostSec;
-    const pct = Math.min(100, Math.round((used / Math.max(1, budget)) * 100));
-    const over = !isPractice && used > budget;
-
-    if (batteryBudgetHeading) {
-      batteryBudgetHeading.textContent = 'Intraoperative Mapping Battery';
+    const details = preopPanel.querySelector('.sim-risk-details');
+    let evidence = $('preopEvidence');
+    if (!evidence) {
+      evidence = document.createElement('div');
+      evidence.id='preopEvidence';
+      details.before(evidence);
     }
-    batteryBudgetText.textContent = isPractice ? `Unlocked (${used} s)` : `${used} / ${budget} s`;
-    batteryBudgetMeter.value = pct;
-    batteryBudgetMeter.setAttribute('aria-valuenow', String(pct));
-    const budgetLevel = over ? 'danger' : (!isPractice && pct >= 85) ? 'warn' : 'ok';
-    batteryBudgetMeter.dataset.level = budgetLevel;
-    batteryBudgetBar.dataset.level = budgetLevel;
-
-    const hasDoubleTask = draftTaskIds.has('double_task');
-    if (batterySynergyRow && batterySynergyPill) {
-      batterySynergyRow.hidden = !hasDoubleTask;
-      batteryBudgetNote.hidden = hasDoubleTask;
-      if (hasDoubleTask) {
-        batterySynergyPill.textContent = 'Double-Task replaces #2 + #5 · saves 30 s.';
-      }
+    if (evidence.dataset.case !== sc.id) {
+      evidence.dataset.case = sc.id;
+      appendEvidence(evidence,sc.id);
     }
-
-    if (isPractice) {
-      batteryValidation.textContent = draftTaskIds.size === 0
-        ? 'Select at least one mapping task.'
-        : `${draftTaskIds.size} tasks selected · ${used} s`;
-      batteryValidation.dataset.error = 'false';
-    } else if (over) {
-      batteryValidation.textContent = `Over awake budget by ${used - budget} s. Deselect a task or swap to Double-Task (saves 30 s).`;
-      batteryValidation.dataset.error = 'true';
-    } else if (draftTaskIds.size === 0) {
-      batteryValidation.textContent = 'Choose mapping tasks.';
-      batteryValidation.dataset.error = 'false';
-    } else {
-      batteryValidation.textContent = `${draftTaskIds.size} tasks · ${budget - used} s remaining`;
-      batteryValidation.dataset.error = 'false';
-    }
-
-    startMappingBtn.disabled = draftTaskIds.size === 0 || over;
+    batteryBudgetText.textContent = draftTaskIds.size+' selected';
+    batterySynergyRow.hidden = !draftTaskIds.has('double_task');
+    batteryBudgetNote.textContent = 'Scripted responses · Exercise settings only';
+    batteryValidation.textContent = draftTaskIds.size ? 'Compare each task with its baseline.' : 'Choose mapping tasks.';
+    batteryValidation.dataset.error = 'false';
+    startMappingBtn.disabled = draftTaskIds.size === 0;
     $('startRehearsalBtn').disabled = startMappingBtn.disabled;
     selectRecommendedBtn.hidden = !isPractice;
     const legendEl = preopPanel?.querySelector('.sim-task-legend');
@@ -257,12 +222,12 @@ export function createPreopController({ scenarios, formatClock, onStartMapping, 
         const label = document.createElement('label');
         label.className = 'sim-task-item';
         label.dataset.taskId = task.id;
-        label.title = `${task.name} (${task.timeCostSec} s): ${task.clinicalNote || task.carrierPhrase}`;
+        label.title = task.name;
 
         const cb = document.createElement('input');
         cb.type = 'checkbox';
         cb.value = task.id;
-        cb.setAttribute('aria-label', `${task.name} (${task.timeCostSec} s)`);
+        cb.setAttribute('aria-label', task.name);
         cb.checked = draftTaskIds.has(task.id);
         cb.addEventListener('change', () => {
           const nextIds = applyDoubleTaskSwap([...draftTaskIds], task.id, cb.checked);
@@ -285,7 +250,7 @@ export function createPreopController({ scenarios, formatClock, onStartMapping, 
         }
         const metaSpan = document.createElement('span');
         metaSpan.className = 'sim-task-item-meta';
-        metaSpan.textContent = `${task.domain} · ${task.timeCostSec} s`;
+        metaSpan.textContent = task.domain;
         info.append(nameSpan, metaSpan);
 
         label.append(cb, info);
@@ -302,7 +267,7 @@ export function createPreopController({ scenarios, formatClock, onStartMapping, 
   }
 
   function showBudgetError(totalCostSec, budgetSec) {
-    batteryValidation.textContent = `Over budget: ${totalCostSec} s exceeds ${budgetSec} s awake budget.`;
+    batteryValidation.textContent = 'Please check the task selection.';
     batteryValidation.dataset.error = 'true';
     return batteryValidation.textContent;
   }
@@ -331,7 +296,7 @@ export function createPreopController({ scenarios, formatClock, onStartMapping, 
   });
 
   startMappingBtn.addEventListener('click', () => {
-    onStartMapping([...draftTaskIds], BATTERY_TASK_COSTS);
+    onStartMapping([...draftTaskIds]);
   });
 
   selectRecommendedBtn.addEventListener('click', () => {

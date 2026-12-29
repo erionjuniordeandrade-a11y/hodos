@@ -76,7 +76,7 @@ export function teamCall(sim) {
   }
   const { mepPct, mepStatus, speech, calls } = readback(sim);
   if (mepStatus !== 'stable' || sim.monitoring.ischemiaAlarm) {
-    return { role: 'IOM', message: `Motor response at ${mepPct}% of reference. Speech is ${speech}. Can you read that back?`, target: 'mepBox' };
+    return { role: 'IOM', message: `Compare the motor response with the reference. Speech is ${speech}. Can you read that back?`, target: 'mepBox' };
   }
   if (sim.calibration.postAdStepDownPending) {
     return { role: 'IOM', message: 'The discharge has cleared. Review the current setting.', target: 'adStepDownBanner' };
@@ -88,7 +88,7 @@ export function teamCall(sim) {
     return { role: 'Neuropsychology', message: `Continuous speech is ${speech}. Compare with the awake baseline.`, target: 'patientPanel' };
   }
   if (sim.stage === 'SUBCORTICAL_RESECTION') {
-    return { role: 'Assistant', message: `${sim.eorPercent}% removed. Which function are we checking at this margin?`, target: 'activeTaskSelect' };
+    return { role: 'Assistant', message: `The cavity has changed. Which function are we checking at this margin?`, target: 'activeTaskSelect' };
   }
   if (calls) {
     return { role: 'Surgeon', message: `${calls} classified · ${sim.tags.length} tagged. Repeat the site, mark it or review the map.`, target: 'tagsHint' };

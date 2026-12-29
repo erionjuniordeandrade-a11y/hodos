@@ -87,7 +87,7 @@ async function checkCase(spec) {
     await click('#confirmCloseCavityBtn');
     const [download] = await Promise.all([page.waitForEvent('download'), click('#exportJsonBtn')]);
     const log = JSON.parse(await readFile(await download.path(), 'utf8'));
-    assert.equal(log.mode, 'graded');
+    assert.equal(log.mode, 'blind');
     assert.equal(log.scenarioId, spec.id);
     assert.equal(log.calibration.calibrationMethod, 'positive_response');
     const events = log.timeline.filter(t => t.action === 'COMPLETE_STIMULATION').map(t => t.detail);

@@ -38,6 +38,7 @@ const DEFICIT_LESSONS = {
 const DEFICIT_RELATED_OVERRIDES = {
   anomia: ['IFOF', 'AF', 'ILF', 'UF'],
   'semantic paraphasia': ['EMC'],
+  'pure alexia': ['VOF'],
 };
 const TRACT_SEARCH_TERMS = {
   AF: ['Broca', 'aphasia', 'afasia', 'fasciculo arqueado'],
@@ -71,7 +72,7 @@ const PRACTICE_SEARCH_TERMS = {
   drills: ['90 sec puzzles', 'surgical puzzles'],
   'case-conference': ['cases', 'glioma case'],
   mips: ['minimally invasive parafascicular surgery', 'corridors'],
-  connections: ['connections graph', 'quoted graph'],
+  connections: ['connections graph', 'published studies'],
 };
 const PARCEL_ALIAS_CODES = new Set(['4', '3b', '44', '45', '6ma', 'SFL', 'A1', 'PSL', 'PGi', 'PGs', 'V1', 'FFC', 'H']);
 
@@ -135,7 +136,7 @@ function deficitHits(tracts) {
   // quotation. These are study destinations, not a diagnostic classifier.
   for(const [term,id] of Object.entries({
     'SMA syndrome':'FAT', 'phonemic paraphasia':'AF', 'cerebellar mutism':'DRTT',
-    'amnesia':'F', 'abulia':'TR_A', 'apathy':'C_FP',
+    'pure alexia':'ILF', 'speech arrest':'AF', 'anomia':'IFOF', 'amnesia':'F', 'abulia':'TR_A', 'apathy':'C_FP',
   })){
     const tract=tracts.find(t=>t.id===id);
     if(tract&&!groups.has(normalizeQuickSearch(term))) add(term,tract,[id],false);

@@ -26,14 +26,14 @@ test('tract projection covers exactly the glossary families and the installed bu
 test('projection keeps authored statements, broad family subjects and protocol laterality', () => {
   const ifof = byId('IFOF');
   const row = CONNECTION_ROWS.find(row => row[0] === 'IFOF' && row[3] === 'semantic paraphasia');
-  assert(ifof.deficits.some(note => note.quote === row[5] && note.section === row[6]));
-  assert(ifof.models.some(note => note.subject === 'Duffau'));
+  assert(ifof.deficits.some(note => note.quote === row[5] && note.section === row[6] && note.pmid === row[8]));
+  assert(ifof.models.some(note => note.subject === 'Mandonnet and colleagues'));
   assert(ifof.lessons.some(lesson => lesson.id === 'ventral-stream'));
   assert.deepEqual(ifof.protocols.map(protocol => protocol.hemi), ['L', 'R']);
   assert(ifof.protocols[0].mappingTasks.every(task => task.name && task.timing));
   assert(byId('F').protocols[0].blindSpot);
   assert(byId('ILF').protocols.some(protocol => protocol.families.includes('VOF')));
-  assert(byId('C_FPH').deficits.some(note => note.subject === 'cingulum'));
+  assert(byId('C_FPH').functions.some(note => note.subject === 'cingulum'));
   assert(byId('SLF2').deficits.some(note => note.subject === 'SLF-2'));
   assert(!byId('SLF1').deficits.some(note => note.subject === 'SLF-2'));
   const lesion = CLAIM_PROVENANCE.find(row => row[0] === "Meyer's loop" && row[4].length);
@@ -70,8 +70,16 @@ test('tract export has clean routes, anatomical plates, no executable scripts an
     assert.deepEqual(params.get('tracts').split(','), tract.bundleIds);
   }
   assert.match(pages.get('tracts/ifof.html'), /href="\/testing\?target=ifof-left#lookupSection"/);
-  assert.match(pages.get('tracts/ar.html'), /<meta name="robots" content="noindex">/);
+  for (const tract of tracts) {
+    const html = pages.get('tracts/' + tract.slug + '.html');
+    assert.match(html, /https:\/\/pubmed\.ncbi\.nlm\.nih\.gov\/\d+\//, tract.id);
+    assert.doesNotMatch(html, /<meta name="robots" content="noindex">/, tract.id);
+  }
+  const empty = {...byId('AR'), id: 'UNPUBLISHED', slug:'unpublished', protocols: [], deficits: [], functions: [], monitoring: [], models: [], connections: []};
+  const fallback = generateTractPages({tracts:[empty], headerSourceHTML:read('atlas-sources.html'), footerSourceHTML:read('case-conference.html')});
+  assert.match(fallback.get('tracts/unpublished.html'), /<meta name="robots" content="noindex">/);
+  assert.match(fallback.get('tracts/unpublished.html'), /No published clinical summary/);
   for (const slug of ['emc', 'ac', 'ar']) assert.match(pages.get(`tracts/${slug}.html`), /Atlas sample note:/);
   assert.match(pages.get('tracts/ifof.html'), /href="\/testing\?target=ifof-right#lookupSection"/);
-  assert.match(pages.get('tracts/cnviii.html'), /No quoted teaching-series evidence in current draft/);
+  assert.match(pages.get('tracts/cnviii.html'), /BAEPs[\s\S]*35772894/);
 });

@@ -1,4 +1,4 @@
-import { renderReviewRows } from './drills/drills_review.js';
+import { appendEvidence, renderReviewRows } from './drills/drills_review.js';
 import { mountDrillsViewport } from './drills/drills_viewport.js';
 import { SURGICAL_PUZZLES } from './drills/drills_data.js';
 import {
@@ -8,8 +8,6 @@ import {
 import { renderQrSvgMarkup } from './drills/drills_qr.js';
 import { puzzleCountdown } from './drills/drills_timer.js';
 import { DULIP_TASKS } from './sim/sim_dulip.js';
-import { buildTractSpatialIndex } from './sim/sim_spatial.js';
-
 const TASK_LABELS = new Map(DULIP_TASKS.map((t) => [t.id, t.shortName || t.name]));
 
 const byId = (id) => document.getElementById(id);
@@ -17,18 +15,17 @@ const ui = {
   prompt: byId('promptPanel'), reveal: byId('revealPanel'), benchmark: byId('benchmarkPanel'),
   switcher: byId('puzzleSwitch'), mode: byId('benchmarkModeBtn'), level: byId('trainingLevelSelect'),
   title: byId('promptTitle'), kicker: byId('promptKicker'), timer: byId('promptTimer'), stem: byId('promptStem'),
-  task: byId('promptTask'), ecog: byId('promptEcog'), eor: byId('promptEor'), utterance: byId('promptUtterance'),
+  task: byId('promptTask'), ecog: byId('promptEcog'), utterance: byId('promptUtterance'),
   choices: byId('choiceList'), ask: byId('promptAsk'), stageTitle: byId('drillsStageTitle'),
   ecogChip: byId('drillsEcogChip'), legend: byId('drillsLegend'), status: byId('drillsViewStatus'),
   statusText: byId('drillsViewStatusText'), retry: byId('drillsRetryBtn'), reset: byId('drillsResetView'),
-  revealTitle: byId('revealTitle'), verdict: byId('revealVerdict'), shift: byId('revealShift'), you: byId('scoreYou'), oracle: byId('scoreOracle'),
-  atlas: byId('scoreAtlas'), youBar: byId('scoreYouBar'), oracleBar: byId('scoreOracleBar'), atlasBar: byId('scoreAtlasBar'),
-  scoreNote: byId('scoreNote'), day7: byId('day7Text'), month6: byId('month6Text'), reason: byId('choiceReason'),
-  tractLink: byId('tractLink'), evidence: byId('evidenceLink'), geometry: byId('geometryPanel'),
+  revealTitle: byId('revealTitle'), verdict: byId('revealVerdict'), shift: byId('revealShift'),
+  reason: byId('choiceReason'),
+  tractLink: byId('tractLink'), evidence: byId('studyEvidence'), geometry: byId('geometryPanel'),
   sculpt: byId('sculptDepthRange'), sculptValue: byId('sculptDepthValue'),
   sculptRisk: byId('sculptRisk'), sculptThreatened: byId('sculptThreatened'), takeaway: byId('takeaway'),
-  next: byId('nextPuzzleBtn'), benchmarkMean: byId('benchmarkMean'), benchYou: byId('benchYou'),
-  benchYouBar: byId('benchYouBar'), benchRows: byId('benchmarkRows'), export: byId('exportBenchmarkBtn'),
+  next: byId('nextPuzzleBtn'), benchmarkMean: byId('benchmarkMean'),
+  benchRows: byId('benchmarkRows'), export: byId('exportBenchmarkBtn'),
   restart: byId('restartBenchmarkBtn'), announce: byId('drillsAnnounce'), dialog: byId('qrDialog'),
   qrHost: byId('qrSvgHost'), qrUrl: byId('qrUrlText'), qrOpen: byId('openQrBtn'), qrClose: byId('closeQrBtn'),
   qrCopy: byId('copyQrLinkBtn'), qrCopyStatus: byId('qrCopyStatus'),
@@ -42,12 +39,11 @@ let state = createDrillsState({
   trainingLevel: 'unprovided',
 });
 let viewport = null;
-let spatialIndex = null;
 let qrUrl = '';
 let mountAttempt = 0;
 
 function transition(action) {
-  const result = drillsTransition(state, action, spatialIndex);
+  const result = drillsTransition(state, action);
   if (!result.event.ok) {
     ui.announce.textContent = `Action unavailable: ${result.event.reason.replaceAll('_', ' ')}.`;
     return result.event;
@@ -55,10 +51,6 @@ function transition(action) {
   state = result.state;
   render(result.event);
   return result.event;
-}
-
-function setMeter(meter, value) {
-  meter.setAttribute('width', String(Math.max(0, Math.min(1, Number(value) || 0)) * 100));
 }
 
 function setOutput(output, value) {
@@ -73,7 +65,7 @@ function renderChoices(puzzle) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'drills-choice';
-    button.disabled = !viewport || !spatialIndex;
+    button.disabled = !viewport;
     button.dataset.choice = choice.id;
     button.setAttribute('aria-keyshortcuts', String(index + 1));
     const key = document.createElement('span');
@@ -119,7 +111,7 @@ function tickTimer() {
 setInterval(tickTimer, 250);
 
 function renderPrompt(puzzle) {
-  const ready = Boolean(viewport && spatialIndex);
+  const ready = Boolean(viewport);
   const key = `${state.mode}:${state.puzzleIndex}`;
   if (!ready || key !== promptKey) {
     promptKey = ready ? key : null;
@@ -133,14 +125,13 @@ function renderPrompt(puzzle) {
   ui.title.textContent = state.mode === 'benchmark' ? puzzle.corridor : puzzle.title;
   ui.stem.textContent = puzzle.clinicalPrompt;
   ui.task.textContent = TASK_LABELS.get(puzzle.activeTask) ?? puzzle.activeTask;
-  ui.ecog.textContent = puzzle.ecogState === 'AFTERDISCHARGE' ? '3 Hz afterdischarge' : 'No afterdischarge';
-  ui.eor.textContent = `${puzzle.eorStartPct}%`;
-  ui.utterance.textContent = `Patient: “${puzzle.patientUtterance}”`;
+  ui.ecog.textContent = puzzle.ecogState === 'AFTERDISCHARGE' ? 'Afterdischarge' : 'No afterdischarge';
+  ui.utterance.textContent = `Fictional patient · “${puzzle.patientUtterance}”`;
   ui.ask.textContent = state.mode === 'benchmark'
     ? 'Choose a response. Review follows all six decisions.'
     : 'Choose your next move or press 1–4.';
   renderChoices(puzzle);
-  ui.stageTitle.textContent = `${puzzle.corridor} · ${puzzle.eorStartPct}% EoR`;
+  ui.stageTitle.textContent = puzzle.corridor;
   ui.ecogChip.hidden = puzzle.ecogState !== 'AFTERDISCHARGE';
   ui.ecogChip.textContent = puzzle.ecogState === 'AFTERDISCHARGE' ? 'ECoG · AFTERDISCHARGE' : '';
   ui.ecogChip.dataset.state = puzzle.ecogState;
@@ -157,55 +148,28 @@ function renderReveal(puzzle) {
   ui.reason.textContent = choice.teachingTakeaway;
   ui.tractLink.href = `/tracts/${puzzle.tractPage}`;
   ui.tractLink.textContent = `Explore ${puzzle.tractPage.toUpperCase()} anatomy ↗`;
-  ui.evidence.href = `https://pubmed.ncbi.nlm.nih.gov/${puzzle.sourcePmid}/`;
-  ui.evidence.textContent = `${puzzle.sourceLabel} · PubMed ↗`;
-  ui.reveal.querySelector('details').open = false;
-  const primaryTract = puzzle.keyTracts[0];
-  const shiftMm = evaluation.tractShifts[primaryTract]?.magnitudeMm ?? Math.hypot(...puzzle.atlasShiftMm);
-  ui.shift.textContent = `Modeled ${primaryTract} offset from the group atlas · ${shiftMm.toFixed(1)} mm. Synthetic teaching shift, not a patient-specific measurement.`;
-  setOutput(ui.you, evaluation.normalizedScore.toFixed(2));
-  setOutput(ui.oracle, '1.00');
-  setOutput(ui.atlas, '0.00');
-  setMeter(ui.youBar, evaluation.normalizedScore);
-  setMeter(ui.oracleBar, 1);
-  setMeter(ui.atlasBar, 0);
-  ui.scoreNote.textContent = 'Scores use fictional assumptions about resection and recovery. The preferred response scores 1.00 and the atlas-only reference scores 0.00. This exercise cannot assess clinical competence.';
-  ui.day7.textContent = choice.day7Outcome;
-  ui.month6.textContent = choice.month6Outcome;
+  ui.evidence.replaceChildren();
+  appendEvidence(ui.evidence, puzzle, true);
+  ui.shift.textContent = 'HCP1065 group atlas with a fictional cavity and probe.';
   ui.sculpt.value = String(state.sculptDepthMm);
-  if (viewport) viewport.setRevealed(true, evaluation);
+  if (viewport) viewport.setRevealed(true);
   updateSculptor(puzzle);
   ui.legend.hidden = false;
 }
 
-/** Geometric readout measured from the drawn sphere's wall, never from its centre (QA 2026-12-07). */
-function describeProximity(t, radiusMm) {
-  const wall = Math.round((t.minDistanceMm - radiusMm) * 10) / 10;
-  if (wall <= 0) return `${t.tractId} streamlines reach ${Math.abs(wall).toFixed(1)} mm inside the drawn sphere`;
-  return `${t.tractId} streamlines ${wall.toFixed(1)} mm outside the drawn sphere wall`;
-}
-
-function updateSculptor(puzzle, result = evaluateSculptedDepth(puzzle, Number(ui.sculpt.value), spatialIndex)) {
-  setOutput(ui.sculptValue, `${result.extraDepthMm > 0 ? '+' : ''}${result.extraDepthMm} mm`);
-  const view = viewport.setSculptDepthMm(result.extraDepthMm);
-  const nearby = view.threatenedTracts;
-  const radius = view.cavityRadiusMm;
-  const intersections = nearby.filter(t => t.minDistanceMm <= radius);
-  ui.sculptRisk.textContent = `Sphere radius ${radius.toFixed(1)} mm · ${intersections.length} displayed bundle${intersections.length === 1 ? '' : 's'} intersected`;
-  ui.sculptRisk.dataset.level = intersections.length ? 'critical' : nearby.length ? 'caution' : 'neutral';
-  ui.sculptThreatened.textContent = nearby.length
-    ? nearby.map(t => describeProximity(t, radius)).join('. ') + '.'
-    : 'No displayed bundle near the sphere wall.';
+function updateSculptor(puzzle, result = evaluateSculptedDepth(puzzle, Number(ui.sculpt.value))) {
+  const size = result.extraDepthMm > 0 ? 'Larger' : result.extraDepthMm < 0 ? 'Smaller' : 'Initial';
+  setOutput(ui.sculptValue, size);
+  ui.sculpt.setAttribute('aria-valuetext', size);
+  const {intersections} = viewport.setSculptDepthMm(result.extraDepthMm);
+  ui.sculptRisk.textContent = intersections.length ? 'Atlas bundles overlapping the sphere' : 'No overlap with the displayed bundles';
+  ui.sculptThreatened.textContent = intersections.map(t => t.tractId).join(' · ');
 }
 
 function renderBenchmark() {
   const summary = summarizeBenchmark(state);
-  const matches = summary.perPuzzle.filter(row => row.isOptimal).length;
   byId('reviewKicker').textContent = state.mode === 'benchmark' ? 'Blind benchmark' : 'Practice review';
-  ui.benchmarkMean.textContent = `You chose the preferred response in ${matches} of ${summary.completedCount} decisions. Open a case to compare your reasoning.`;
-  setOutput(ui.benchYou, summary.meanNormalizedScore.toFixed(2));
-  setMeter(ui.benchYouBar, summary.meanNormalizedScore);
-  ui.benchmark.querySelector('details.drills-details').open = false;
+  ui.benchmarkMean.textContent = 'Fictional cases · Compare each choice with the teaching response and the published findings.';
   renderReviewRows(ui.benchRows, summary, state.seed);
   ui.announce.textContent = ui.benchmarkMean.textContent;
 }
@@ -256,7 +220,7 @@ function render(event = null) {
 }
 
 function choose(choiceId) {
-  if (!viewport || !spatialIndex) {
+  if (!viewport) {
     ui.announce.textContent = 'The 3D atlas is still loading. Choices will unlock when it is ready.';
     return { ok: false, reason: 'viewport_not_ready' };
   }
@@ -327,7 +291,7 @@ if (loopbackHost()) {
     choose,
     sculpt: (mm) => {
       ui.sculpt.value = String(mm);
-      const result = drillsTransition(state, { type: 'SET_SCULPT', mm }, spatialIndex);
+      const result = drillsTransition(state, { type: 'SET_SCULPT', mm });
       if (result.event.ok) {
         state = result.state;
         updateSculptor(SURGICAL_PUZZLES[state.puzzleIndex], result.event.sculpt);
@@ -338,7 +302,7 @@ if (loopbackHost()) {
     startBenchmark,
     viewportDebug: () => {
       const debug = viewport?.getDebugState() ?? { ready: false };
-      return { ...debug, visiblePatientTracts: debug.patientVisible ? debug.tractIds : [] };
+      return { ...debug, visibleAtlasTracts: debug.atlasVisible ? debug.tractIds : [] };
     },
   };
 }
@@ -358,7 +322,7 @@ ui.next.addEventListener('click', () => {
 });
 ui.sculpt.addEventListener('input', () => {
   const puzzle = SURGICAL_PUZZLES[state.puzzleIndex];
-  const result = drillsTransition(state, { type: 'SET_SCULPT', mm: Number(ui.sculpt.value) }, spatialIndex);
+  const result = drillsTransition(state, { type: 'SET_SCULPT', mm: Number(ui.sculpt.value) });
   if (result.event.ok) {
     state = result.state;
     updateSculptor(puzzle, result.event.sculpt);
@@ -382,7 +346,7 @@ ui.export.addEventListener('click', () => {
 ui.reset.addEventListener('click', () => viewport?.resetCamera());
 ui.retry.addEventListener('click', mountViewport);
 window.addEventListener('keydown', (event) => {
-  if (!viewport || !spatialIndex || ui.dialog.open || state.phase !== 'prompt' || event.repeat || event.altKey || event.ctrlKey || event.metaKey || !/^[1-4]$/.test(event.key)) return;
+  if (!viewport || ui.dialog.open || state.phase !== 'prompt' || event.repeat || event.altKey || event.ctrlKey || event.metaKey || !/^[1-4]$/.test(event.key)) return;
   const target = event.target;
   const inChoice = target.closest?.('#choiceList');
   if (!inChoice && target.closest?.('button,input,select,textarea,[contenteditable="true"]')) return;
@@ -405,9 +369,6 @@ function mountViewport() {
   }).then((controller) => {
     if (attempt !== mountAttempt) { controller.dispose(); return; }
     viewport = controller;
-    const data = viewport.getTractData();
-    const ids = new Set(SURGICAL_PUZZLES.flatMap((p) => [...p.keyTracts, p.sculptor.tractId]));
-    spatialIndex = buildTractSpatialIndex(data.tractsJson, data.tractsBinBuffer, ids);
     ui.status.hidden = true;
     render();
     if (loopbackHost()) window.__drillsTest.ready = true;

@@ -6,7 +6,7 @@ export const TESTING_SOURCES = Object.freeze({
     title: 'De Witte E et al., 2015 · The Dutch Linguistic Intraoperative Protocol (DuLIP)',
     url: 'https://doi.org/10.1016/j.bandl.2014.10.011',
     evidenceClass: 'functional_measurement',
-    scope: 'Standardized on 250 native Dutch-speaking healthy adults (cutoffs at 7th percentile = -1.5 SD clinical and 2nd percentile = -2.0 SD pathological, age 18-54 vs >55 and education ≤ 12 vs >12 y). Norms are Dutch-only; task taxonomy, 4-second DES vs resection-monitoring split, and caveats transfer.',
+    scope: 'DuLIP was standardized in 250 healthy Dutch-speaking adults. Its timed items had a four-second response window. The published norms apply to the Dutch tests, not these English examples.',
   }),
   dewitt2012: Object.freeze({
     id: 'dewitt2012',
@@ -20,7 +20,7 @@ export const TESTING_SOURCES = Object.freeze({
     title: 'Sanai N et al., 2008 · Functional outcome after language mapping for glioma resection',
     url: 'https://pubmed.ncbi.nlm.nih.gov/18172171/',
     evidenceClass: 'association',
-    scope: 'Broad negative language mapping series reporting 1.6% permanent language deficit at 6 months. Negative mapping requires adequate current, normothermia, and cooperative task baseline.',
+    scope: 'In a series of awake language mapping procedures, 4 of 243 patients alive at six months had persistent language deficits. The cohort rate cannot predict an individual outcome.',
   }),
   seidel2013: Object.freeze({
     id: 'seidel2013',
@@ -34,7 +34,7 @@ export const TESTING_SOURCES = Object.freeze({
     title: 'Macdonald DB et al., 2013 · ASNM position statement on intraoperative MEP monitoring',
     url: 'https://pubmed.ncbi.nlm.nih.gov/24055297/',
     evidenceClass: 'conceptual_model',
-    scope: 'Consensus statement: MEP disappearance is the hard sign; sustained amplitude drop is graded and context-dependent. Anesthetic, hemodynamic, thermal, and hardware mimics must be triaged.',
+    scope: 'The ASNM considers loss of muscle MEPs a major warning. In supratentorial monitoring, an amplitude reduction greater than 50% may also qualify given a sufficiently stable baseline and exclusion of confounders.',
   }),
   aboelnour2024: Object.freeze({
     id: 'aboelnour2024',
@@ -143,7 +143,7 @@ export const TESTING_SOURCES = Object.freeze({
   }),
   vangeemen2013: Object.freeze({
     id: 'vangeemen2013',
-    title: 'Van Geemen K et al., 2013 · Limited plastic potential of left ventral premotor cortex in speech articulation',
+    title: 'van Geemen K et al., 2014 · Limited plastic potential of left ventral premotor cortex in speech articulation',
     url: 'https://doi.org/10.1002/hbm.22275',
     evidenceClass: 'functional_measurement',
     scope: 'Stimulation and outcome series showing low plastic reorganization potential of left ventral premotor cortex compared with surrounding association cortex.',
@@ -157,7 +157,7 @@ export const TESTING_SOURCES = Object.freeze({
   }),
   duffau2013: Object.freeze({
     id: 'duffau2013',
-    title: 'Duffau H, 2013 · Plastic potential of adult cortex vs limited white matter plasticity',
+    title: 'Duffau H, 2014 · Plastic potential of adult cortex vs limited white matter plasticity',
     url: 'https://doi.org/10.1016/j.cortex.2013.08.005',
     evidenceClass: 'conceptual_model',
     scope: 'Synthesis contrasting cortical reorganization with minimal subcortical white matter plasticity; motivates subcortical functional boundaries.',
@@ -251,7 +251,7 @@ export const TESTING_SOURCES = Object.freeze({
     title: 'Posterior ILF and reading during left occipitotemporal surgery',
     url: 'https://pubmed.ncbi.nlm.nih.gov/25684729/',
     evidenceClass: 'association',
-    scope: 'In seven patients, posterior ILF resection was associated with lasting reading impairment. This study does not isolate the VOF.',
+    scope: 'A surgical series associated posterior ILF resection with lasting reading impairment. This study does not isolate the VOF.',
   }),
   ilfMapping: Object.freeze({
     id: 'ilfMapping',

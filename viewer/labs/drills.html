@@ -4,7 +4,7 @@
 <meta name="author" content="Dr. Erion de Andrade">
 <meta name="description" content="Six fictional mid-operation decisions on reference HCP1065 white matter. Educational draft, not a clinical tool.">
 <link rel="canonical" href="https://hodosatlas.com/labs/drills">
-<meta property="og:type" content="website"><meta property="og:site_name" content="Hodos"><meta property="og:title" content="90-Second Puzzles · Hodos"><meta property="og:description" content="Six fictional mid-operation decisions on group HCP1065 anatomy and a synthetic shifted-tract model."><meta property="og:url" content="https://hodosatlas.com/labs/drills"><meta property="og:image" content="https://hodosatlas.com/brand/og/testing.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Hodos surgical puzzle: a resection cavity over a 3D reference brain with white matter bundles.">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Hodos"><meta property="og:title" content="90-Second Puzzles · Hodos"><meta property="og:description" content="Six fictional mid-operation decisions on group HCP1065 anatomy with published evidence."><meta property="og:url" content="https://hodosatlas.com/labs/drills"><meta property="og:image" content="https://hodosatlas.com/brand/og/testing.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Hodos surgical puzzle: a resection cavity over a 3D reference brain with white matter bundles.">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="90-Second Puzzles · Hodos"><meta name="twitter:description" content="Six fictional mid-operation decisions on group HCP1065 anatomy."><meta name="twitter:image" content="https://hodosatlas.com/brand/og/testing.jpg">
 <meta name="theme-color" content="#1E2227"><link rel="icon" href="./favicon.ico" sizes="32x32"><link rel="icon" href="./brand/hodos-favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="./apple-touch-icon.png"><link rel="manifest" href="./site.webmanifest">
 <link rel="preload" as="font" type="font/woff2" href="./vendor/fonts/archivo-latin.woff2" crossorigin>
@@ -28,7 +28,7 @@
 <button type="button" id="drillsResetView" class="drills-btn drills-reset">Reset view</button>
 <p class="drills-stage-hint">Drag to orbit<span> · Ctrl or Cmd with scroll zooms</span></p>
 <div id="drillsViewStatus" class="drills-status" role="status" aria-live="polite"><span id="drillsViewStatusText">Loading HCP S1200 cortex and HCP1065 tractography…</span><button type="button" id="drillsRetryBtn" class="drills-btn" hidden>Retry 3D scene</button></div>
-<ul id="drillsLegend" class="drills-legend" aria-label="Tract legend" hidden><li data-k="prior">Group atlas</li><li data-k="patient">Shifted model</li><li data-k="threat">Near the sphere</li></ul>
+<ul id="drillsLegend" class="drills-legend" aria-label="Tract legend" hidden><li data-k="atlas">Group atlas</li><li data-k="threat">Inside the sphere</li></ul>
 </section>
 <aside class="drills-drawer" id="drillsDrawer" aria-label="Clinical decision">
 <section id="promptPanel" class="drills-panel" aria-labelledby="promptTitle">
@@ -36,7 +36,7 @@
 <p class="drills-kicker-row"><span id="promptKicker" class="drills-kicker"></span><span id="promptTimer" class="drills-timer" role="timer" aria-label="Time left">1:30</span></p>
 <h1 id="promptTitle" class="drills-title" tabindex="-1"></h1>
 <p id="promptStem" class="drills-stem"></p>
-<dl class="drills-facts"><div><dt>Task</dt><dd id="promptTask"></dd></div><div><dt>ECoG</dt><dd id="promptEcog"></dd></div><div><dt>EoR so far</dt><dd id="promptEor"></dd></div></dl>
+<dl class="drills-facts"><div><dt>Task</dt><dd id="promptTask"></dd></div><div><dt>ECoG</dt><dd id="promptEcog"></dd></div></dl>
 <blockquote id="promptUtterance" class="drills-utterance"></blockquote>
 </div>
 <div class="drills-answers">
@@ -45,29 +45,20 @@
 </div>
 </section>
 <section id="revealPanel" class="drills-panel" aria-labelledby="revealTitle" hidden>
-<p class="drills-kicker" id="revealKicker">Decision made</p>
+<p class="drills-kicker" id="revealKicker">Fictional case · Teaching discussion</p>
 <h2 id="revealTitle" class="drills-title" tabindex="-1">Reveal</h2>
 <p id="revealVerdict" class="drills-stem"></p>
 <p id="takeaway" class="drills-takeaway"></p>
 <p id="choiceReason" class="drills-stem"></p>
-<nav class="drills-reading" aria-label="Related reading"><a id="tractLink" target="_blank" rel="noopener noreferrer"></a><a id="evidenceLink" target="_blank" rel="noopener noreferrer"></a></nav>
-<details class="drills-details"><summary>How the exercise is scored</summary>
-<div class="drills-score" aria-label="Teaching score">
-<div class="drills-score-row" data-who="you"><span>Your choice</span><span class="drills-bar-track"><svg aria-hidden="true" viewBox="0 0 100 6" preserveAspectRatio="none"><rect id="scoreYouBar" x="0" y="0" width="0" height="6"></rect></svg></span><output id="scoreYou">0.00</output></div>
-<div class="drills-score-row" data-who="oracle"><span>Preferred</span><span class="drills-bar-track"><svg aria-hidden="true" viewBox="0 0 100 6" preserveAspectRatio="none"><rect id="scoreOracleBar" x="0" y="0" width="100" height="6"></rect></svg></span><output id="scoreOracle">1.00</output></div>
-<div class="drills-score-row" data-who="atlas"><span>Atlas only</span><span class="drills-bar-track"><svg aria-hidden="true" viewBox="0 0 100 6" preserveAspectRatio="none"><rect id="scoreAtlasBar" x="0" y="0" width="0" height="6"></rect></svg></span><output id="scoreAtlas">0.00</output></div>
-</div>
-<p id="scoreNote" class="drills-note"></p>
-</details>
-<h3 class="drills-sub">One fictional follow-up for your choice</h3>
-<div class="drills-outcome"><div><h4>Day 7</h4><p id="day7Text"></p></div><div><h4>Month 6</h4><p id="month6Text"></p></div></div>
-<p class="drills-note">This example illustrates a possible course. It cannot predict recovery.</p>
+<nav class="drills-reading" aria-label="Related reading"><a id="tractLink" target="_blank" rel="noopener noreferrer"></a></nav>
+<h3 class="drills-sub">Published evidence and limits</h3>
+<div id="studyEvidence"></div>
 </section>
 <section class="drills-panel" id="geometryPanel" aria-labelledby="geometryTitle" hidden>
 <h3 class="drills-sub" id="geometryTitle">Explore the cavity in 3D</h3>
 <p id="revealShift" class="drills-note"></p>
 <div class="drills-sculptor">
-<label for="sculptDepthRange">Radius change <output id="sculptDepthValue" for="sculptDepthRange">0 mm</output></label>
+<label for="sculptDepthRange">Radius change <output id="sculptDepthValue" for="sculptDepthRange">Initial</output></label>
 <input id="sculptDepthRange" type="range" min="-5" max="10" step="0.5" value="0">
 <div class="drills-sculpt-scale" aria-hidden="true"><span>Smaller</span><span>Larger</span></div>
 <p id="sculptRisk" class="drills-risk" aria-live="polite"></p>
@@ -81,16 +72,7 @@
 <h2 id="benchmarkTitle" class="drills-title" tabindex="-1">Six-puzzle summary</h2>
 <p id="benchmarkMean" class="drills-stem"></p>
 <ol id="benchmarkRows" class="drills-bench-rows"></ol>
-<details class="drills-details"><summary>How the exercise is scored</summary>
-<p class="drills-note">Scores use fictional assumptions about resection and recovery. The 0.76 comparator is an assigned reference, without clinical validation.</p>
-<div class="drills-score" aria-label="Benchmark references">
-<div class="drills-score-row" data-who="you"><span>You</span><span class="drills-bar-track"><svg aria-hidden="true" viewBox="0 0 100 6" preserveAspectRatio="none"><rect id="benchYouBar" x="0" y="0" width="0" height="6"></rect></svg></span><output id="benchYou">0.00</output></div>
-<div class="drills-score-row" data-who="info"><span>Reference</span><span class="drills-bar-track"><svg aria-hidden="true" viewBox="0 0 100 6" preserveAspectRatio="none"><rect id="benchInfoBar" x="0" y="0" width="76" height="6"></rect></svg></span><output id="benchInfo">0.76</output></div>
-<div class="drills-score-row" data-who="oracle"><span>Preferred</span><span class="drills-bar-track"><svg aria-hidden="true" viewBox="0 0 100 6" preserveAspectRatio="none"><rect id="benchOracleBar" x="0" y="0" width="100" height="6"></rect></svg></span><output id="benchOracle">1.00</output></div>
-<div class="drills-score-row" data-who="atlas"><span>Atlas only</span><span class="drills-bar-track"><svg aria-hidden="true" viewBox="0 0 100 6" preserveAspectRatio="none"><rect id="benchAtlasBar" x="0" y="0" width="0" height="6"></rect></svg></span><output id="benchAtlas">0.00</output></div>
-</div>
-</details>
-<div class="drills-nav"><button type="button" id="restartBenchmarkBtn" class="drills-btn drills-btn-primary">Restart</button><button type="button" id="exportBenchmarkBtn" class="drills-btn">Export benchmark JSON</button></div>
+<div class="drills-nav"><button type="button" id="restartBenchmarkBtn" class="drills-btn drills-btn-primary">Restart</button><button type="button" id="exportBenchmarkBtn" class="drills-btn">Export review JSON</button></div>
 </section>
 <footer class="source-footer">
   <div class="foot-brand">

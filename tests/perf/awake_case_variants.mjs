@@ -34,13 +34,15 @@ async function run(viewport, name) {
     await pick('redo');
     await page.locator('#preopTitle', { hasText: /Redo/ }).waitFor();
     assert.match(await text('caseVignette'), /second operation/);
-    assert.match(await text('caseVignette'), /Baseline deficit: errors on about 20% of/);
+    assert.match(await text('caseVignette'), /Baseline deficit: occasional errors/);
+    assert.doesNotMatch(await text('caseVignette'), /%|year-old/);
     await page.screenshot({ path: out + '/' + name + '-redo-preop.png' });
 
     await pick('hgg');
     await page.locator('#preopTitle', { hasText: /High-Grade/ }).waitFor();
     assert.match(await text('caseVignette'), /^Fictional teaching case.*necrotic core/s);
-    assert.match(await text('caseVignette'), /Baseline deficit: errors on about 15% of/);
+    assert.match(await text('caseVignette'), /Baseline deficit: occasional errors/);
+    assert.doesNotMatch(await text('caseVignette'), /%|year-old/);
     await page.screenshot({ path: out + '/' + name + '-hgg-preop.png' });
 
     await page.locator('#scenarioSelect').selectOption('right-parietal');

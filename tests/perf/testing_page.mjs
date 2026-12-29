@@ -96,7 +96,15 @@ try {
     assert(await section.locator('.section-head').isVisible(), id);
     await section.locator('summary').click();
   }
+  for (const selector of ['#comparisonBody tr', '#tasksGrid .task-list li', '#modalitiesGrid .modality-card']) {
+    const items = page.locator(selector);
+    assert(await items.count(), selector);
+    assert.equal(await items.evaluateAll(rows => rows.every(row => row.querySelector('a[href^="https://"]'))), true, selector);
+  }
+  assert.match(await page.locator('#drillTitle').innerText(), /fictional/i);
   const drill = page.locator('[data-drill="drill-sma-fat-mep"]');
+  await drill.locator('[data-option="b"]').click();
+  assert.match(await drill.locator('.drill-answer').innerText(), /TES-MEPs test/);
   await drill.locator('[data-option="a"]').click();
   assert.equal(
     await page.evaluate(() => document.activeElement?.dataset?.option),
@@ -185,6 +193,8 @@ try {
   await page.locator('#testingSheetDialog[open]').waitFor({state: 'visible'});
   assert.match(await page.locator('#testingSheetDialog [data-sheet-watermark]').innerText(), /Group reference.*Educational draft/);
   assert.equal(await page.locator('#testingSheetDialog input').count(), 0, 'Testing Sheet has zero PHI input fields');
+  assert.match(await page.locator('#testingSheetDialog .sheet-table').innerText(), /Refs\. \d+/);
+  assert(await page.locator('#testingSheetDialog .sheet-sources a[href^="https://"]').count());
   await page.locator('#testingSheetDialog').screenshot({path: `${out}/testing-sheet-dialog.png`});
   await page.locator('#testingSheetDialog [data-sheet-close]').click();
 

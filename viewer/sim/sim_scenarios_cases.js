@@ -22,12 +22,11 @@ export const CANONICAL_CASE_SPECS = [
       'repetition_phonological',
     ],
     clinical_vignette:
-      'Fictional teaching case: 34-year-old right-handed architect presenting with focal impaired-awareness seizures and a presumed low-grade glioma (non-enhancing T2-hyperintense lesion) expanding the left anterior-superior insula and frontal operculum. High cortical excitability near ventral premotor cortex requires strict ECoG surveillance.',
+      'Fictional teaching case. Presumed low-grade glioma. An architect presents with focal seizures and a left insular and opercular lesion.',
     learning_objectives: [
-      'Identify cortical speech arrest over ventral premotor cortex (SLF III) and pars opercularis (FAT) with 60 Hz bipolar Penfield DES (LF-DES, contrasted with 250–500 Hz HF train-of-5).',
-      'Switch from automatic counting / object naming to non-verbal semantic association (PPTT) when approaching the deep limen insulae IFOF boundary.',
-      'Recognize ECoG afterdischarges early and apply Cold Ringer\'s irrigation before stimulating again to prevent a focal motor-speech seizure.',
-      'Use HF mapping to estimate CST proximity at the posterior-medial margin. What does a stable dMEP leave unresolved?',
+      'Compare counting, picture naming and nonverbal semantic association.',
+      'Which changes recur at the same site?',
+      'Compare the scripted motor response with the strip trace.',
     ],
     tumorCenter: [-38, 0, 8],
     tumorRadiusMm: 12,
@@ -123,7 +122,6 @@ export const CANONICAL_CASE_SPECS = [
     },
     patient_profile: {
       name: 'Lucas M.',
-      age: 34,
       handedness: 'right',
       baselineLatencyMs: 680,
       fatigueRate: 0.014,
@@ -152,12 +150,11 @@ export const CANONICAL_CASE_SPECS = [
     ],
     visual_field_target_quadrant: 'lower_left',
     clinical_vignette:
-      'Fictional teaching case: 47-year-old right-handed commercial pilot with subtle left-sided visual inattention and a presumed low-grade glioma (non-enhancing T2-hyperintense lesion) in the right inferior-superior parietal lobule. A naming response alone tells you little about spatial attention. Compare line bisection with movement during naming.',
+      'Fictional teaching case. Presumed low-grade glioma. A pilot has a right parietal lesion and reports missing objects on the left.',
     learning_objectives: [
-      'Test spatial attention with line bisection. During the double task, observe both naming and movement.',
-      'Compare line bisection during 60 Hz bipolar DES with baseline. Look for repeatable shifts to either side.',
-      'Monitor deep inferior-posterior optic radiation (OR_R) with dual-quadrant visual field naming.',
-      'Distinguish thalamocortical somatosensory paresthesia (TR_S_R) from anterior-medial CST motor proximity.',
+      'Compare the line mark with baseline. Look for shifts to either side.',
+      'During the double task, observe naming and movement separately.',
+      'Which quadrants were sampled during visual naming?',
     ],
     tumorCenter: [32, -32, 22],
     tumorRadiusMm: 12,
@@ -253,7 +250,6 @@ export const CANONICAL_CASE_SPECS = [
     },
     patient_profile: {
       name: 'Helena R.',
-      age: 47,
       handedness: 'right',
       baselineLatencyMs: 650,
       fatigueRate: 0.012,
@@ -272,12 +268,11 @@ export const CANONICAL_CASE_SPECS = [
     recommended_tasks: ['counting', 'finger_tapping', 'double_task', 'do80_naming'],
     optimal_loadout: ['counting', 'double_task'],
     clinical_vignette:
-      'Fictional teaching case: 41-year-old right-handed high school teacher with brief right-arm posturing spells and a presumed low-grade glioma (non-enhancing T2-hyperintense lesion) in the left posterior superior frontal / supplementary motor area abutting the precentral sulcus. Preserving primary motor CST conduction while navigating the FAT initiation boundary is critical.',
+      'Fictional teaching case. Presumed low-grade glioma. A teacher reports brief right-arm posturing spells and has a left supplementary motor area lesion.',
     learning_objectives: [
-      'Distinguish an SMA / FAT initiation deficit from a CST motor deficit. Stable dMEPs cannot predict recovery of initiation.',
-      'Use high-frequency Taniguchi train-of-5 monopolar mapping along the posterior resection wall and treat the cathodal 1 mA ≈ 1 mm estimate as a rough model.',
-      'Monitor bimanual and continuous motor cadence (Finger Tapping & Double-Task) to detect SMA akinesia versus true pyramidal loss.',
-      'Identify the medial callosal border (CC) safely without crossing into contralateral motor fibers.',
+      'Compare voluntary finger tapping with the motor trace.',
+      'Can a change in movement occur while the recording looks stable?',
+      'Mark the sites where a change recurs.',
     ],
     tumorCenter: [-18, -4, 48],
     tumorRadiusMm: 12,
@@ -350,7 +345,6 @@ export const CANONICAL_CASE_SPECS = [
     },
     patient_profile: {
       name: 'Rafael C.',
-      age: 41,
       handedness: 'right',
       baselineLatencyMs: 700,
       fatigueRate: 0.013,
@@ -381,12 +375,11 @@ export const CANONICAL_CASE_SPECS = [
     ],
     visual_field_target_quadrant: 'right_field',
     clinical_vignette:
-      'Fictional teaching case. A 38-year-old right-handed editor with word substitutions has a presumed low-grade glioma in the left posterior temporal sagittal stratum. Baseline word and pseudoword reading is intact. Picture naming alone leaves reading risk unresolved.',
+      'Fictional teaching case. Presumed low-grade glioma. An editor reports word substitutions and has a left posterior temporal lesion. Compare naming and reading.',
     learning_objectives: [
-      'Differentiate dorsal phonological paraphasias (AF_L via Pseudoword Repetition) from ventral semantic paraphasias (IFOF_L via PPTT Semantic Association).',
-      'Compare word and pseudoword reading with baseline. Repeat a change and check vision, speech and naming. A reading error alone cannot identify a specific tract.',
-      'Sample right visual field performance with Dual-Quadrant Visual Naming. A limited screen cannot exclude a visual field deficit.',
-      'Avoid false-negative mapping by switching tasks as resection moves from dorsal AF to deep ventral IFOF and posterior OR_L.',
+      'Compare word and pseudoword reading with baseline.',
+      'Repeat a change and compare vision, speech and naming.',
+      'Which visual quadrants did you test?',
     ],
     tumorCenter: [-42, -44, 6],
     tumorRadiusMm: 12,
@@ -466,7 +459,6 @@ export const CANONICAL_CASE_SPECS = [
     },
     patient_profile: {
       name: 'Camila S.',
-      age: 38,
       handedness: 'right',
       baselineLatencyMs: 660,
       fatigueRate: 0.013,

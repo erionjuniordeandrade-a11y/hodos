@@ -106,7 +106,7 @@ function decide(body){
  commit.disabled=!pendingChoice||Boolean(chosen);
  if(chosen){commit.hidden=true;body.append(p('Choice committed. The rationale for every option follows.','status'));
   for(const o of d.options){const section=el('section',{class:`debrief-block decision-rationale${o.id===chosen?' chosen':''}`});section.append(el('h3',{},o.id===chosen?`${o.label} · your choice`:o.label),p(o.rationale));const src=sourceLine(active,o.sourceIds);if(src)section.append(src);body.append(section);}
-  body.append(p('Draft teaching rationale. Source-linked and awaiting independent clinical review; not an individualized recommendation.','draft-note'));
+  body.append(p('These options and rationales are teaching interpretations of a fictional case. The links identify the studies behind the clinical observations. Awaiting independent clinical review.','draft-note'));
  }else body.append(commit);
 }
 function saveTools(body){
@@ -144,7 +144,7 @@ function respond(body){
 function debrief(body){
  const r=store.get(active.id),practiced=r.initial.trim()&&r.revision.trim()&&(r.mode==='spoken'?r.spokenDone:r.response.trim());
  body.append(p(practiced&&!r.reviewOnly?'Practice response completed. Compare your reasoning below.':'Review mode. You can read the debrief without completing a practice response.','status'));
- body.append(p('Draft teaching debrief. Source-linked and awaiting independent clinical review; not an individualized recommendation.','draft-note'));
+ body.append(p('The discussion applies published observations to a fictional case. The proposed responses are teaching interpretations awaiting independent clinical review.','draft-note'));
  const mine=el('details');mine.append(el('summary',{},'Your interpretation and response'),p(r.initial||'No initial interpretation entered.','response-copy'),p(r.revision||'No reconsideration entered.','response-copy'),p(r.response||'No written final response entered.','response-copy'));
  if(r.previousDecision)mine.append(p(earlierAnswer(r),'response-copy'));
  if(active.decision){const o=active.decision.options.find(o=>o.id===r.decision?.optionId);mine.append(p(o?`Decision: ${o.label}`:'No decision was committed.','response-copy'));}

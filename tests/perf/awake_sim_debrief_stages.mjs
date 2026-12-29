@@ -31,11 +31,12 @@ export async function verifySubcorticalAndDebrief(page, { scenario, slf3Site, cs
     'true',
     'Subcortical HF Train-of-5 must auto-select Cathodal (−) polarity',
   );
-  assert.match(await page.locator('#stimModeHint').innerText(), /cathodal.*CST|PLIC/i);
+  assert.match(await page.locator('#stimModeHint').innerText(), /cathodal.*exercise settings/i);
   const isiSelect = page.locator('#stimIsi');
   assert.equal(await isiSelect.inputValue(), '4');
   await isiSelect.selectOption('2');
-  assert.match(await page.locator('#stimModeHint').innerText(), /ISI 2 ms \(500 Hz\)/);
+  assert.match(await isiSelect.locator('option:checked').innerText(), /2 ms.*500 Hz/);
+  assert.equal(await page.evaluate(() => window.__awakeSimTest.getState().stimulator.isiMs), 2);
   const viewport = page.viewportSize();
   for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(size);
@@ -86,12 +87,8 @@ export async function verifySubcorticalAndDebrief(page, { scenario, slf3Site, cs
     `HF Monopolar AD risk must stay <=0.04 (Raabe/Szelenyi), got ${highMepState.lastStimResult.adProbability}`,
   );
   const topMepMeta = await page.locator('#responseFeed .sim-feed-item .sim-feed-meta').first().innerText();
-  assert.match(topMepMeta, /MEP \+.*\d+\.\d ms, \d+ µV/, `Expected MEP + readout in feed meta, got: ${topMepMeta}`);
-  assert.doesNotMatch(
-    topMepMeta,
-    new RegExp(`\\(${distToCst.toFixed(1)} mm\\)`),
-    `Graded Mode must hide exact ground-truth CST distance (${distToCst.toFixed(1)} mm), got: ${topMepMeta}`,
-  );
+  assert.match(topMepMeta, /MEP \+.*(?:Hand|Face|Leg|response)/, `Expected MEP + readout in feed meta, got: ${topMepMeta}`);
+  assert.doesNotMatch(topMepMeta, /\d+\s*(?:ms|µV|mm)\b/, 'No invented motor measurement or distance');
 
   await page.locator('#deficitClassifierChips [data-classify-deficit="mep_twitch"]').click();
   if (highMepState.simState === 'RESPONSE_WINDOW') {
@@ -149,10 +146,10 @@ export async function verifySubcorticalAndDebrief(page, { scenario, slf3Site, cs
     afterResect.visible < beforeResect.visible,
     `Expected viewport visibleVoxelCount to decrease: ${beforeResect.visible} -> ${afterResect.visible}`,
   );
-  assert.equal(await page.locator('#hudEorVal').innerText(), `${afterResect.eor}%`);
+  assert.equal(await page.locator('#hudEorVal').innerText(), 'Open');
   assert(afterResect.brainShiftMm > 0, `Expected progressive brain shift > 0 mm after resection, got ${afterResect.brainShiftMm}`);
   assert(afterResect.vpBrainShiftMm > 0, `Expected viewport brainShiftMm > 0 mm, got ${afterResect.vpBrainShiftMm}`);
-  assert.notEqual(await page.locator('#hudBrainShiftVal').innerText(), '0.0 mm', 'HUD Brain Shift must update > 0.0 mm');
+  assert.equal(await page.locator('#hudBrainShiftVal').innerText(), 'Shifted');
   assert(afterResect.monitoring.mepHistory.length >= 2, 'Continuous MEP history must record resection updates');
 
   assert.equal(await triggerAfterdischarge(page, slf3Site.point), true, 'Expected AD during subcortical stage for visual proof');
@@ -196,16 +193,11 @@ export async function verifySubcorticalAndDebrief(page, { scenario, slf3Site, cs
   assert.equal(debriefCheck.vp.debriefReveal, true, 'Viewport debrief pial-strip reveal must be active');
   assert.equal(await page.locator('#hemostasisBanner').isVisible(), false, 'Field actions must leave the viewport on closure');
 
-  assert.equal(await page.locator('#debriefScorecard .sim-score-card').count(), 4, 'Expected 4 primary scorecard dimensions');
+  assert.equal(await page.locator('#debriefScorecard .sim-score-card').count(), 4, 'Expected 4 practice observations');
   const cardTitles = await page.locator('#debriefScorecard .sim-score-name').allInnerTexts();
-  assert.deepEqual(cardTitles, [
-    'Onco-Functional Balance',
-    'Mapping Efficiency',
-    'Task Appropriateness',
-    'Complication Management',
-  ]);
-  assert.equal(await page.locator('#debriefDiagnosticScore').isVisible(), true, 'Diagnostic Accuracy card must be visible in Debrief');
-  assert.match(await page.locator('#debriefDiagnosticScore').innerText(), /Diagnostic Accuracy/i);
+  assert.deepEqual(cardTitles, ['Exploration','Mapping','Tasks','Monitoring']);
+  assert.equal(await page.locator('#debriefDiagnosticScore').isVisible(), true, 'Your calls and the scripted responses card must be visible in Debrief');
+  assert.match(await page.locator('#debriefDiagnosticScore').innerText(), /Your calls and the scripted responses/i);
   assert.equal(await page.locator('#debriefFalseNegatives').isVisible(), true, 'False Negative callout must be shown in Debrief');
   assert.equal(
     await page.locator('#debriefTracts .sim-tract-audit-row').count(),
@@ -233,10 +225,14 @@ export async function verifySubcorticalAndDebrief(page, { scenario, slf3Site, cs
   await page.evaluate(() => {
     window.__printInvoked = false;
     window.print = () => {
-      window.__printInvoked = true;
+      window.dispatchEvent(new Event('beforeprint'));
+      window.__printInvoked = document.querySelector('#debriefEvidence details[open] a')?.href
+        .startsWith('https://pubmed.ncbi.nlm.nih.gov/');
+      window.dispatchEvent(new Event('afterprint'));
     };
   });
   await page.locator('#printAuditBtn').click();
+  assert.equal(await page.locator('#debriefEvidence details').evaluate(el => el.open), false);
   assert.equal(await page.evaluate(() => window.__printInvoked), true, 'Clicking #printAuditBtn must invoke window.print()');
 
   assert.equal(await page.locator('#patientPanel').isVisible(), false);
@@ -274,26 +270,18 @@ export async function verifySubcorticalAndDebrief(page, { scenario, slf3Site, cs
   assert.equal(typeof exportedLog.seed, 'number');
   assert(exportedLog.timeline.length >= 6, `Expected populated timeline, got ${exportedLog.timeline.length}`);
   assert(exportedLog.tags.length >= 1);
-  assert(exportedLog.resectedVoxelCount === afterResect.resected);
-  assert(exportedLog.eorPercent === afterResect.eor);
+  assert(exportedLog.timeline.some(t => t.action === 'RESECT_VOXELS'));
+  assert.match(exportedLog.educationalNotice, /Fictional/);
+  assert(exportedLog.sources.some(s => s.url.includes('23778263')));
   assert(exportedLog.falseNegatives.length >= 1);
-  assert(exportedLog.complications.seizures.length >= 1);
-  assert(exportedLog.complications.irrigations.length >= 2);
-  assert(exportedLog.complications.afterdischarges.length >= 2);
+  assert(exportedLog.complications.seizures >= 1);
+  assert(exportedLog.complications.irrigations >= 2);
+  assert(exportedLog.complications.afterdischarges >= 2);
   assert.equal(exportedLog.calibration?.calibrated, true);
   assert(exportedLog.classifications?.length >= 2);
-  assert(exportedLog.brainShift?.magnitudeMm > 0);
-  assert(exportedLog.monitoring?.mepHistory?.length >= 2);
-  assert.equal(exportedLog.monitoring?.modality, 'dMEP_strip');
-  assert.equal(typeof exportedLog.debrief?.diagnosticAccuracy?.score, 'number');
-  for (const key of ['oncoFunctionalBalance', 'mappingEfficiency', 'taskAppropriateness', 'complicationManagement']) {
-    const sc = exportedLog.debrief?.[key]?.score;
-    assert(typeof sc === 'number' && sc >= 0 && sc <= 100, `Invalid debrief score for ${key}: ${sc}`);
-  }
-
-  report.checks.push(
-    `Stage 4 Debrief: X-ray reveal, 4+1 Scorecard (overall ${exportedLog.debrief.overall}/100, diag ${exportedLog.debrief.diagnosticAccuracy.score}/100), 3D Timeline Scrubber (${debriefCheck.replayFrames.length} frames), Print Audit, and Wave 2 JSON export verified`,
-  );
+  assert.doesNotMatch(JSON.stringify(exportedLog), /score|eorPercent|brainShiftMm|mepPct|mepHistory|nadirMapMmHg|latencyMs|estimatedDistanceMm/i);
+  assert.doesNotMatch(debriefText, /\d%|\bgrade\b|\d+ mm\b|diagnostic accuracy/i);
+  report.checks.push('Debrief, X-ray, replay, print, and qualitative JSON export verified');
 
   // 6. Practice Mode X-ray toggle, multi-case switch (right-parietal), & awake-window expiry -> auto-DEBRIEF
   await page.locator('#modePractice').click();
@@ -311,12 +299,12 @@ export async function verifySubcorticalAndDebrief(page, { scenario, slf3Site, cs
   await page.locator('#startMappingBtn').click();
   await page.waitForFunction(() => window.__awakeSimTest.stage === 'CORTICAL_MAPPING');
   await page.evaluate(() => window.__awakeSimTest.dispatch({ type: 'TICK_TIME', deltaSec: 3000 }));
-  assert.equal(await page.evaluate(() => window.__awakeSimTest.stage), 'DEBRIEF', 'Awake window expiry must auto-transition to DEBRIEF');
+  assert.equal(await page.evaluate(() => window.__awakeSimTest.stage), 'CORTICAL_MAPPING', 'No invented time limit');
 
   // Verify Lesion Lab #limitsTitle clean anchor under <base href="/">
   await page.goto(new URL('/labs/lesion-lab', base).href, { waitUntil: 'domcontentloaded' });
   const limitsHref = await page.locator('a[href*="limitsTitle"]').first().getAttribute('href');
   assert.equal(limitsHref, './labs/lesion-lab#limitsTitle', `Expected Lesion Lab #limitsTitle anchor fix, got ${limitsHref}`);
 
-  report.checks.push('Practice Mode X-ray, multi-case switch, awake expiry -> Debrief, and Lesion Lab #limitsTitle anchor verified');
+  report.checks.push('Practice Mode X-ray, multi-case switch, open-ended session, and Lesion Lab #limitsTitle anchor verified');
 }

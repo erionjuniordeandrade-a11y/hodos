@@ -7,12 +7,13 @@ const memory=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k
 const sources=[{id:'a',title:'Source A',url:'https://pubmed.ncbi.nlm.nih.gov/1/',scope:'x'},{id:'b',title:'Source B',url:'https://pubmed.ncbi.nlm.nih.gov/2/',scope:'y'}];
 const option=(id,sourceIds=['a'])=>({id,label:`Option ${id}`,rationale:`Why ${id}`,sourceIds});
 const fixture=(id,options)=>({id,sources,...(options?{decision:{question:'What next?',options}}:{})});
-const plain=fixture('fx-plain'),three=fixture('fx-three',[option('x'),option('y',[]),option('z',['a','b'])]),four=fixture('fx-four',[option('p'),option('q',[]),option('r'),option('s',['b'])]);
+const plain=fixture('fx-plain'),three=fixture('fx-three',[option('x'),option('y'),option('z',['a','b'])]),four=fixture('fx-four',[option('p'),option('q'),option('r'),option('s',['b'])]);
 const cases=[plain,three,four];
 
-test('validator accepts no decision, 2–4 options and empty source lists',()=>{
+test('validator accepts no decision, 2–4 options and requires citations',()=>{
  assert.equal(validateDecision(plain),true);
- assert.equal(validateDecision(fixture('two',[option('x'),option('y',[])])),true);
+ assert.throws(()=>validateDecision(fixture('empty',[option('x'),option('y',[])])),/at least one study/);
+ assert.equal(validateDecision(fixture('two',[option('x'),option('y')])),true);
  assert.equal(validateDecision(three),true);assert.equal(validateDecision(four),true);
  for(const c of CASES)assert.equal(validateDecision(c),true,c.id);
 });

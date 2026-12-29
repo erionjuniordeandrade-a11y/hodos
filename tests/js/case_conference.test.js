@@ -82,3 +82,14 @@ test('prior answers stay attributed to their original wording and cannot bypass 
  assert.equal(restored.decision.optionId,'gap-is-margin');
  assert.equal(restored.previousDecision.optionId,'unresolved-request');
 });
+
+test('case conference separates fictional observations from sourced discussion',()=>{
+ for(const c of CASES){
+  const clinical=[c.vignette,...c.known,c.finding.text,c.decision.question].join(' ');
+  assert.doesNotMatch(clinical,/\d+-year-old|\d+\s*(?:hours|days|mL|mm)\b|day \d|grade \d|one millilitre|\d+%/i,c.id);
+  for(const block of [...c.debrief,...c.decision.options]){
+   assert.ok(block.sourceIds.length,c.id+' '+(block.id || block.title));
+   for(const id of block.sourceIds)assert.ok(c.sources.some(s=>s.id===id && s.scope),id);
+  }
+ }
+});

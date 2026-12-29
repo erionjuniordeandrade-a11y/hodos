@@ -281,7 +281,7 @@ export function validateScenario(scenario) {
     errors.push('Missing patient_profile');
   } else {
     if (typeof pp.name !== 'string' || !pp.name) errors.push('patient_profile.name required');
-    if (!(typeof pp.age === 'number' && pp.age > 0)) errors.push('patient_profile.age must be > 0');
+    if ('age' in pp) errors.push('Omit invented patient age');
     if (!['right', 'left', 'ambidextrous'].includes(pp.handedness)) errors.push('Invalid patient_profile.handedness');
     if (!(typeof pp.baselineLatencyMs === 'number' && pp.baselineLatencyMs > 0)) {
       errors.push('patient_profile.baselineLatencyMs must be > 0');

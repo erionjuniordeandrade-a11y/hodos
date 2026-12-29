@@ -46,10 +46,10 @@ export function createMonitoringController(dispatch) {
     const low = v.mapMmHg < HYPOTENSION_MAP_MMHG;
     const high = v.etco2MmHg >= HYPERCAPNIA_ETCO2_MMHG;
     const severe = v.painNrs >= SEVERE_PAIN_NRS;
-    setText(vitalsFields.map, `${v.mapMmHg}${low ? ' ↓' : ''}`);
-    setText(vitalsFields.hr, String(v.hrBpm));
-    setText(vitalsFields.etco2, `${v.etco2MmHg}${high ? ' ↑' : ''}`);
-    setText(vitalsFields.pain, `${Math.floor(v.painNrs)}/10${severe ? ' ↑' : ''}`);
+    setText(vitalsFields.map, `${low ? 'Low' : 'Usual'}`);
+    setText(vitalsFields.hr, v.hrBpm > 90 ? 'Fast' : 'Usual');
+    setText(vitalsFields.etco2, `${high ? 'High' : 'Usual'}`);
+    setText(vitalsFields.pain, `${severe ? 'Severe' : v.painNrs >= 1 ? 'Mild' : 'None'}`);
     setFlag(vitalsFields.map, low);
     setFlag(vitalsFields.etco2, high);
     setFlag(vitalsFields.pain, severe);
@@ -68,7 +68,7 @@ export function createMonitoringController(dispatch) {
       IDLE: 'Baseline Alpha/Beta',
       STIMULATING: mode === 'taniguchi_hf' ? 'HF Train-of-5 Artifact' : '60 Hz Stim Artifact',
       RESPONSE_WINDOW: 'Response Window',
-      AFTERDISCHARGE: 'AFTERDISCHARGE (3 Hz)',
+      AFTERDISCHARGE: 'AFTERDISCHARGE',
       SEIZURE: 'ICTAL SEIZURE',
       RECOVERY: 'Post-Ictal Attenuation',
     };
@@ -79,12 +79,12 @@ export function createMonitoringController(dispatch) {
     ecogAdBanner.hidden = !(isAd || isSeizure);
     if (isSeizure) {
       ecogAdBanner.dataset.severity = 'seizure';
-      ecogAdTitle.textContent = 'Focal Seizure Active (−10:00 Awake Penalty)';
+      ecogAdTitle.textContent = 'Focal Seizure Active';
       ecogAdText.textContent = 'Ictal activity on the cortical strip.';
     } else if (isAd) {
       ecogAdBanner.dataset.severity = 'ad';
       ecogAdTitle.textContent = 'Afterdischarges Detected on ECoG';
-      ecogAdText.textContent = 'Rhythmic 3 Hz spike-and-wave activity.';
+      ecogAdText.textContent = 'Rhythmic spikes on the simulated trace.';
     }
     coldIrrigationBtn.dataset.urgent = isAd || isSeizure ? 'true' : 'false';
 
@@ -93,7 +93,7 @@ export function createMonitoringController(dispatch) {
     const mepSt = mon.mepStatus || 'stable';
     mepBox.dataset.mepStatus = mepSt;
     mepStatusVal.dataset.mepStatus = mepSt;
-    mepStatusVal.textContent = `${mepPct}% · ${mepSt[0].toUpperCase()}${mepSt.slice(1)}`;
+    mepStatusVal.textContent = `${mepSt[0].toUpperCase()}${mepSt.slice(1)}`;
     mepMonitor.render({ mepAmplitudePct: mepPct, mepStatus: mepSt });
 
     renderVitals(state);
@@ -102,7 +102,7 @@ export function createMonitoringController(dispatch) {
     raiseMapBtn.hidden = !inResection || !ischemia.active || (ischemia.resectionPaused && ischemia.mapBoostActive);
     mapStatus.hidden = !inResection || (!ischemia.active && !ischemia.mapBoostActive);
     const perfusionStatus = ischemia.resectionPaused ? ' · Resection paused' : '';
-    const label = `MAP ${ischemia.mapMmHg} mmHg${perfusionStatus}`;
+    const label = `Virtual perfusion event${perfusionStatus}`;
     if (mapStatus.textContent !== label) mapStatus.textContent = label;
   }
 
@@ -110,8 +110,8 @@ export function createMonitoringController(dispatch) {
     hemostasisBanner.hidden = state.stage !== 'SUBCORTICAL_RESECTION' || !state.hemostasis?.active;
     if (!hemostasisBanner.hidden) {
       const instructions = state.hemostasis.kind === 'pial'
-        ? 'Active pial bleeder — coagulate with Bipolar Cautery or pack with Cottonoid.'
-        : 'Active deep perforator ooze — pack with Cottonoid + Warm Irrigation; DO NOT cauterize!';
+        ? 'Scripted pial bleed. Choose a hemostasis tool.'
+        : 'Scripted perforator bleed. The exercise uses Cottonoid + Warm Irrigation.';
       if (hemostasisText.textContent !== instructions) hemostasisText.textContent = instructions;
     } else if (hemostasisText.textContent) {
       hemostasisText.textContent = '';

@@ -32,12 +32,12 @@ export async function verifyCorticalMapping(page, { report, captureWindowScreens
   assert.equal(xrayReject.event.reason, 'locked_in_graded_mode');
 
   assert.equal(await page.locator('#stimAmplitudeVal').innerText(), '1.5 mA');
-  assert.equal(await page.locator('#hudThresholdVal').innerText(), '1.5 mA');
+  assert.equal(await page.locator('#hudAmplitudeVal').innerText(), '1.5 mA');
   assert.equal(await page.locator('#stimAmplitude').getAttribute('max'), '6', '60 Hz Penfield must soft-cap at 6.0 mA');
   const consoleText = await page.locator('#stimEcogPanel').innerText();
   assert.match(consoleText, /LF-DES|60 Hz/i);
   assert.match(consoleText, /Direct Cortical MEP \(Strip\)/i);
-  assert.equal(await page.locator('#hudBrainShiftVal').innerText(), '0.0 mm');
+  assert.equal(await page.locator('#hudBrainShiftVal').innerText(), 'Aligned');
 
   const mepInitStats = await measureCanvasStats(page, '#mepCanvas', { minWidth: 160, minHeight: 40 });
   assert(mepInitStats.colorBuckets >= 3, `Expected non-blank dMEP #mepCanvas, got ${JSON.stringify(mepInitStats)}`);
@@ -125,7 +125,7 @@ export async function verifyCorticalMapping(page, { report, captureWindowScreens
     calState = await page.evaluate(() => window.__awakeSimTest.getState().calibration);
   }
   assert.equal(calState.calibrated, true);
-  assert.match(await page.locator('#calibrationStatus').innerText(), /Working Threshold:/);
+  assert.match(await page.locator('#calibrationStatus').innerText(), /Exercise setting/);
 
   const finalTrial = await page.evaluate(() => window.__awakeSimTest.getState().lastStimulation);
   if (!finalTrial.classified) {
@@ -198,6 +198,8 @@ export async function verifyCorticalMapping(page, { report, captureWindowScreens
   assert.equal(postIrr.calibration.postAdStepDownPending, true, 'Post-AD step-down prompt must be pending');
   assert.equal(await page.locator('#adStepDownBanner').isVisible(), true, '#adStepDownBanner must show after Cold Irrigation');
 
+  assert.doesNotMatch(await page.locator('#adStepDownBanner').innerText(), /\d|mA/);
+  assert.doesNotMatch(await page.locator('#calibrationStatus').innerText(), /\d|mA/);
   const ampBeforeStepDown = postIrr.stimulator.amplitudeMa;
   await page.locator('#stepDownBtn').click();
   const postStepDown = await page.evaluate(() => window.__awakeSimTest.getState());

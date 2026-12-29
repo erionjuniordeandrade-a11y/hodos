@@ -20,10 +20,8 @@ try {
   await page.locator('#startMappingBtn').click();
   await page.locator('body[data-stage="CORTICAL_MAPPING"]').waitFor();
   const elapsed=await page.evaluate(async()=>{
-    function remaining(){
-      const [min,sec]=document.querySelector('#hudTimer').textContent.split(':').map(Number);
-      return min*60+sec;
-    }
+    const elapsedSeconds=()=>window.__awakeSimTest.getState().elapsedSec;
+    if (document.querySelector('#hudTimer').textContent !== '0') throw Error('Expected trial count, no countdown');
     window.slowFrames=true;
     const bar=document.querySelector('#pacingBarFill');
     let last=bar.value, paced=0;
@@ -32,12 +30,12 @@ try {
       last=bar.value;
     });
     observe.observe(bar,{attributes:true,attributeFilter:['value']});
-    const before=remaining();
+    const before=elapsedSeconds();
     await new Promise(resolve=>setTimeout(resolve,4700));
     observe.disconnect();
-    return {clock:before-remaining(),paced};
+    return {clock:elapsedSeconds()-before,paced};
   });
   console.log('Visible simulator seconds during 4.7 seconds of slow frames:',elapsed);
-  assert(elapsed.clock>=3&&elapsed.clock<=6,'The visible simulation clock should track elapsed time at two frames per second');
+  assert(elapsed.clock>=3&&elapsed.clock<=6,'The simulation clock should track elapsed time at two frames per second');
   assert(elapsed.paced>=3&&elapsed.paced<=6,'The pacing signal should follow the same clock');
 } finally {await browser.close();}

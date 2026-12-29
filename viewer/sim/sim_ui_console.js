@@ -21,8 +21,8 @@ export const TAG_LABEL_PRESETS = Object.freeze([
   UNCHANGED_TASK_LABEL,
 ]);
 
-export function createConsoleController({ dispatch, formatClock, onScenarioChange, onResetView, onGuidanceChange, onReview }) {
-  const hud = createHudRenderer({ formatClock });
+export function createConsoleController({ dispatch, onScenarioChange, onResetView, onGuidanceChange, onReview }) {
+  const hud = createHudRenderer();
 
   const scenarioSelect = $('scenarioSelect');
   const modeGradedBtn = $('modeGraded');
@@ -194,20 +194,13 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
     stimEcogPanel.hidden = inPreop || state.stage === 'DEBRIEF';
     if (stimEcogPanel.hidden) return;
 
-    const cal = state.calibration || { calibrated: false, workingThresholdMa: null, rampHistory: [], skippedRampPenalty: false };
+    const cal = state.calibration || {};
     calibrationStrip.dataset.calibrated = String(Boolean(cal.calibrated));
-    calibrationStrip.dataset.penalty = String(Boolean(cal.skippedRampPenalty));
-    if (cal.calibrated && cal.workingThresholdMa != null) {
-      const method = cal.calibrationMethod === 'manual_lock'
-        ? 'Locked'
-        : cal.calibrationMethod === 'ad_ceiling'
-          ? 'AD Ceiling'
-          : 'Confirmed';
-      calibrationStatus.textContent = `Working Threshold: ${cal.workingThresholdMa.toFixed(1)} mA (${method})`;
-    } else if (cal.skippedRampPenalty) {
-      calibrationStatus.textContent = 'Uncalibrated · Skipped Ramp (≥5.0 mA)';
+    if (cal.calibrated) {
+      calibrationStatus.textContent = cal.calibrationMethod === 'ad_ceiling'
+        ? 'Exercise setting · AD observed' : 'Exercise setting locked';
     } else if ((cal.rampHistory?.length ?? 0) > 0) {
-      calibrationStatus.textContent = `Ramping (${cal.rampHistory.length} stim) · ${state.stimulator.amplitudeMa.toFixed(1)} mA`;
+      calibrationStatus.textContent = `Ramping · ${cal.rampHistory.length} trials`;
     } else {
       calibrationStatus.textContent = 'Uncalibrated';
     }
@@ -223,7 +216,7 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
     if (stimRangeTicks) {
       const spans = stimRangeTicks.querySelectorAll('span');
       if (spans.length === 3) {
-        spans[0].textContent = '1.0 mA';
+        spans[0].textContent = isHf ? 'Off' : '1.0 mA';
         spans[1].textContent = isHf ? '10.0 mA' : '3.5 mA';
         spans[2].textContent = `${max.toFixed(1)} mA`;
       }
@@ -241,15 +234,14 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
     const isi = normalizeHfIsiMs(state.stimulator.isiMs);
     stimIsi.value = String(isi);
     stimModeHint.textContent = isHf
-      ? `HF To5 · ${polarity} · ${state.stimulator.pulseWidthUs / 1000} ms · ISI ${isi} ms (${1000 / isi} Hz) · 1–20 mA (0 mA off). Cathodal subcortical / Anodal cortical. CST proximity is approximate. Use LF-DES for language mapping.`
-      : '60 Hz Bipolar (1.0 ms biphasic, zero-to-peak; Ojemann p-p = 2× · awake 1.5–4.0 mA, cap 6.0 mA) · Train ≤ 4.0 s';
+      ? 'Monopolar HF · ' + polarity + ' · Exercise settings only. Compare response and strip.'
+      : 'Bipolar · Exercise settings only. Compare the task with baseline.';
 
     const showStepDown = Boolean(cal.postAdStepDownPending && state.simState !== 'AFTERDISCHARGE' && state.simState !== 'SEIZURE');
     if (adStepDownBanner) {
       adStepDownBanner.hidden = !showStepDown;
       if (showStepDown && adStepDownText) {
-        const rec = Number(cal.recommendedStepDownMa ?? Math.max(1.0, amp - 0.5));
-        adStepDownText.textContent = `AD cleared · Post-AD setting ${rec.toFixed(1)} mA.`;
+        adStepDownText.textContent = 'Scripted AD cleared. Review the controls.';
       }
     }
 
@@ -259,7 +251,7 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
     const gateBlocked = Boolean(gradedMappingBlock(state));
     advanceStageBtn.disabled = gateBlocked;
     advanceStageBtn.title = gateBlocked
-      ? 'Calibrate cortical threshold and confirm or tag at least one site before subcortical resection in Graded mode.'
+      ? 'Lock an exercise setting and confirm or tag at least one site before subcortical resection in blind mode.'
       : 'Advance to subcortical resection and mapping.';
     if (state.stage !== closeConfirmStage) {
       resetCloseConfirm();
@@ -320,10 +312,7 @@ export function createConsoleController({ dispatch, formatClock, onScenarioChang
   stimIsi.addEventListener('change', () => dispatch({ type: 'SET_STIMULATOR', isiMs: Number(stimIsi.value) }));
   stimPolarityAnodal?.addEventListener('click', () => dispatch({ type: 'SET_STIMULATOR', polarity: 'anodal' }));
   stimPolarityCathodal?.addEventListener('click', () => dispatch({ type: 'SET_STIMULATOR', polarity: 'cathodal' }));
-  stepDownBtn?.addEventListener('click', () => {
-    const rec = latestState?.calibration?.recommendedStepDownMa ?? Math.max(1.0, (latestState?.stimulator?.amplitudeMa ?? 2.0) - 0.5);
-    dispatch({ type: 'SET_STIMULATOR', amplitudeMa: rec });
-  });
+  stepDownBtn?.addEventListener('click', () => adjustAmplitude(-0.5));
   coldIrrigationBtn.addEventListener('click', () => dispatch({ type: 'APPLY_COLD_IRRIGATION' }));
   advanceStageBtn.addEventListener('click', () => {
     resetCloseConfirm();

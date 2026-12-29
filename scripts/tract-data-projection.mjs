@@ -76,15 +76,22 @@ const RELATION_SECTIONS = {
   CLAIMS: 'models',
 };
 
+// A PMID alone cannot give an arbitrary or edited statement provenance.
+export function publishedConnection(item) {
+  return /^[1-9]\d{5,8}$/.test(item.pmid) && CONNECTION_ROWS.some(row =>
+    item.subject === row[0] && item.relation === row[2] && item.target === row[3] &&
+    item.quote === row[5] && item.section === row[6] && item.pmid === row[8]);
+}
+
 function projectConnections(id) {
   const sections = {connections: [], functions: [], deficits: [], monitoring: [], models: []};
-  for (const [subject, subjectType, relation, target, targetType, quote, section, contested] of CONNECTION_ROWS) {
+  for (const [subject, subjectType, relation, target, targetType, quote, section, contested, pmid] of CONNECTION_ROWS) {
     const families = [
       ...(subjectType === 'Tract' ? tractFamiliesFor(subject) : []),
       ...(targetType === 'Tract' ? tractFamiliesFor(target) : []),
     ];
     const key = contested ? 'models' : RELATION_SECTIONS[relation];
-    if (key && families.includes(id)) sections[key].push({subject, relation, target, quote, section});
+    if (key && families.includes(id)) sections[key].push({subject, relation, target, quote, section, pmid});
   }
   return sections;
 }

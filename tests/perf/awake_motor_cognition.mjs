@@ -21,7 +21,7 @@ const cases = [
   {
     id: 'right-parietal', tasks: ['line_bisection', 'double_task'], trials: [
       { at: [557, 399], call: 'normal', cue: /near the middle/ },
-      { at: [473, 471], call: 'neglect_shift', cue: /far to the right \(\+\d+\.\d% off center\)/ },
+      { at: [473, 471], call: 'neglect_shift', cue: /far to the right/ },
       { at: [569, 495], call: 'neglect_shift', task: 'double_task', motion: 'dropped', cue: /left arm drops.*bridge/i },
     ],
   },
@@ -136,7 +136,7 @@ async function check(spec) {
         assert.ok(call === 'normal' ? Math.abs(x - 50) <= 3 : x > 60);
       }
       if (choice) assert.equal(await pointed.getAttribute('aria-label'), choice);
-      if (hf) assert.match(await page.locator('#responseFeed .sim-feed-meta').innerText(), /MEP \+.*Hand.*ms.*µV/);
+      if (hf) assert.match(await page.locator('#responseFeed .sim-feed-meta').innerText(), /MEP \+.*Hand/);
       await page.screenshot({ path: out + '/' + spec.id + '-' + index + '-' + call + '.png' });
       await click('[data-classify-deficit="' + call + '"]');
       assert.equal(await mark.count(), 0);
@@ -146,7 +146,7 @@ async function check(spec) {
     await click('#confirmCloseCavityBtn');
     const [download] = await Promise.all([page.waitForEvent('download'), click('#exportJsonBtn')]);
     const log = JSON.parse(await readFile(await download.path(), 'utf8'));
-    assert.equal(log.mode, 'graded');
+    assert.equal(log.mode, 'blind');
     assert.equal(log.scenarioId, spec.id);
     const events = log.timeline.filter(t => t.action === 'COMPLETE_STIMULATION').map(t => t.detail);
     assert.equal(events.length, spec.trials.length);

@@ -147,3 +147,8 @@ body[data-stage=DEBRIEF] #patientPanel,body[data-stage=DEBRIEF] #stimEcogPanel{d
 @media (max-height:650px) and (max-width:520px){
   .sim-page:is([data-stage=CORTICAL_MAPPING],[data-stage=SUBCORTICAL_RESECTION]) .sim-viewport-wrap{height:51svh;min-height:300px}
 }
+
+.sim-evidence{margin-block:.6rem;font-size:.88rem;line-height:1.5;overflow-wrap:anywhere}
+.sim-evidence summary{cursor:pointer;color:var(--color-ink);font-weight:600}
+.sim-evidence a{text-decoration:underline}
+.sim-vitals-grid dd b{font-size:.77rem}

@@ -12,6 +12,8 @@ import {resolveDependency,bundleEntries} from './bundle-esm.mjs';
 
 import {modules,supportingFiles} from './hodos-public-assets.mjs';
 import {addPublicHeaders} from './hodos-public-headers.mjs';
+import {verifyPublicationIndex} from './publication-index.mjs';
+import {validateStudies} from './lesion-evidence.mjs';
 import {withCurrent} from './site-shell.mjs';
 
 const repoRoot=fileURLToPath(new URL('../',import.meta.url));
@@ -79,6 +81,8 @@ async function filesUnder(base,prefix=''){
 }
 
 export async function buildHodos({root=repoRoot,out=path.join(root,'dist/hodos')}={}){
+  validateStudies();
+  verifyPublicationIndex();
   root=path.resolve(root);out=path.resolve(out);
   const viewer=path.join(root,'viewer'),files=new Map();
   const add=(name,bytes)=>files.set(name,Buffer.isBuffer(bytes)?bytes:Buffer.from(bytes));

@@ -47,7 +47,7 @@ export function handleSelectBattery(state, action) {
   const budgetSec = Number(action.budgetSec) > 0 ? Number(action.budgetSec) : state.batteryBudgetSec;
   const { rawCostSec, mergeSavingsSec, effectiveCostSec } = computeEffectiveBatteryCost(taskIds, costs);
   const totalCostSec = effectiveCostSec;
-  const budgetBypassed = state.mode === 'practice';
+  const budgetBypassed = state.openEndedPractice || state.mode === 'practice';
 
   if (!budgetBypassed && effectiveCostSec > budgetSec) {
     return reject(state, 'BATTERY_REJECTED', 'budget_exceeded', {
@@ -65,7 +65,7 @@ export function handleSelectBattery(state, action) {
     stage: 'CORTICAL_MAPPING',
     simState: state.simState,
     action: 'SELECT_BATTERY',
-    summary: budgetBypassed
+    summary: state.openEndedPractice ? 'Selected practice tasks.' : budgetBypassed
       ? `Selected practice battery (${taskIds.length} tasks, ${totalCostSec}s${synergyText} — budget unlocked).`
       : `Selected intraoperative battery (${taskIds.length} tasks, ${totalCostSec}s / ${budgetSec}s budget${synergyText}).`,
     detail: {
@@ -161,7 +161,9 @@ export function handleAdvanceStage(state, action) {
       : state.ecog,
     lastError: null,
   };
-  const debrief = enteringDebrief ? computeDebriefScore(baseNext) : state.debrief;
+  const debrief = enteringDebrief
+    ? (state.openEndedPractice ? { practice: true } : computeDebriefScore(baseNext))
+    : state.debrief;
   const nextTimeline = appendTimeline(state.timeline, {
     timeSec: state.elapsedSec,
     stage: target,
@@ -192,6 +194,7 @@ export function handleSetMode(state, action) {
   if (state.mode === 'practice' && nextMode === 'graded' && state.stage !== 'PREOP_BATTERY') {
     const fresh = createInitialState(state.scenario, {
       mode: 'graded',
+      openEndedPractice: state.openEndedPractice,
       batteryTaskCosts: state.batteryTaskCosts,
     });
     return {
@@ -366,7 +369,7 @@ export function handlePerfusionIntervention(state, action) {
     mapMmHg: raiseMap ? 95 : ischemia.mapMmHg,
   };
   const summary = raiseMap
-    ? `MAP ${ischemia.mapMmHg} → ${perfusion.mapMmHg} mmHg. Resection paused for dMEP recovery.`
+    ? `Scripted MAP increase. Resection paused. Compare the strip with baseline.`
     : 'Resection paused for dMEP recovery.';
   const timeline = appendTimeline(state.timeline, {
     timeSec: state.elapsedSec,

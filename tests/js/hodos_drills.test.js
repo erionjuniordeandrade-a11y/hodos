@@ -17,94 +17,43 @@ const index = buildTractSpatialIndex(tractsJson, tractsBin);
 const realIds = new Set(tractsJson.bundles.map((b) => b.id));
 
 describe('surgical puzzles are grounded in the real HCP1065 atlas', () => {
-  test('six curated puzzles, one optimal choice each, real tract ids and shifts', () => {
+  test('six curated puzzles, one optimal choice each, real tract ids and cited discussion', () => {
     assert.equal(SURGICAL_PUZZLES.length, 6);
     assert.deepEqual(SURGICAL_PUZZLES.map((p) => p.number), [1, 2, 3, 4, 5, 6]);
     assert.ok(Object.isFrozen(SURGICAL_PUZZLES));
     for (const p of SURGICAL_PUZZLES) {
       assert.equal(p.choices.length, 4, p.id);
       assert.equal(p.choices.filter((c) => c.isOptimal).length, 1, p.id);
-      for (const id of [...p.keyTracts, p.sculptor.tractId]) assert.ok(realIds.has(id), `${p.id}: ${id} must exist in tracts.json`);
+      for (const id of p.keyTracts) assert.ok(realIds.has(id), `${p.id}: ${id} must exist in tracts.json`);
       assert.ok(p.cavityRadiusMm >= 8 && p.cavityRadiusMm <= 12);
       for (const c of p.choices) {
-        assert.ok(c.livedPatientSim.length > 20 && c.teachingTakeaway.length > 20 && c.day7Outcome && c.month6Outcome, `${p.id}/${c.id}`);
-        assert.ok(Number.isFinite(c.utilityDelta) && c.permanentProbPct >= 0 && c.permanentProbPct <= 100);
+        assert.ok(c.teachingTakeaway.length > 20, `${p.id}/${c.id}`);
+        assert.deepEqual(evaluatePuzzleDecision(p,c.id).evidence,p.evidence);
       }
     }
     assert.equal(getPuzzleByNumber(3).id, 'p3-posterior-insula-cst');
     assert.equal(getPuzzleByNumber(9), null);
-    const mag = (n) => Math.hypot(...getPuzzleByNumber(n).atlasShiftMm);
-    assert.ok(Math.abs(mag(1) - 4.5) < 0.3 && Math.abs(mag(3) - 4.5) < 0.3 && Math.abs(mag(6) - 3.0) < 0.3);
   });
 
-  test('probe points sit on real streamlines and the shifted tract is closer or comparable to the probe', () => {
+  test('probe placement references real streamlines without fabricating patient anatomy', () => {
     for (const p of SURGICAL_PUZZLES) {
-      const ev = evaluatePuzzleDecision(p, p.choices.find((c) => c.isOptimal).id, p.seed, index);
-      const primary = ev.tractShifts[p.keyTracts[0]];
-      assert.equal(primary.source, 'curated');
-      assert.ok(Number.isFinite(primary.atlasDistanceMm) && Number.isFinite(primary.patientDistanceMm), p.id);
-      // Some key tract must pass within 8 mm of the probe in patient space (the puzzle is about that tract).
-      const best = Math.min(...p.keyTracts.map((t) => ev.tractShifts[t].patientDistanceMm ?? Infinity));
-      assert.ok(best <= 8, `${p.id}: nearest shifted key tract ${best} mm`);
-      assert.ok(primary.atlasHitPct >= 0 && primary.patientHitPct >= 0 && primary.patientHitPct <= 100);
+      const distances = p.keyTracts.map(t => index.queryNearestTract(p.probePoint,t).minDistanceMm);
+      assert.ok(Math.min(...distances) <= 8, p.id + ': ' + distances);
+      assert.equal(p.atlasShiftMm,undefined);
+      assert.throws(()=>evaluatePuzzleDecision(p,'?'), /Unknown choice/);
     }
-    // Puzzle 1: IFOF fills the DES sphere in the atlas at the limen site but less of it in this patient.
-    const e1 = evaluatePuzzleDecision(getPuzzleByNumber(1), 'A', 1101, index).tractShifts.IFOF_L;
-    assert.equal(e1.atlasHitPct, 100);
-    assert.ok(e1.patientHitPct < e1.atlasHitPct && e1.patientDistanceMm > e1.atlasDistanceMm, JSON.stringify(e1));
-    // Puzzle 3: the shifted CST engages less of the probe sphere than the atlas, so the atlas misreads the margin.
-    const e3 = evaluatePuzzleDecision(getPuzzleByNumber(3), 'A', 1103, index).tractShifts.CST_L;
-    assert.ok(e3.patientHitPct < e3.atlasHitPct, JSON.stringify(e3));
   });
-});
 
-describe('decision evaluation', () => {
-  test('the optimal choice beats every alternative; the atlas-only choice scores 0', () => {
+  test('sphere controls change geometry alone and clamp at the visible limits', () => {
     for (const p of SURGICAL_PUZZLES) {
-      const opt = p.choices.find((c) => c.isOptimal);
-      const evOpt = evaluatePuzzleDecision(p, opt.id, p.seed);
-      assert.equal(evOpt.normalizedScore, 1, p.id);
-      assert.equal(evOpt.regretDelta, 0);
-      assert.equal(evOpt.chosenUtility, evOpt.oracleUtility);
-      assert.equal(evaluatePuzzleDecision(p, p.atlasChoiceId, p.seed).normalizedScore, 0, `${p.id} atlas`);
-      for (const c of p.choices.filter((x) => !x.isOptimal)) {
-        const ev = evaluatePuzzleDecision(p, c.id, p.seed);
-        assert.ok(ev.chosenUtility < evOpt.chosenUtility, `${p.id}/${c.id}`);
-        assert.ok(ev.regretDelta > 0);
-        assert.ok(ev.normalizedScore >= 0 && ev.normalizedScore < 1);
-        assert.ok(ev.oracleUtility > ev.atlasOnlyUtility);
+      for(const extra of [-5,0,10]){
+        assert.deepEqual(evaluateSculptedDepth(p, extra),{
+          extraDepthMm:extra,cavityRadiusMm:Math.max(4,p.cavityRadiusMm+extra),
+        });
       }
+      assert.deepEqual(evaluateSculptedDepth(p, -50),evaluateSculptedDepth(p,-5));
+      assert.deepEqual(evaluateSculptedDepth(p, 50),evaluateSculptedDepth(p,10));
     }
-    assert.throws(() => evaluatePuzzleDecision(SURGICAL_PUZZLES[0], 'Z'), /Unknown choice/);
-    const ev = evaluatePuzzleDecision(getPuzzleByNumber(3), 'B', 1103, index);
-    assert.equal(ev.permanentProbPct, 60);
-    assert.match(ev.livedPatientSim, /Day 7/);
-  });
-
-  test('Outcome Sculptor raises permanent deficit risk past the boundary and drops EoR when backing off', () => {
-    for (const p of SURGICAL_PUZZLES) {
-      let prevPerm = -1, prevEor = -1, prevTrans = -1;
-      for (let mm = -5; mm <= 10; mm += 1) {
-        const s = evaluateSculptedDepth(p, mm, index);
-        assert.ok(s.permanentProbPct >= prevPerm, `${p.id} perm monotonic at ${mm}`);
-        assert.ok(s.transientProbPct >= prevTrans);
-        assert.ok(s.eorPct >= prevEor);
-        prevPerm = s.permanentProbPct; prevEor = s.eorPct; prevTrans = s.transientProbPct;
-        assert.equal(s.riskLevel, mm >= p.sculptor.boundaryMm ? 'critical' : mm >= p.sculptor.boundaryMm - 2 ? 'caution' : 'safe');
-        assert.ok(s.cavityRadiusMm >= 4);
-      }
-      const safe = evaluateSculptedDepth(p, 0, index), crit = evaluateSculptedDepth(p, 10, index);
-      assert.ok(crit.permanentProbPct > safe.permanentProbPct + 20, p.id);
-      assert.equal(crit.threatenedTracts[0].status, 'transected');
-      assert.equal(crit.threatenedTracts[0].tractId, p.sculptor.tractId);
-      assert.ok(crit.livedSpeechOrVisionSample.startsWith('Day 7'));
-      assert.ok(evaluateSculptedDepth(p, -5).eorPct < p.eorStartPct);
-    }
-    const s = evaluateSculptedDepth(getPuzzleByNumber(1), 4, index);
-    assert.equal(s.riskLevel, 'critical');
-    assert.ok(Number.isFinite(s.groundedMarginMm));
-    assert.match(s.month6Summary, /Month 6/);
-    assert.equal(evaluateSculptedDepth(getPuzzleByNumber(1), 99).extraDepthMm, 10);
   });
 });
 
@@ -119,11 +68,11 @@ describe('drills FSM and Hodos-Bench', () => {
     assert.equal(out.event.type, 'ANSWER_REVEALED');
     s = out.state;
     assert.equal(s.phase, 'revealed');
-    assert.equal(s.sculptDepthMm, 5);
+    assert.equal(s.sculptDepthMm, 0);
     assert.equal(drillsTransition(s, { type: 'CHOOSE', choiceId: 'A' }).event.reason, 'already_answered');
     out = drillsTransition(s, { type: 'SET_SCULPT', mm: 12 }, index);
     assert.equal(out.state.sculptDepthMm, 10);
-    assert.equal(out.event.sculpt.riskLevel, 'critical');
+    assert.deepEqual(out.event.sculpt, evaluateSculptedDepth(getPuzzleByNumber(3),10));
     s = drillsTransition(out.state, { type: 'RETRY' }).state;
     assert.equal(s.phase, 'prompt');
     assert.deepEqual(s.results, {});
@@ -132,7 +81,7 @@ describe('drills FSM and Hodos-Bench', () => {
     assert.equal(drillsTransition(s, { type: 'CHOOSE', choiceId: 'Q' }).event.reason, 'unknown_choice');
   });
 
-  test('benchmark is blind, one attempt, sequential, and summarises against oracle and atlas-only', () => {
+  test('benchmark is blind, one attempt, sequential, and reviews reasoning only after completion', () => {
     let s = createDrillsState({ puzzleIndex: 4, seed: 7, mode: 'benchmark', trainingLevel: 'fellow' });
     assert.equal(s.puzzleIndex, 0, 'benchmark always starts at puzzle 1');
     assert.equal(drillsTransition(s, { type: 'NEXT' }).event.reason, 'answer_first');
@@ -147,7 +96,10 @@ describe('drills FSM and Hodos-Bench', () => {
       assert.equal(out.state.evaluation, null, 'no feedback leaks in benchmark mode');
       assert.equal(out.event.evaluation, undefined);
       s = out.state;
-      if (i < 5) assert.equal(s.phase, 'prompt');
+      if (i < 5) {
+        assert.equal(s.phase, 'prompt');
+        assert.doesNotMatch(summarizeBenchmark(s).exportableJsonText,/"(?:isOptimal|evidence|preferredResponse|discussion)":/);
+      }
     }
     assert.deepEqual([...seen].sort(), [1, 2, 3, 4, 5, 6]);
     assert.equal(s.phase, 'summary');
@@ -155,23 +107,16 @@ describe('drills FSM and Hodos-Bench', () => {
     const sum = summarizeBenchmark(s);
     assert.equal(sum.completedCount, 6);
     assert.equal(sum.totalPuzzles, 6);
-    assert.equal(sum.meanNormalizedScore, 1);
-    assert.equal(sum.oracleBenchmark, 1.0);
-    assert.equal(sum.infoGainBenchmark, 0.76);
-    assert.equal(sum.atlasOnlyBenchmark, 0.0);
+    assert.ok(sum.perPuzzle.every(row => row.choiceLabel === row.preferredResponse && row.isOptimal));
     assert.equal(sum.trainingLevel, 'fellow');
     assert.equal(drillsTransition(s, { type: 'SELECT_PUZZLE', index: 0 }).event.reason, 'benchmark_is_sequential');
     const exported = JSON.parse(sum.exportableJsonText);
-    assert.equal(exported.schema, 'hodos-bench-v1');
+    assert.equal(exported.schema, 'hodos-review-v2');
     assert.equal(exported.perPuzzle.length, 6);
     assert.equal(exported.perPuzzle.filter((row) => row.answered).length, 6);
-    assert.equal(exported.benchmarkSource.includes('supplied teaching benchmark'), true);
+    assert.match(exported.notice,/Fictional practice cases/);
     assert.deepEqual(exported, JSON.parse(JSON.stringify(sum.exportableJson)));
-
-    // An agent that always trusts the atlas scores exactly 0.
-    let a = createDrillsState({ puzzleIndex: 0, seed: 7, mode: 'benchmark' });
-    for (let i = 0; i < 6; i++) a = drillsTransition(a, { type: 'CHOOSE', choiceId: SURGICAL_PUZZLES[a.puzzleIndex].atlasChoiceId }).state;
-    assert.equal(summarizeBenchmark(a).meanNormalizedScore, 0);
+    assert.doesNotMatch(sum.exportableJsonText,/score|oracle|atlasOnly|probability/i);
     assert.equal(summarizeBenchmark(createDrillsState({ mode: 'benchmark' })).completedCount, 0);
   });
 

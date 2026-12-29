@@ -2,7 +2,7 @@ import {teachingFor} from './tract-teaching.mjs';
 import {SITE_ORIGIN, extractSingleElement, rootAbsoluteMarkup} from './lesson-pages.mjs';
 import {withCurrent} from './site-shell.mjs';
 import {TESTING_MODES} from '../viewer/testing_protocol_data.js';
-import {TRACT_GROUPS, tractAtlasURL, tractSlug} from './tract-data-projection.mjs';
+import {TRACT_GROUPS, publishedConnection, tractAtlasURL, tractSlug} from './tract-data-projection.mjs';
 
 const author = {
   '@type': 'Person',
@@ -29,8 +29,9 @@ const credit = '<p class="tract-credit">HCP1065 population-average tractography 
   link('/atlas-sources', 'Sources and use terms') + '</p>';
 
 export function tractHasEvidence(tract) {
-  return teachingFor(tract.id).length > 0 || [tract.connections, tract.functions, tract.deficits, tract.monitoring, tract.models,
-    tract.lesions, tract.protocols].some(items => items.length);
+  return teachingFor(tract.id).length > 0 || tract.protocols.length > 0 ||
+    [tract.connections, tract.functions, tract.deficits, tract.monitoring, tract.models]
+      .some(items => items.some(publishedConnection));
 }
 
 const SAMPLE_FIDELITY_NOTES = Object.freeze({
@@ -77,20 +78,15 @@ function section(title, body) {
   return body ? '<section class="tract-section"><h2>' + title + '</h2>' + body + '</section>' : '';
 }
 
-function quote({target, quote, section, subject}) {
-  return '<figure class="tract-quote"><blockquote>' + escape(quote) + '</blockquote>' +
-    '<figcaption>' + escape(subject) + ' → ' + escape(target) + ' · Author\'s teaching notes, ' +
-    escape(section) + '</figcaption></figure>';
-}
-
-function lesionQuote({target, quote, subject, side, scope, sourceSection, sources}) {
-  const source = ['Author\'s teaching notes', sourceSection].filter(Boolean).join(' · ');
-  const context = [subject, target, side === 'L' ? 'Left' : side === 'R' ? 'Right' : '', scope]
-    .filter(Boolean).join(' · ');
-  return '<figure class="tract-quote"><blockquote>' + escape(quote) + '</blockquote><figcaption>' +
-    escape(context) + ' · ' + escape(source) + (sources.length ? '<br>' + sources.map(({pmid, citation}) =>
-      link('https://pubmed.ncbi.nlm.nih.gov/' + pmid + '/', citation || 'PMID ' + pmid)).join('<br>') : '') +
-    '</figcaption></figure>';
+function observations(items) {
+  // A single study may supply several edges with the same finding.
+  const seen = new Set();
+  return items.filter(publishedConnection).map(({quote, pmid}) => {
+    const key = pmid + ' ' + quote;
+    if (seen.has(key)) return '';
+    seen.add(key);
+    return studyNote({text: quote, pmids: [pmid]});
+  }).join('');
 }
 
 function testingSources(sources) {
@@ -161,19 +157,15 @@ function tractBody(tract, plate) {
     '<p class="tract-meta tract-bundles"><span>HCP1065 bundles</span> ' +
     tract.bundleIds.map(id => '<code>' + escape(id) + '</code>').join(' ') + '</p>' +
     actions(tract) + notice + '</aside>';
-  const normQuote = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  const lesionQuotes = new Set(tract.lesions.map(item => normQuote(item.quote)));
-  const uniqueDeficits = tract.deficits.filter(item => !lesionQuotes.has(normQuote(item.quote)));
   const content = '<div class="tract-content">' + tractPlateFigure(tract, plate) + fidelityNote +
-    (hasEvidence ? '' : '<p class="tract-empty">No quoted teaching-series evidence in current draft.</p>') +
+    (hasEvidence ? '' : '<p class="tract-empty">No published clinical summary in this guide yet.</p>') +
     section('What to look for', teachingFor(tract.id).map(studyNote).join('')) +
     section('Mapping and monitoring examples', tract.protocols.map(protocol).join('')) +
-    section('Reported Deficits &amp; Clinical Consequences', tract.lesions.map(lesionQuote).join('') +
-      uniqueDeficits.map(quote).join('')) +
-    section('Anatomical Connections &amp; Networks', tract.connections.map(quote).join('')) +
-    section('Functions', tract.functions.map(quote).join('')) +
-    section('Intraoperative Tests &amp; Monitoring in the Teaching Series', tract.monitoring.map(quote).join('')) +
-    section('Competing &amp; Contested Models', tract.models.map(quote).join('')) +
+    section('Reported deficits and clinical outcomes', observations(tract.deficits)) +
+    section('Anatomical connections and networks', observations(tract.connections)) +
+    section('Functions', observations(tract.functions)) +
+    section('Intraoperative studies', observations(tract.monitoring)) +
+    section('Competing models', observations(tract.models)) +
     section('Related Guided Lessons', tract.lessons.length ? list(tract.lessons, lesson =>
       link('/lessons/' + lesson.id, lesson.title) + ' · ' +
       link('/atlas?lesson=' + lesson.id, 'Open in atlas'), 'tract-lessons') : '') + credit + '</div>';
@@ -181,7 +173,7 @@ function tractBody(tract, plate) {
 }
 
 function tractCard(tract, plate) {
-  const tags = [...new Set(tract.deficits.map(note => note.target))].slice(0, 3);
+  const tags = [...new Set(tract.deficits.filter(publishedConnection).map(note => note.target))].slice(0, 3);
   const thumb = plate
     ? '<a class="tract-thumb" href="/tracts/' + escape(tract.slug) + '" tabindex="-1" aria-hidden="true"><img src="' +
       escape(`/media/tracts/${plate.file}?v=${plate.sha}`) + '" alt="" width="900" height="600" loading="lazy" decoding="async"></a>'
@@ -197,7 +189,7 @@ function indexBody(tracts, plates) {
   return breadcrumbs() +
     '<header class="tract-masthead">' +
     '<div class="tract-masthead-copy"><p class="tract-kicker">HCP1065 WHITE-MATTER REFERENCE ATLAS</p><h1>Tracts</h1>' +
-    '<p class="tract-lede">Every sampled white-matter family in Hodos: anatomical plates, bundle IDs, intraoperative DES mapping protocols, quoted clinical deficits, and direct 3D atlas launch.</p></div>' +
+    '<p class="tract-lede">Explore the anatomical plates, read findings from published studies and open each HCP1065 bundle family in the 3D atlas.</p></div>' +
     '<dl class="tract-stats"><div><dt>' + tracts.length + '</dt><dd>tract families</dd></div>' +
     '<div><dt>' + bundleCount + '</dt><dd>HCP1065 bundles</dd></div>' +
     '<div><dt>' + protocolCount + '</dt><dd>protocols</dd></div></dl></header>' +

@@ -136,7 +136,8 @@ test('raising MAP pauses aspiration and progressively recovers dMEP while untrea
   assert.equal(recovered.monitoring.mepAmplitudePct, 80);
   assert.equal(recovered.perforatorIschemia.active, false);
   assert.equal(recovered.perforatorIschemia.resectionPaused, false);
-  assert.equal(exportSessionLog(recovered).perforatorIschemia.nadirPct, nadir);
+  assert.equal(recovered.perforatorIschemia.nadirPct, nadir);
+  assert.equal("perforatorIschemia" in exportSessionLog(recovered), false);
 });
 
 test('cortical LF motor recruitment uses the same EMG channels while subcortical arrest does not trigger them', () => {

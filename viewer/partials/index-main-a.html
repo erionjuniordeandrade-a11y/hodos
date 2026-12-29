@@ -26,7 +26,7 @@
   <section id="interactiveAtlas" class="atlas-workbench" aria-labelledby="interactiveAtlasTitle">
     <header class="atlas-workbench-head">
       <h2 id="interactiveAtlasTitle">Peel the cortex. Map a pathway.</h2>
-      <p class="atlas-workbench-lede">Orbit the HCP S1200 group brain in 3D, peel cortex away to expose fifteen HCP1065 bundles, or switch to Map It for simulated cortical stimulation.</p>
+      <p class="atlas-workbench-lede">Orbit the HCP S1200 group brain in 3D, peel cortex away to expose 14 HCP1065 bundles and select a pathway to read a published study.</p>
     </header>
     <div class="atlas-stage">
       <div class="atlas-stage-viewport" data-surface="dark">
@@ -35,17 +35,16 @@
           <button type="button" id="heroAtlasLaunch" class="atlas-stage-launch">Load interactive 3D brain</button>
         </div>
         <div class="hero-atlas" id="heroAtlasWrap" data-hero-atlas hidden>
-          <div id="heroAtlasCanvas" class="hero-atlas-canvas" role="img" aria-label="Interactive 3D reference brain. Drag to orbit, peel the cortex, or switch to Map It to stimulate it."></div>
+          <div id="heroAtlasCanvas" class="hero-atlas-canvas" role="img" aria-label="Interactive 3D reference brain. Drag to orbit, peel the cortex, or select a tract to see a study."></div>
         </div>
       </div>
       <div class="hero-atlas-ui" id="heroAtlasUi">
         <div class="hero-atlas-bar" role="group" aria-label="Interactive brain controls">
           <div id="heroAtlasControls" class="hero-atlas-controls">
-            <div class="hero-seg" role="group" aria-label="Interaction mode"><button type="button" id="heroModeExplore" aria-pressed="true">Explore</button><button type="button" id="heroModeMap" aria-pressed="false">Map It (DES)</button></div>
+            <div class="hero-seg" role="group" aria-label="Interaction mode"><button type="button" id="heroModeExplore" aria-pressed="true">Explore</button><button type="button" id="heroModeMap" aria-pressed="false">Study evidence</button></div>
             <label class="hero-peel" for="heroPeelRange"><span>Peel cortex</span><input id="heroPeelRange" type="range" min="0" max="100" step="1" value="0"><output id="heroPeelValue" for="heroPeelRange">0%</output></label>
-            <div class="hero-ma" id="heroMaGroup" role="group" aria-label="Stimulation current" hidden><button type="button" id="heroMaDown" aria-label="Lower current by 0.5 milliamps">&minus;</button><output id="heroMaValue">3.5 mA</output><button type="button" id="heroMaUp" aria-label="Raise current by 0.5 milliamps">+</button></div>
           </div>
-          <p id="heroAtlasHint" class="hero-hint">Choose Explore or Map It to load the HCP group-reference atlas. Educational draft, not a clinical tool.</p>
+          <p id="heroAtlasHint" class="hero-hint">Choose Explore or Study evidence to load the HCP group-reference atlas. Educational draft, not a clinical tool.</p>
         </div>
         <aside id="heroProbeReadout" class="hero-readout" role="status" aria-live="polite" hidden>
           <p id="heroReadoutKicker" class="hero-readout-kicker"></p>
@@ -61,12 +60,12 @@
 
   <section class="anatomy" aria-labelledby="anatomyTitle">
     <header class="anatomy-head">
-      <h2 id="anatomyTitle">Four families, marked by the way their fibres run.</h2>
+      <h2 id="anatomyTitle">Four views of pathways and networks.</h2>
       <div class="dec-key" role="note" aria-label="Tractography direction code">
         <p class="dec-row dec-c"><span class="dec-axis" aria-hidden="true"></span><span><strong>Red</strong> left to right</span></p>
         <p class="dec-row dec-a"><span class="dec-axis" aria-hidden="true"></span><span><strong>Green</strong> front to back</span></p>
         <p class="dec-row dec-p"><span class="dec-axis" aria-hidden="true"></span><span><strong>Blue</strong> up and down</span></p>
-        <p class="dec-note">The tractography direction code. Here it marks a family&rsquo;s dominant direction; the atlas renders keep their own pigments.</p>
+        <p class="dec-note">The colour key describes local fibre direction. The previews use separate colours to distinguish bundles. <a href="./atlas-sources.html">Atlas sources</a></p>
         <button id="familiesToggle" class="motion-toggle" type="button" aria-pressed="false" hidden>Pause the loops</button>
       </div>
     </header>

@@ -346,6 +346,7 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
       deficitType: result.deficitType,
       ...(result.baselineError && { baselineError: true }),
       trueDeficit,
+      stateConfound: result.stateConfound || null,
       hitTractId: result.hitTractId,
       corticalSiteId: result.corticalSiteId,
       activeTaskId: result.activeTaskId,

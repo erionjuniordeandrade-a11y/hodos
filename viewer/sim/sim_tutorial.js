@@ -17,15 +17,15 @@ export const TUTORIAL_STEPS = Object.freeze([
   Object.freeze({
     id: 'battery', title: 'Build the mapping battery',
     where: 'Right panel',
-    explanation: 'Fit the tasks to the six-minute awake testing budget. During mapping, switch Audio: Off to Audio: On at the top right to hear the patient and OR monitor.',
-    actionCue: 'Load Optimal, then start cortical mapping.',
+    explanation: 'Choose tasks for this fictional case. During mapping, switch Audio: Off to Audio: On at the top right to hear the patient and OR monitor.',
+    actionCue: 'Load example, then start cortical mapping.',
     targetSelector: '#preopPanel', hintWorldPoint3: null,
   }),
   Object.freeze({
-    id: 'calibrate', title: 'Find the cortical threshold',
+    id: 'calibrate', title: 'Find a response',
     where: 'Bottom bar + 3D brain',
-    explanation: 'Start at 1.5 mA to find the lowest current that produces a clear response. A clear response locks the threshold automatically in this case.',
-    actionCue: 'Stimulate exposed cortex, then lock the working threshold.',
+    explanation: 'Use the exercise controls to elicit a response. The simulator locks the setting when the response appears.',
+    actionCue: 'Stimulate the virtual cortex, then lock the exercise setting.',
     targetSelector: '#stimAmplitude', hintWorldPoint3: freezePoint([-48.8, -7.3, 24.3]),
   }),
   Object.freeze({
@@ -38,22 +38,22 @@ export const TUTORIAL_STEPS = Object.freeze([
   Object.freeze({
     id: 'ecog_ad', title: 'Recognize and clear an afterdischarge',
     where: 'Bottom bar + right panel · ECoG',
-    explanation: 'A longer train can trigger an afterdischarge (AD) in this exercise. Recognize the rhythmic 3 Hz spikes and clear them before stimulating again.',
+    explanation: 'A longer train can trigger an afterdischarge (AD) in this exercise. Recognize the scripted spikes and clear them before stimulating again.',
     actionCue: 'When an afterdischarge appears, use Cold Ringer’s Irrigation.',
     targetSelector: '#stimDurationSelect', hintWorldPoint3: null,
   }),
   Object.freeze({
-    id: 'subcortical', title: 'Resect to a functional boundary',
+    id: 'subcortical', title: 'Explore the virtual cavity',
     where: 'Right panel + bottom bar + 3D brain',
-    explanation: 'Map between small aspirations to find the functional boundary of the cavity.',
+    explanation: 'Compare responses between aspirations. Which sites produce a repeatable change?',
     actionCue: 'Enter the subcortical stage, then aspirate the lesion center.',
     targetSelector: '#simToolPalette', hintWorldPoint3: freezePoint([-38, 0, 8]),
   }),
   Object.freeze({
     id: 'debrief', title: 'Close and review the case',
     where: 'Right panel',
-    explanation: 'Map the CST with Monopolar HF and language with 60 Hz Bipolar. The subcortical HF threshold helps estimate proximity. The dMEP trace monitors motor function and cannot measure distance.',
-    actionCue: 'Confirm cavity closure, then inspect the 3D replay and scorecard.',
+    explanation: 'Compare the scripted response to Monopolar HF with the dMEP strip. Switch to Bipolar to observe language tasks.',
+    actionCue: 'Confirm cavity closure, then inspect the 3D replay and observations.',
     targetSelector: '#closeCavityBtn', hintWorldPoint3: null,
   }),
 ]);
@@ -163,7 +163,7 @@ function checklistFor(stepId, phase, stage, sim) {
   switch (stepId) {
     case 'battery':
       return [
-        item('select_tasks', 'Right panel → click Load Optimal or pick 2–4 tasks within 6 min.',
+        item('select_tasks', 'Right panel → click Load example or choose tasks.',
           sim?.selectedTaskIds?.length, '#selectRecommendedBtn'),
         item('start_mapping', 'Click Start Cortical Mapping.',
           stage && stage !== 'PREOP_BATTERY', '#startMappingBtn'),
@@ -178,7 +178,7 @@ function checklistFor(stepId, phase, stage, sim) {
       const atCeiling = ramping && current >= 6 && !readyToRetry;
       const lockLabel = excluded ? 'The last trial was excluded. Click the cyan ring again.'
         : readyToRetry ? 'Click the cyan ring again at the new current.'
-        : atCeiling ? 'Current is at 6 mA. Check the site and task before another trial.'
+        : atCeiling ? 'You reached the end of this slider. Check the site and task before another trial.'
         : ramping ? 'Right panel → use +0.5 to raise the current, then click the ring again.'
         : 'Right panel → click Lock mA to lock manually once you see a clear response.';
       const lockTarget = excluded || readyToRetry || atCeiling ? '#simViewport' : ramping ? '#stimAmplitudeUp' : '#lockThresholdBtn';
@@ -207,11 +207,11 @@ function checklistFor(stepId, phase, stage, sim) {
         : sim?.deliveryMode === 'hold' ? '#deliveryClickBtn'
         : sim?.presetDuration === 5.5 ? '#simViewport' : '#stimDurationSelect';
       return [
-        item('provoke_ad', 'Bottom bar → select 60 Hz Bipolar and Click. Set Train to 5.5 s (>4 s AD risk) and stimulate cortex until 3 Hz ECoG spikes appear.',
+        item('provoke_ad', 'Bottom bar → select 60 Hz Bipolar and Click. Set Train to its longest preset and watch for scripted ECoG spikes.',
           irrigated || sim?.simState === 'AFTERDISCHARGE' || sim?.simState === 'SEIZURE', target),
         item('irrigate', "Right panel · ECoG → stop stimulating and click Cold Ringer's Irrigation immediately.",
           irrigated, '#coldIrrigationBtn'),
-        item('step_down', 'Click Step Down −0.5 mA once ECoG is quiet.',
+        item('step_down', 'Click Step Down once ECoG is quiet.',
           irrigated && sim && !sim.calibration?.postAdStepDownPending, '#stepDownBtn'),
       ];
     }
@@ -221,14 +221,14 @@ function checklistFor(stepId, phase, stage, sim) {
           stage === 'SUBCORTICAL_RESECTION', '#advanceStageBtn'),
         item('aspirate', 'Bottom bar → select Aspirator and click the cyan ring at the lesion center.',
           sim?.resectedVoxelIds?.length, tool === 'aspirator' ? '#simViewport' : toolSelector('aspirator')),
-        item('map_boundary', 'Alternate Aspirator with Monopolar HF (CST) or 60 Hz Bipolar (language). Use Cottonoid + Warm Irrigation if a vessel bleeds.',
+        item('map_boundary', 'Alternate Aspirator with Monopolar HF or Bipolar. Compare the responses.',
           false, toolSelector('monopolar')),
       ];
     case 'debrief':
       return [
         item('close', 'Right panel → click Close Cavity, then Confirm Close.',
           stage === 'DEBRIEF', sim?.closeConfirmPending ? '#confirmCloseCavityBtn' : '#closeCavityBtn'),
-        item('review', 'Inspect the four-dimension Scorecard, X-Ray tracts, and 3D Timeline Replay.',
+        item('review', 'Inspect the practice observations, X-Ray tracts, and 3D Timeline Replay.',
           false, '#debriefScorecard'),
       ];
   }
@@ -237,7 +237,7 @@ function checklistFor(stepId, phase, stage, sim) {
 function nextSafetyAction(sim) {
   if (sim?.hemostasis?.active) {
     return item('control_bleed',
-      'Active bleed! Above the 3D brain, click Cottonoid + Warm Irrigation. It works for all simulated bleeds. Never cauterize a deep perforator.',
+      'Active bleed! Above the 3D brain, click Cottonoid + Warm Irrigation. It works for all simulated bleeds.',
       false, '#applyCottonoidBtn');
   }
   if (sim?.simState === 'AFTERDISCHARGE' || sim?.simState === 'SEIZURE') {
@@ -245,7 +245,7 @@ function nextSafetyAction(sim) {
       false, '#coldIrrigationBtn');
   }
   if (sim?.calibration?.postAdStepDownPending) {
-    return item('step_down', 'Right panel · ECoG → click Step Down −0.5 mA before mapping again.', false, '#stepDownBtn');
+    return item('step_down', 'Right panel · ECoG → click Step Down before mapping again.', false, '#stepDownBtn');
   }
   if (sim && getPerforatorIschemia(sim).active) {
     if (sim.perforatorIschemia?.mapBoostActive) {
@@ -306,7 +306,7 @@ export function getTutorialStep(state, clinicalStage, simState = null) {
       targetSelector = null;
     }
     if (step.id === 'battery' && simState?.batteryOverBudget) {
-      items[active] = item('adjust_budget', 'Deselect tasks in the right panel until the battery fits within 6 min.',
+      items[active] = item('adjust_budget', 'Review the selected tasks in the right panel.',
         false, '#batteryTaskList');
       targetSelector = items[active].target;
     }

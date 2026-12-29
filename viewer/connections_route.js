@@ -16,6 +16,6 @@ export function routeFromHash(hash,views,graph){
 export function hashFor(route){return route.kind==='node'?`#${NODE}${encodeURIComponent(route.node)}`:`#${route.view.id}`;}
 // What the stage draws for a route: title, intro, focus and links.
 export function routeContent(route,graph){
-  if(route.kind==='node'){const n=route.node;return {title:n,intro:`Everything the notes state about ${n}.`,focus:n,links:around(graph,n)};}
+  if(route.kind==='node'){const n=route.node;return {title:n,intro:`Selected studies of ${n}.`,focus:n,links:around(graph,n)};}
   const v=route.view;return {title:v.title,intro:v.intro,focus:v.focus,links:v.links(graph)};
 }

@@ -1,6 +1,9 @@
-import {parcel,deep,bundle,cortex,scene,step,lesson} from './resident-anatomy.js';
+import {source,parcel,deep,bundle,cortex,scene,step,lesson} from './resident-anatomy.js';
 
-export const SOURCES={};
+export const SOURCES={
+  LC1:source('LC1','Peltier et al., 2011 · anterior commissure dissection and tractography','21499149','experimental_anatomy','The anterior olfactory limb was not consistently found on dissection. The temporal limb intermingled with neighbouring fascicles.'),
+  LC2:source('LC2','Naidich et al., 1986 · anterior commissure on sections and MRI','3941867','experimental_anatomy','Correlated MR images and cadaver sections showed the temporal course through the lateral pallidal region toward the middle and inferior temporal gyri.'),
+};
 
 export const REGIONS={
   lcLimenLayers:{
@@ -12,7 +15,7 @@ export const REGIONS={
   lcCommissuralLimbs:{
     name:'Anterior commissure limbs',
     text:'The anterior and posterior limbs of the anterior commissure have different olfactory and temporal relationships. Fibre dissection and the population bundle reference support this route-level account, not an individual limb boundary or functional consequence.',
-    sources:['V4','R3','D2'],
+    sources:['V4','R3','D2','LC1'],
     evidenceClass:'experimental_anatomy',
   },
 };
@@ -43,9 +46,9 @@ const l=lesson('limen-crossroads','The limen crossroads',16,
     {regions:['lcLimenLayers'],evidenceClass:'experimental_anatomy',targets:[bundle('UF','UF, Uncinate fasciculus'),bundle('IFOF','IFOF, Inferior fronto-occipital fasciculus'),parcel(111,'AVI, anterior ventral insula'),parcel(172,'TGv, ventral temporal cortex')]}
   ),
   step('Distinguish the EMC family from the capsule layer',
-    'Ribas distinguishes superficial extreme-capsule short association fibres from deeper external-capsule pathways, including UF and IFOF. Other dissection accounts describe passage through both capsules; the displayed EMC family cannot resolve this tissue distinction. The extreme and external capsules are absent from the scene.',
+    'Ribas distinguishes superficial extreme-capsule short association fibres from deeper external-capsule pathways, including UF and IFOF. The displayed EMC family cannot resolve this tissue distinction. The extreme and external capsules are absent from the scene.',
     'Select IFOF and then EMC to compare the displayed bundle families. Describe the superficial and deeper capsule layers from the cited dissection account, and note that the scene does not segment them.',
-    ['In the Ribas account, superficial extreme-capsule fibres are short association fibres.','The deeper external capsule carries long ventral pathways, including UF and IFOF.','Other dissection accounts describe passage through both capsules.','The extreme and external capsules are absent from the scene; the claustrum is not rendered, and EMC does not resolve those layers.'],
+    ['In the Ribas account, superficial extreme-capsule fibres are short association fibres.','The deeper external capsule carries long ventral pathways, including UF and IFOF.','The extreme and external capsules are absent from the scene; the claustrum is not rendered, and EMC does not resolve those layers.'],
     'Use anatomical terminology for the capsule layers and bundle names for the displayed pathway families; the scene does not distinguish the tissue layers.',
     'In the Ribas account, which layer carries the long ventral pathways including UF and IFOF?',
     'The deeper external capsule carries the long ventral pathways, including UF and IFOF. The superficial extreme capsule contains short association fibres in this account. The EMC display family cannot resolve this tissue distinction.',
@@ -54,24 +57,24 @@ const l=lesson('limen-crossroads','The limen crossroads',16,
     {regions:['lcLimenLayers'],evidenceClass:'experimental_anatomy',targets:[bundle('IFOF','IFOF, Inferior fronto-occipital fasciculus'),bundle('EMC','EMC, Extreme-capsule family'),parcel(111,'AVI, anterior ventral insula'),parcel(172,'TGv, ventral temporal cortex')]}
   ),
   step('Read the anterior and posterior commissural limbs',
-    'The anterior commissure is described as two limbs with different directions and neighbours. The anterior limb has olfactory relationships described in anatomical studies; the relevant olfactory structures are not rendered here. OFC provides cortical orientation only. The posterior limb continues into temporal white matter; the scene displays a family reference rather than two isolated limb meshes.',
+    'The anterior commissure is described as two limbs with different directions and neighbours. Peltier and colleagues could not identify the anterior olfactory limb in every dissection. The olfactory structures are absent from the display. OFC provides cortical orientation only. The posterior limb continues into temporal white matter; the scene displays a family reference rather than two isolated limb meshes.',
     'Use the anterior view and follow the AC family across the midline. Use OFC for cortical orientation only, note that the olfactory structures are absent, then predict which limb continues toward the temporal lobe.',
-    ['The anterior commissure crosses the midline and has anterior and posterior limbs.','The anterior limb has olfactory relationships described in anatomical studies; the relevant olfactory structures are not rendered here.','OFC provides cortical orientation only, while the posterior limb extends toward temporal white matter and the temporal-stem region.','The atlas family does not define an individual boundary for either limb.'],
+    ['The anterior commissure crosses the midline and has anterior and posterior limbs.','Peltier and colleagues could not identify the anterior olfactory limb in every dissection. The olfactory structures are absent from the display.','OFC provides cortical orientation only, while the posterior limb extends toward temporal white matter and the temporal-stem region.','The atlas family does not define an individual boundary for either limb.'],
     'A resident account should name the limb and its neighbouring region, while separating the unrendered olfactory structures from OFC orientation.',
     'Which limb is relevant when describing the commissural route toward temporal white matter?',
     'The posterior limb continues toward temporal white matter. The anterior limb has a different olfactory relationship; its relevant olfactory structures are not rendered, and OFC provides cortical orientation only. The atlas does not isolate either limb as a separate mesh.',
-    ['V4','R3','D2'],
+    ['V4','R3','D2','LC1'],
     scene({side:'follow',surface:.06,camera:{view:'anterior',tweenMs:650},bundles:['AC'],regions:cortex(93,172)}),
     {regions:['lcCommissuralLimbs'],evidenceClass:'experimental_anatomy',targets:[bundle('AC','AC, Anterior commissure'),parcel(93,'OFC, orbitofrontal cortex'),parcel(172,'TGv, ventral temporal cortex')]}
   ),
-  step('Place the posterior limb beneath the pallidum',
-    'The posterior AC limb takes a deep and medial course beneath the pallidum toward the temporal stem. The gross pallidal mesh is an orientation landmark.',
+  step('Follow the temporal limb past the pallidum',
+    'Naidich and colleagues traced the anterior commissure laterally and then posteriorly through the lateral pallidal region toward temporal white matter. The gross pallidal mesh is an orientation landmark.',
     'Add the globus pallidus reference, turn to the medial view, and describe the AC course relative to the deep grey landmark.',
-    ['The posterior AC limb passes beneath the pallidum on its temporal course.','The temporal stem is a relationship among white-matter pathways, not a single fascicle.','The pallidum is a gross deep-grey reference in this scene.'],
+    ['In the anatomical sections, the commissure curves toward the middle and inferior temporal gyri.','The temporal stem is a relationship among white-matter pathways, not a single fascicle.','The pallidum is a gross deep-grey reference in this scene.'],
     'When presenting the deep relationship, name both the commissural limb and the neighbouring landmark.',
     'Why pair the posterior commissural limb with a pallidal reference?',
     "The pallidum helps orient the limb's deep relationship on the way toward the temporal stem. Its gross mesh does not delineate the limb or establish an individual boundary.",
-    ['V4','R3','D2','D3'],
+    ['V4','R3','D2','D3','LC1','LC2'],
     scene({side:'follow',surface:.04,camera:{view:'medial',tweenMs:650},bundles:['AC'],ghost:['IFOF'],deep:true,deepRegions:['GP'],regions:cortex(172)}),
     {regions:['lcCommissuralLimbs','lcLimenLayers'],evidenceClass:'experimental_anatomy',targets:[bundle('AC','AC, Anterior commissure'),bundle('IFOF','IFOF, Inferior fronto-occipital fasciculus'),deep('GP','Globus pallidus'),parcel(172,'TGv, ventral temporal cortex')]}
   ),

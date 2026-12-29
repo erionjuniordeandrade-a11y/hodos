@@ -52,3 +52,19 @@ test('clinical cards link to the appropriate sources for the tested functions', 
   assert(!read('testing.html').includes('Tracts (16)'));
   assert(!read('testing.html').includes('Verified sources'));
 });
+
+test('the published tract pages never promote unattributed lecture notes as clinical evidence', () => {
+  for (const [name, html] of pages) {
+    assert.doesNotMatch(html, /Author(?:'|&#39;)s teaching notes|<blockquote>|quoted clinical deficits/i, name);
+    for (const [,section] of html.matchAll(/<section class="tract-section">([\s\S]*?)<\/section>/g)) {
+      if (section.includes('Related Guided Lessons')) continue;
+      assert.match(section, /https:\/\/(?:doi\.org|pubmed\.ncbi\.nlm\.nih\.gov)\//, name);
+    }
+  }
+  const unsupported = {subject:'IFOF',target:'unsupported',quote:'Fabricated classroom statement',pmid:null};
+  const mismatched = {...unsupported, pmid: '23778263'};
+  const altered = tracts.map(t => t.id==='IFOF' ? {...t, lesions:[unsupported], deficits:[unsupported, mismatched], models:[unsupported]} : t);
+  const result = generateTractPages({tracts:altered,headerSourceHTML:read('atlas-sources.html'),footerSourceHTML:read('case-conference.html')});
+  assert.doesNotMatch(result.get('tracts/ifof.html'), /Fabricated classroom statement/);
+  assert.doesNotMatch(result.get('tracts.html'), />unsupported</);
+});

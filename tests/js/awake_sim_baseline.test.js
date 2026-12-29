@@ -189,6 +189,7 @@ test('Practice explains the observed baseline error even if the site needed a di
   for (const site of [{ corticalSiteId: 'site' }, { hitTractId: 'tract' }]) {
     const result = { ...site, falseNegative };
     assert.equal(practiceHint({ ...result, baselineError: true }, 'generic hint'), BASELINE_HINT);
-    assert.equal(practiceHint(result, 'generic hint'), site.hitTractId ? 'silent tract' : 'wrong task');
+    assert.match(practiceHint(result, 'generic hint'), /Try a different task/);
+    assert.doesNotMatch(practiceHint(result, 'generic hint'), /silent tract|wrong task/);
   }
 });

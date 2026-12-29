@@ -714,7 +714,12 @@ function renderKlinglerUI(){
   const layer=klinglerLayer(klingler);
   $('klinglerDepth').textContent=`${layer.hemi==='L'?'Left':'Right'} hemisphere · ${layer.depth}`;
   $('klinglerTitle').textContent=layer.title;
-  $('klinglerNote').textContent=layer.note;
+  const publication=document.createElement('a');
+  publication.href=`https://pubmed.ncbi.nlm.nih.gov/${layer.pmid}/`;
+  publication.textContent=`PMID ${layer.pmid}`;
+  publication.target='_blank';
+  publication.rel='noopener noreferrer';
+  $('klinglerNote').replaceChildren(layer.note+' ',publication);
   $('klinglerPrev').disabled=klingler.step===0;
   $('klinglerNext').disabled=klingler.step===KLINGLER_STRATA.length-1;
   $('klinglerDec').setAttribute('aria-pressed',String(klingler.dec));

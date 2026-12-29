@@ -142,8 +142,10 @@ test('the debrief and the session log report how anesthesia was managed', () => 
   const log = exportSessionLog(state);
   assert.equal(log.anesthesia.requests.length, 3);
   assert.equal(log.anesthesia.requests[0].request, 'opioid_bolus');
-  assert.ok(log.anesthesia.peakEtco2MmHg >= 50);
-  assert.ok(log.anesthesia.nadirMapMmHg < 65);
+  assert.ok(state.anesthesia.peakEtco2MmHg >= 50);
+  assert.equal("peakEtco2MmHg" in log.anesthesia, false);
+  assert.ok(state.anesthesia.nadirMapMmHg < 65);
+  assert.equal("nadirMapMmHg" in log.anesthesia, false);
   JSON.stringify(log);
 });
 

@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Testing Guide · Hodos</title>
 <meta name="author" content="Dr. Erion de Andrade">
-<meta name="description" content="How to test white matter pathways and cortical territories intraoperatively: monitoring vs mapping, DuLIP tasks, modality blind spots and clinical trap drills.">
+<meta name="description" content="Explore published studies of intraoperative mapping and monitoring, DuLIP language tasks and fictional practice cases.">
 <link rel="canonical" href="https://hodosatlas.com/testing">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Hodos"><meta property="og:title" content="Testing Guide · Hodos"><meta property="og:description" content="Match white matter pathways and cortical territories to awake DES tasks, asleep motor thresholds, or anatomy-only corridors."><meta property="og:url" content="https://hodosatlas.com/testing"><meta property="og:image" content="https://hodosatlas.com/brand/og/testing.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Hodos intraoperative testing guide comparing monitoring and mapping across tracts and cortex.">
 <meta name="twitter:card" content="summary_large_image">
@@ -19,8 +19,8 @@
 <main id="testingMain" class="testing-main" tabindex="-1">
   <header class="testing-intro">
     <p class="testing-eyebrow">Testing Guide · Educational draft</p>
-    <h1>How to test it. Monitoring or mapping.</h1>
-    <p class="testing-lede">Mapping asks whether one specific site is essential for an active task right now. Monitoring asks whether a pathway is still conducting or systemic physiology is stable. Preoperative fMRI, DTI, and nTMS are planning priors, not intraoperative proof.</p>
+    <h1>Mapping or monitoring?</h1>
+    <p class="testing-lede">Compare what each test measures, how published studies used it and what a normal result can miss. Start with the <a href="https://pubmed.ncbi.nlm.nih.gov/33223028/">language mapping review</a>.</p>
     <p class="testing-draft">Educational draft awaiting independent clinical review. Not an institutional protocol or surgical navigation.</p>
     <nav class="testing-jumps" aria-label="In the testing guide">
       <a href="#lookupSection">Find a test</a><a href="#comparisonSection">Compare</a><a href="#tasksSection">Tasks</a><a href="#modalitiesSection">Signals</a><a href="#drillSection">Drills</a><a href="#sourcesSection">Sources</a>
@@ -34,7 +34,7 @@
     </div>
     <div class="section-head">
       <h2 id="lookupTitle">Anatomical testing lookup</h2>
-      <p>Filter 24 white matter tracts and 10 left cortical territories to compare mapping tasks, continuous monitoring, error signatures, and false-reassurance traps.</p>
+      <p>Explore 24 tract and nerve cards and 10 left cortical territories. Compare the tasks, observed changes and limits of each test.</p>
     </div>
     <div class="testing-filters" role="region" aria-label="Structure filters">
       <div class="filter-group"><span class="filter-label" id="kindLabel">Structure</span><div class="segmented" role="group" aria-labelledby="kindLabel"><button type="button" data-filter-kind="all" aria-pressed="true">All</button><button type="button" data-filter-kind="tract" aria-pressed="false">Tracts (24)</button><button type="button" data-filter-kind="cortex" aria-pressed="false">Cortex (10)</button></div></div>
@@ -54,7 +54,7 @@
         <h3>Practice live in the Awake Mapping Simulator</h3>
         <span class="mode-badge" data-badge="Map">Interactive 3D</span>
       </div>
-      <p>Apply this guide inside a 3D craniotomy over HCP S1200 cortex and HCP1065 tracts: select a budgeted multimodal awake mapping battery, deliver 60 Hz Bipolar (LF-DES) or Monopolar HF stimulation, manage ECoG afterdischarges with cold Ringer's irrigation, and audit false negatives in debrief.</p>
+      <p>Practise task selection in a fictional case. The responses are scripted teaching examples.</p>
       <div class="detail-links">
         <a id="openAwakeSimBanner" class="detail-link" href="./labs/awake-sim.html">Awake Mapping Simulator</a><a class="detail-link" data-lab-link href="./labs/lesion-lab.html">Lesion Lab</a>
       </div>
@@ -64,15 +64,15 @@
   <section id="comparisonSection" class="testing-section" aria-labelledby="comparisonTitle">
     <div class="section-head">
       <h2 id="comparisonTitle">Monitoring vs mapping</h2>
-      <p>Do not confuse asleep surgery with unmapped surgery, and never treat a monitoring signal as a focal map or vice versa.</p>
+      <p>Compare the question, measurements and limitations for each approach.</p>
     </div>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Monitoring vs mapping comparison"><table class="testing-table"><thead><tr><th scope="col">Dimension</th><th scope="col">Monitoring (surveillance)</th><th scope="col">Mapping (focal test)</th></tr></thead><tbody id="comparisonBody"></tbody></table></div>
   </section>
 
   <details id="tasksSection" class="testing-section testing-fold" aria-labelledby="tasksTitle">
-    <summary><h2 id="tasksTitle">Task timing: 4-second DES vs continuous monitoring</h2></summary>
+    <summary><h2 id="tasksTitle">Task timing and response windows</h2></summary>
     <div class="section-head">
-      <p>The DuLIP battery separates timed ≤ 4 s stimulation trials with carrier phrases from unpaced resection monitoring. Tasks whose normative baseline delays exceed 4 s belong in continuous monitoring, not pass/fail DES.</p>
+      <p>The <a href="https://doi.org/10.1016/j.bandl.2014.10.011">Dutch DuLIP study</a> allowed four seconds for a response to timed items. This interval does not prescribe stimulation duration. English prompts here illustrate tasks and have no Dutch normative scores.</p>
     </div>
     <div id="tasksGrid" class="tasks-grid"></div>
   </details>
@@ -87,8 +87,8 @@
 
   <section id="drillSection" class="testing-section" aria-labelledby="drillTitle">
     <div class="section-head">
-      <h2 id="drillTitle">Clinical trap drills</h2>
-      <p>Test five common false-reassurance traps across motor, reading, semantic, attention, and deep untestable corridors.</p>
+      <h2 id="drillTitle">Fictional practice cases</h2>
+      <p>These fictional scenarios illustrate interpretation errors. Each explanation links to the underlying studies.</p>
     </div>
     <div id="drillsList" class="drills-list"></div>
   </section>

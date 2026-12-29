@@ -46,7 +46,7 @@ const l=lesson('motor-beyond-m1','Motor beyond M1: SMA, initiation and the CST b
     'In the Krainik series, 11 of 23 patients developed motor deficits and all 11 recovered within weeks to months. In a separate peri-Rolandic cohort, 12 of 22 patients with persistent deficits had no intraoperative MEP reduction. Resections involving SMA, dorsal premotor and anterior cingulate cortex featured in this subgroup.',
     'How could a patient have a persistent initiation deficit despite stable motor evoked potentials?',
     'MEPs sample motor output under stimulation. Initiating movement depends on a wider medial frontal network. Consider the extent of premotor and cingulate involvement and investigate competing causes, including haemorrhage and ischaemia.',
-    ['MB4','M9','D2','R11','MB2'],
+    ['MB4','M9','D2','R11','MB2','R23','R26'],
     scene({side:'L',bundles:['CC','FAT'],ghost:['CST'],regions:cortex(44,55),surface:.1,camera:{view:'medial',tweenMs:650}}),
     {regions:['mbMedialSequence','mbInitiationConnections'],evidenceClass:'association',targets:[bundle('CC','CC, corpus callosum'),bundle('FAT','FAT, frontal aslant tract'),bundle('CST','CST, corticospinal tract'),parcel(44,'6ma, anterior medial premotor'),parcel(55,'6mp, posterior medial premotor')]}
   ),

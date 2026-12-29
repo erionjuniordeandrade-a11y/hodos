@@ -1,4 +1,4 @@
-import {LESSONS,CONTENT_VERSION,SOURCES,REGIONS,sourceIdsForStep,lessonStatusNotice} from './lesson_content.js';
+import {LESSONS,CONTENT_VERSION,SOURCES,REGIONS,sourceIdsForStep,relationshipStudies,recapStudies,studyLabel,lessonStatusNotice} from './lesson_content.js';
 import {createLessonController,lessonSearch,nextLabel} from './lesson_state.js';
 import {createLearningProgress,createPostopReplay,LEARNING_PHASES,POSTOP_REPLAY_MAX} from './anatomy_learning.js';
 import {matchTeachback,teachbackTerms,micTransition,MIC_IDLE} from './teachback.js';
@@ -16,6 +16,16 @@ function el(tag,attrs={},text=''){
 }
 const button=(text,id,action)=>{const node=el('button',{type:'button',id},text);node.addEventListener('click',action);return node;};
 const list=items=>{const node=el('ul');for(const text of items)node.append(el('li',{},text));return node;};
+
+function readingLinks(ids){
+  const node=el('div',{class:'lesson-reading'},'Read the evidence · ');
+  for(const [index,id] of ids.entries()){
+    if(index)node.append(document.createTextNode(' · '));
+    const source=SOURCES[id];
+    node.append(el('a',{href:source.url,target:'_blank',rel:'noopener noreferrer',title:source.title+' — '+source.scope},studyLabel(source)));
+  }
+  return node;
+}
 
 const LESION_PRACTICE_PRESETS=new Map([
   ['evidence-classes','left-sma'],
@@ -270,13 +280,13 @@ export function mountAnatomyLessons(root,{onStep=()=>{},onPhase=()=>{},onInspect
       if(kicker)body.append(el('p',{class:'lesson-kicker'},kicker));
       body.append(el('h2',{id:'lessonCurrentTitle',tabindex:'-1'},title));
       if(phase==='brief'){
-        const brief=el('section',{class:'lesson-case','aria-label':'Opening case question'});brief.append(el('h3',{},'The question to carry with you'),el('p',{},guide.question));body.append(brief);
+        const brief=el('section',{class:'lesson-case','aria-label':'Opening case question'});brief.append(el('h3',{},'The question to carry with you'),el('p',{},guide.question),el('p',{class:'lesson-side-note'},'Clinical examples are fictional. Study findings link to published sources.'));body.append(brief);
         body.append(el('p',{class:'lesson-lead'},lesson.summary),el('h3',{},'By the end, you should be able to'),list(lesson.goals));
         body.append(el('p',{class:'lesson-side-note'},`${guide.hemisphere==='L'?'Left':'Right'} hemisphere is the reference example. Lesson views are authored for this side; free exploration has separate controls.`));
       }else if(phase==='recap'){
         body.append(el('p',{class:'lesson-lead'},'Three relationships to keep. Revisit a scene, then explain the opening question in your own words.'));
         const takeaways=el('ol',{class:'recap-takeaways'});
-        for(const point of guide.takeaways){const li=el('li');li.append(el('p',{},point.text),button(`Revisit relationship ${point.step+1}`,`recapStep-${point.step}`,()=>goStep(point.step,'compare')));takeaways.append(li);}body.append(takeaways);
+        for(const point of guide.takeaways){const li=el('li');li.append(el('p',{},point.text),readingLinks(relationshipStudies(lesson,point.step)),button(`Revisit relationship ${point.step+1}`,`recapStep-${point.step}`,()=>goStep(point.step,'compare')));takeaways.append(li);}body.append(takeaways);
         const practice=practiceForLesson(lesson,guide.hemisphere);
         const handoff=el('section',{class:'lesson-check','aria-labelledby':'lessonPracticeTitle'});
         const actions=el('div',{class:'sel-actions'});
@@ -289,14 +299,13 @@ export function mountAnatomyLessons(root,{onStep=()=>{},onPhase=()=>{},onInspect
         }
         appendTeachback(body,lesson,guide,state);
         const challenge=el('section',{class:'lesson-check'});challenge.append(el('h3',{},'Return to the question'),el('p',{},guide.question));
-        const answer=el('details',{id:'lessonAnswer'});answer.append(el('summary',{},'Review the explanation'),el('p',{},guide.explanation||lesson.steps.at(-1).answer));challenge.append(answer);body.append(challenge);
+        const answer=el('details',{id:'lessonAnswer'});answer.append(el('summary',{},'Review the explanation'),el('p',{},guide.explanation||lesson.steps.at(-1).answer),readingLinks(recapStudies(lesson)));challenge.append(answer);body.append(challenge);
         const record=progress.get(lesson.id);body.append(button(record?.reviewed?'Marked reviewed':'Mark reviewed','lessonReview',()=>{
           if(!progress.get(lesson.id))progress.visit(lesson.id,state.step,'explain');progress.review(lesson.id);render(state);
         }),progressNote());
         body.append(el('p',{class:'learning-save-note'},'Reviewed records your own review. It is not an assessment of competence.'));
         const nextId=ORDERED_IDS[ORDERED_IDS.indexOf(lesson.id)+1],nextGuide=TEACHING_GUIDES[nextId];if(nextGuide)body.append(button(`Continue with ${nextGuide.shortTitle}`,'lessonNextTopic',()=>start(nextId)));
         appendPostopReplay(body,lesson);
-        appendReferences(body,lesson.steps.at(-1));
       }else{
         const article=el('article',{id:'lessonCurrent','aria-labelledby':'lessonCurrentTitle'});
         const beatIndex=Math.max(0,LEARNING_PHASES.indexOf(phase));
@@ -320,6 +329,7 @@ export function mountAnatomyLessons(root,{onStep=()=>{},onPhase=()=>{},onInspect
           answer.addEventListener('toggle',()=>{if(answer.open)revealed.add(identity);else revealed.delete(identity);});check.append(answer);article.append(check);
           const surgical=el('section',{class:'lesson-surgical'});surgical.append(el('h3',{},'In a surgical discussion'),el('p',{},step.surgical));article.append(surgical);
         }
+        article.append(readingLinks(relationshipStudies(lesson,state.step)));
         body.append(article);
         const caseQuestion=el('details',{class:'lesson-case-reminder'});caseQuestion.append(el('summary',{},'The question for this lesson'),el('p',{},guide.question));body.append(caseQuestion);
         appendReferences(body,step);

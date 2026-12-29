@@ -11,9 +11,15 @@ export async function verifyPuzzleFeedback(page, report) {
     const preferred = await page.evaluate(() => window.__drillsTest.state().evaluation.preferredChoice);
     const takeaway = await page.locator('#takeaway').innerText();
     assert(takeaway.includes(preferred.label) && takeaway.includes(preferred.detail), `Missing correction for puzzle ${puzzle}`);
+    const studies = await page.evaluate(() => window.__drillsTest.state().evaluation.evidence);
+    for (const {pmid, finding, limit} of studies) {
+      const study = page.locator('#studyEvidence .drills-study').filter({ hasText: finding });
+      assert((await study.innerText()).includes(limit));
+      assert.equal(await study.locator('a').getAttribute('href'),'https://pubmed.ncbi.nlm.nih.gov/'+pmid+'/');
+    }
     for (const width of [1440, 390]) {
       await page.setViewportSize({width, height: 844});
-      const boxes = await page.locator('#day7Text,#month6Text,#sculptRisk,#sculptThreatened').evaluateAll(els => els.map(el => [el.clientWidth,el.scrollWidth]));
+      const boxes = await page.locator('#choiceReason,#studyEvidence,#sculptRisk,#takeaway').evaluateAll(els => els.map(el => [el.clientWidth,el.scrollWidth]));
       assert.equal(boxes.length,4);
       assert(boxes.every(([w,scroll]) => w >= 110 && scroll <= w+1), `Unreadable reveal for puzzle ${puzzle} at ${width}: ${JSON.stringify(boxes)}`);
     }
@@ -23,5 +29,5 @@ export async function verifyPuzzleFeedback(page, report) {
   await page.locator('#benchmarkRows summary').nth(1).click();
   assert.match(await page.locator('#benchmarkRows details').nth(1).innerText(), /Stop stimulation/);
   await page.setViewportSize({width:1440, height:900});
-  report.checks.push('All six wrong choices reveal a reason and preferred move, with readable phone and desktop outcomes. Practice finishes with review.');
+  report.checks.push('All six wrong choices reveal a reason and preferred move, with readable phone and desktop evidence. Practice finishes with review.');
 }

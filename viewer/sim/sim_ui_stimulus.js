@@ -119,8 +119,8 @@ export function renderDulipStimulusVisual(container, {
     caption.className = 'stim-carrier';
     caption.textContent = !marked ? 'Mark the middle of the line' : Math.abs(lineBisectionOffsetPct) >= 6
       ? (state.mode === 'graded'
-        ? `Patient mark placed ${lineBisectionOffsetPct > 0 ? '+' : ''}${lineBisectionOffsetPct.toFixed(1)}% off midpoint`
-        : `Patient mark ${Math.abs(lineBisectionOffsetPct).toFixed(1)}% ${lineBisectionOffsetPct > 0 ? 'right' : 'left'} of midpoint`)
+        ? `Patient mark near midpoint`
+        : `Patient mark ${lineBisectionOffsetPct > 0 ? 'right' : 'left'} of midpoint`)
       : 'Patient mark near the midpoint';
     wrap.append(bar, caption);
     container.appendChild(wrap);

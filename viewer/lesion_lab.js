@@ -5,7 +5,6 @@
 import {labBundles,packStreamlines,classify,summarize,bundleAnchor,clampCentre,parseLabParams,evidenceFor,namedDeficits,
   classifyCorridors,summarizeCorridor,CORRIDOR_IDS,CORRIDOR_MM,loadStep,loadFlags,
   CLAIMS,CLAIMS_WITH_PMID,UNPLACED_CLAIMS,SPARED,MARGIN,CUT,pointerState,escapeAction,bundleFocus} from './lesion_model.js';
-import {EVIDENCE_SOURCES} from './lesion_evidence.js';
 import {bundleLabel} from './atlas_glossary.js';
 import {VERBS} from './connections_graph.js';
 import {composeStory} from './lesion_story.js';
@@ -498,10 +497,9 @@ function rowFor(entry,index){
   const name=el('span',{className:'lab-bundle-name',textContent:bundleLabel(bundle.id)});
   const counts=el('span',{className:'lab-bundle-count'});
   const bar=el('span',{className:'lab-bar'},el('span'),el('span'));bar.setAttribute('aria-hidden','true');
-  const withPmid=applying.filter(c=>c.pmids.length).length;
   const evidence=el('span',{className:'lab-bundle-evidence',textContent:applying.length?
-    `${plural(applying.length,'quoted statement')}${withPmid?` · ${count(withPmid)} with a PMID on the cited slide`:''}`:
-    other.length?`No quoted evidence for a ${HEMI_NAME[lab.hemi]} hemisphere lesion`:'No quoted evidence'});
+    plural(applying.length,'study finding'):
+    other.length?`No study linked here for a ${HEMI_NAME[lab.hemi]} hemisphere lesion`:'No study linked here'});
   if(!applying.length)evidence.dataset.none='true';
   const swatch=el('span',{className:'lab-swatch'});swatch.dataset.group=bundle.group;swatch.setAttribute('aria-hidden','true');
   const details=el('details',{className:'lab-bundle'},el('summary',{},swatch,name,counts,bar,evidence));
@@ -523,31 +521,27 @@ function setFocus(){
   if(entry.shared.uFocus.value!==focus.index){entry.shared.uFocus.value=focus.index;stage.requestDraw();}
 }
 
-const SLIDES=cites=>cites.map(c=>c.replace(/^m/,'')).join(', ');
 function fact(claim){
   const article=el('article',{className:'fact'},
     el('p',{className:'fact-rel'},claim.subject,' ',el('span',{className:'verb',textContent:VERBS.INJURY_CAUSES}),' ',claim.object));
   if(claim.condition==='bilateral')article.append(el('p',{className:'lab-tag',textContent:'Stated for bilateral damage'}));
   if(claim.condition==='dominant')article.append(el('p',{className:'lab-tag',textContent:'Stated for dominant-hemisphere damage'}));
-  if(claim.site)article.append(el('p',{className:'lab-tag',textContent:`Where the notes place the injury: “${claim.site}”`}));
-  if(claim.contested)article.append(el('p',{className:'contested',textContent:'Contested in the notes'}));
-  article.append(el('blockquote',{},el('p',{textContent:claim.quote}),
-    el('cite',{textContent:`Teaching notes · ${claim.section}${claim.cites.length?` · master slide${claim.cites.length>1?'s':''} ${SLIDES(claim.cites)}`:''}`})));
+  if(claim.site)article.append(el('p',{className:'lab-tag',textContent:`Study setting · ${claim.site}`}));
+  if(claim.contested)article.append(el('p',{className:'contested',textContent:'Proposed interpretation'}));
+  article.append(el('div',{className:'study-summary'},el('p',{textContent:claim.quote}),
+    el('cite',{textContent:claim.section})));
   const sources=el('p',{className:'lab-sources'});
-  if(claim.sources.length){
-    sources.append(`Listed on the cited slide${claim.cites.length>1?'s':''}:`);
-    for(const source of claim.sources)sources.append(el('span',{},
-      el('a',{href:`https://pubmed.ncbi.nlm.nih.gov/${source.pmid}/`,target:'_blank',rel:'noopener noreferrer',textContent:`PMID ${source.pmid}`}),
-      ` · ${source.citation}`));
-  }else sources.textContent=claim.cites.length?'No supporting PMID attached to this statement.':'No slide or PMID recorded for this statement.';
+  for(const source of claim.sources)sources.append(el('span',{},
+    el('a',{href:`https://pubmed.ncbi.nlm.nih.gov/${source.pmid}/`,target:'_blank',rel:'noopener noreferrer',textContent:`PMID ${source.pmid}`}),
+    ` · ${source.citation}`));
   article.append(sources);
   return article;
 }
 function bundleBody(bundle,applying,other){
   const body=el('div',{className:'lab-bundle-body'});
   if(!applying.length)body.append(el('p',{textContent:other.length?
-    `No quoted evidence for a ${HEMI_NAME[lab.hemi]} hemisphere lesion. The notes state the following for the other side only.`:
-    'No quoted evidence. The connections graph quotes no statement about injury to this bundle.'}));
+    `No study linked here for a ${HEMI_NAME[lab.hemi]} hemisphere lesion. The following study concerns the other side.`:
+    'No study linked here. This selection does not establish whether injury could cause a deficit.'}));
   for(const claim of applying)body.append(fact(claim));
   if(other.length){
     const otherSide=HEMI_NAME[lab.hemi==='L'?'R':'L'];
@@ -1119,12 +1113,10 @@ function bindDrag(){
 // ---- Evidence notes and the test hook -----------------------------------------------------------
 
 function fillNotes(){
-  const [year,month,day]=EVIDENCE_SOURCES.pmidsResolved.split('-').map(Number);
-  const checked=new Date(Date.UTC(year,month-1,day)).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
-  $('pmidNote').textContent=`${count(CLAIMS_WITH_PMID)} of ${count(CLAIMS.length)} statements have a linked reference from the cited slides. `+
-    `The identifiers were checked at NCBI on ${checked}. Clinical interpretation awaits independent review.`;
-  $('unplacedNote').textContent=`${plural(UNPLACED_CLAIMS,'statement')} with no unique bundle match ${UNPLACED_CLAIMS===1?'is':'are'} unplaced. An unspecified SLF branch cannot be assigned to every subdivision.`;
-  $('provenance').textContent=`Statements: ${EVIDENCE_SOURCES.graph}. Slides and PMIDs: ${EVIDENCE_SOURCES.deck}.`;
+  $('pmidNote').textContent=`${count(CLAIMS_WITH_PMID)} of ${count(CLAIMS.length)} findings link directly to a study. Clinical interpretation awaits independent review.`;
+  $('unplacedNote').textContent=UNPLACED_CLAIMS ? `${count(UNPLACED_CLAIMS)} findings have no unique bundle match.` : '';
+  $('provenance').textContent='Study summaries describe selected cohorts or observations. Temporary stimulation effects and postoperative deficits are separate findings.';
+
 }
 
 // Screen-space bounding box of the cortex shell (whichever meshes atlas_scene.js marks as the

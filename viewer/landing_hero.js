@@ -1,7 +1,6 @@
 import {createHeroState, heroTransition} from './hero_atlas_state.js';
 
 const loopback = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
-const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 const container = document.getElementById('heroAtlasCanvas');
 const wrap = document.getElementById('heroAtlasWrap');
@@ -20,10 +19,6 @@ if (container && wrap && controls) {
     map: document.getElementById('heroModeMap'),
     peel: document.getElementById('heroPeelRange'),
     peelValue: document.getElementById('heroPeelValue'),
-    maGroup: document.getElementById('heroMaGroup'),
-    maDown: document.getElementById('heroMaDown'),
-    maUp: document.getElementById('heroMaUp'),
-    maValue: document.getElementById('heroMaValue'),
     hint: document.getElementById('heroAtlasHint'),
     caption: document.getElementById('heroAtlasCaption'),
   };
@@ -56,22 +51,16 @@ if (container && wrap && controls) {
     if (!result) return;
 
     const tract = result.tract;
-    const modeName = state.status === 'map' ? 'Map It · DES' : 'Explore';
+    const modeName = state.status === 'map' ? 'Study evidence' : 'Explore';
     ui.readoutKicker.textContent = tract
       ? `${modeName} · ${tract.family} · HCP1065 group reference`
       : `${modeName} · HCP1065 group reference`;
     ui.readoutTitle.textContent = result.headline || 'Reference atlas probe';
     ui.readoutBody.textContent = result.explanation || '';
-    if (result.patientUtterance) {
-      const quote = document.createElement('q');
-      quote.textContent = result.patientUtterance;
-      ui.readoutBody.append(document.createTextNode(' '), quote);
-    }
     const point = result.point3 || [0, 0, 0];
-    const current = state.status === 'map' ? ` · ${state.amplitudeMa.toFixed(1)} mA` : '';
-    ui.readoutMeta.textContent = `MNI group-reference point ${point.map((n) => Number(n).toFixed(1)).join(', ')} mm · ${result.radiusMm} mm probe${current} · simulated readout`;
+    ui.readoutMeta.textContent = `MNI group-reference point ${point.map((n) => Number(n).toFixed(1)).join(', ')} mm · ${result.radiusMm} mm search radius`;
     if (tract) ui.readout.dataset.family = tract.family;
-    ui.readout.dataset.result = result.outcome === 'positive' ? 'deficit' : result.outcome;
+    ui.readout.dataset.result = result.outcome;
     if (result.link?.href) ui.readoutLinks.append(renderLink(result.link.href, result.link.label || 'Open related activity'));
     if (result.link?.lessonHref && result.link.lessonHref !== result.link.href) {
       ui.readoutLinks.append(renderLink(result.link.lessonHref, 'Read the tract lesson'));
@@ -85,14 +74,9 @@ if (container && wrap && controls) {
     controls.hidden = false;
     ui.explore?.setAttribute('aria-pressed', String(selectedMode === 'explore'));
     ui.map?.setAttribute('aria-pressed', String(selectedMode === 'map'));
-    ui.maGroup.hidden = selectedMode !== 'map';
     ui.peel.value = String(state.peelPercent);
     ui.peelValue.value = `${state.peelPercent}%`;
     ui.peelValue.textContent = `${state.peelPercent}%`;
-    ui.maValue.value = `${state.amplitudeMa.toFixed(1)} mA`;
-    ui.maValue.textContent = `${state.amplitudeMa.toFixed(1)} mA`;
-    ui.maDown.disabled = state.amplitudeMa <= 0.5;
-    ui.maUp.disabled = state.amplitudeMa >= 15;
     if (live) {
       wrap.hidden = false;
       wrap.dataset.live = 'true';
@@ -100,11 +84,11 @@ if (container && wrap && controls) {
       ui.poster?.classList.add('is-atlas-live');
       if (ui.launch) ui.launch.hidden = true;
       ui.hint.textContent = state.status === 'map'
-        ? 'Group-reference DES teaching model. Click a cortical site to stimulate. Results are synthetic, not patient-specific.'
+        ? 'Click a pathway to see what a published study found. Peel the cortex to select deeper bundles.'
         : 'Drag to orbit. Ctrl or Cmd with scroll zooms. Click a gyrus or exposed tract to explore.';
       if (ui.caption) {
         ui.caption.textContent = state.probeResult
-          ? `${state.probeResult.outcome === 'positive' ? 'Simulated response' : 'Simulated readout'} from group HCP1065 tractography. Educational draft, not a clinical tool.`
+          ? 'The study concerns the selected pathway. Its findings cannot predict a response at the clicked point.'
           : 'HCP S1200 group cortex with sampled HCP1065 tracts. Group anatomy for education, not individual localization or clinical guidance.';
       }
       renderReadout(state.probeResult);
@@ -134,7 +118,7 @@ if (container && wrap && controls) {
         ui.launch.disabled = false;
         ui.launch.textContent = 'Load interactive 3D brain';
       }
-      ui.hint.textContent = 'Choose Explore or Map It to load the HCP group-reference atlas. Educational draft, not a clinical tool.';
+      ui.hint.textContent = 'Choose Explore or Study evidence to load the HCP group-reference atlas. Educational draft, not a clinical tool.';
     }
   }
 
@@ -162,11 +146,6 @@ if (container && wrap && controls) {
     dispatch({type: 'SET_PEEL', value});
     if (controller) controller.setPeel(state.peelPercent / 100);
     else if (state.status === 'poster' || state.status === 'error') mount('explore');
-  }
-
-  function setAmplitude(value) {
-    dispatch({type: 'SET_AMPLITUDE', value});
-    controller?.setAmplitudeMa(state.amplitudeMa);
   }
 
   function onProbeResult(result) {
@@ -198,7 +177,6 @@ if (container && wrap && controls) {
       if (state.status === 'error') return;
       dispatch({type: 'READY'});
       controller.setMode(state.status);
-      controller.setAmplitudeMa(state.amplitudeMa);
       controller.setPeel(state.peelPercent / 100);
       document.dispatchEvent(new Event('hodos:hero-atlas-live'));
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -214,8 +192,6 @@ if (container && wrap && controls) {
   ui.explore.addEventListener('click', () => selectMode('explore'));
   ui.map.addEventListener('click', () => selectMode('map'));
   ui.peel.addEventListener('input', () => setPeel(ui.peel.value));
-  ui.maDown.addEventListener('click', () => setAmplitude(state.amplitudeMa - 0.5));
-  ui.maUp.addEventListener('click', () => setAmplitude(state.amplitudeMa + 0.5));
   enableTestHook();
   render();
 }

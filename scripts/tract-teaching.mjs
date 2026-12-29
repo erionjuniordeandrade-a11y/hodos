@@ -1,4 +1,4 @@
-// Editorial summaries are separate from the author's quoted connections graph.
+// Each paragraph summarizes a published study, separate from the connections graph.
 // Each study travels with the specific interpretation it supports.
 const note = (text, ...pmids) => ({text, pmids});
 const sagittal = note('From lateral to medial in five dissected brains, the superficial layer contained middle and inferior longitudinal fibres, the middle layer the IFOF and the deep layer the optic radiation intermingled with anterior commissural fibres. The tapetum lay farther medially.', 31363919);
@@ -10,6 +10,18 @@ const memory = note('Parahippocampal cingulum fibres have been associated with e
 const pons = note('Corticopontine fibres reach the pontine nuclei through the cerebral peduncle. The cerebellar projection involves a second neuron at this relay.', 19852951);
 const thalamus = note('In deep dissection, the thalamic peduncles and internal capsule form closely apposed projection systems. A tract label identifies the cortical territory of a projection, not a position beyond that lobe.', 41386320);
 const TEACHING = {
+  PAT: [note('Trace the vertical fibres between temporal and parietal regions. A tractography and dissection study proposed the name temporo-parietal aslant tract for the vertical arcuate fasciculus. Its subdivisions need not coincide with the single atlas label here.', 30542766)],
+  AR: [note('Follow the transverse course from medial geniculate nucleus to auditory cortex. Human dissection distinguished a genu, a stem and a fan. The sampled streamlines here may show only part of that course.', 28866840)],
+  CS_A: [note('A human postmortem study traced fibres from the superior frontal sulcus to the ipsilateral caudate. In the same brain, fibres from sensorimotor cortex reached the putamen. This single case cannot define individual boundaries.', 15380013)],
+  CS_S: [note('In one human postmortem specimen, sensorimotor projections reached the superolateral putamen. Tractography in a separate cohort showed gradients and overlap within the striatum.', 15380013, 25740516)],
+  CS_P: [note('Tractography and resting-state imaging identified regions of convergence between posterior parietal and prefrontal projections in the striatum. The posterior atlas label does not imply an isolated circuit.', 25740516)],
+  RST: [note('A human pathological study found reticulospinal fibres on both sides of the spinal cord, dispersed through anterior and lateral columns. The brain atlas sample cannot show this spinal distribution.', 9009990)],
+  CB: [note('Superior and inferior approaches to human cerebellar dissection exposed the relationships between deep nuclei and the three cerebellar peduncles. The CB sample does not distinguish the nuclei.', 33047123)],
+  ICP: [note('A fibre dissection study followed the inferior cerebellar peduncle through cisternal, ventricular and intracerebellar segments. Within the cerebellum, fibres curved around the dentate nucleus toward the vermis.', 22933248)],
+  MCP: [note('In dissection, the middle cerebellar peduncle had cisternal and intracerebellar segments. Compare its relationship to the brainstem with that of the inferior peduncle, for which the authors also described a ventricular segment.', 22933248)],
+  SCP: [note('Dissection distinguished intracerebellar, intermediate and intrategmental segments of the superior cerebellar peduncle. Inferior peduncle fibres curved around the superior peduncle radiation near the dentate nucleus.', 22933248)],
+  V: [note('Dissection traced fibres of the inferior cerebellar peduncle around the dentate nucleus toward vermian cortex. In a pediatric surgical cohort, postoperative speech impairment did not differ significantly between transvermian and telovelar approaches.', 22933248, 34624241)],
+  CNVIII: [note('Brainstem auditory evoked potentials (BAEPs) monitor the auditory component of cranial nerve VIII and its central pathway. A cranial nerve monitoring review distinguishes this method from muscle recordings used for motor nerves.', 35772894)],
   AF: [dorsal],
   SLF1: [note('A patient can have full power and still misreach. Lesion overlap in optic ataxia implicates the occipitoparietal junction and nearby precuneus. Misreaching does not establish an isolated SLF I lesion.', 15716470)],
   SLF2: [note('Compare the mark with the patient’s own midpoint before stimulation. A shift in either direction may be meaningful. In the same patient, stimulation at different sites can move the mark in opposite directions.', 22067336), dorsal],

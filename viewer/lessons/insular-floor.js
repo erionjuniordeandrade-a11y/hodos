@@ -108,7 +108,7 @@ const insularFloor=lesson('insular-floor','The insular floor',14,
     'A visible gap between tumour and CST cannot exclude vascular injury. Ask where each branch ends and which tissue depends on it.',
     'A superior insular resection leaves the putamen intact. Which vessels could still link the exposure to a new motor deficit?',
     'Long insular arteries can reach the corona radiata and compromise descending motor fibres if injured. Lenticulostriates are a separate concern at the medial margin. Arterial origin alone cannot distinguish these territories.',
-    ['R5','R2','D2','D3','R12','R13'],
+    ['R5','R2','D2','D3','R12','R13','R25'],
     floorScene({bundles:['EMC'],ghost:['CST'],deep:true,deepRegions:['PUT','GP'],surface:.1,camera:{view:'left',tweenMs:650}}),
     {regions:['ifCentralStack'],evidenceClass:'experimental_anatomy',targets:[bundle('EMC','EMC, extreme-capsule family'),bundle('CST','CST, corticospinal tract'),deep('PUT','Putamen, gross'),deep('GP','Globus pallidus, gross')]}
   ),

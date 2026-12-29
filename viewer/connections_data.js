@@ -1,194 +1,99 @@
-// Curated subset of wm-kg-pilot/site/export_hodos.py. Do not replace with an unreviewed export.
-// Withdrawn excerpts include unsupported clinical claims, clipped deck fragments and ambiguous template percentages.
-// Each row: [subject, subjectType, relation, object, objectType, teaching text, source section, contested].
-export const CONNECTION_ROWS=[
-  ["ILF","Tract","CONNECTS","anterior temporal lobe","CorticalArea","The ILF links the occipital/visual system to the anterior temporal lobe","ILF and uncinate: two distinct routes",0],
-  ["uncinate fasciculus","Tract","CONNECTS","inferior frontal lobe","CorticalArea","the uncinate runs from the anterior temporal lobe to the inferior frontal lobe through the limen of the insula","ILF and uncinate: two distinct routes",0],
-  ["arcuate fasciculus","Tract","TERMINATES_IN","TE1p","CorticalArea","TE1p touches the temporal station of the arcuate fasciculus","Temporal lobe parcels: named price vs map first",0],
-  ["A1","CorticalArea","INJURY_CAUSES","expected resection loss (named price)","Deficit","A1 and TGd enter the consent as an expected loss, not a surprise","Temporal lobe parcels: named price vs map first",0],
-  ["TGd","CorticalArea","INJURY_CAUSES","expected resection loss (named price)","Deficit","A1 and TGd enter the consent as an expected loss, not a surprise","Temporal lobe parcels: named price vs map first",0],
-  ["H","CorticalArea","INJURY_CAUSES","episodic memory deficit","Deficit","The price at H and EC is memory, episodic on the left and visuospatial on the right, and must be part of the consent before surgery","Temporal lobe parcels: named price vs map first",0],
-  ["H","CorticalArea","INJURY_CAUSES","visuospatial memory deficit","Deficit","The price at H and EC is memory, episodic on the left and visuospatial on the right, and must be part of the consent before surgery","Temporal lobe parcels: named price vs map first",0],
-  ["EC","CorticalArea","INJURY_CAUSES","episodic memory deficit","Deficit","The price at H and EC is memory, episodic on the left and visuospatial on the right, and must be part of the consent before surgery","Temporal lobe parcels: named price vs map first",0],
-  ["EC","CorticalArea","INJURY_CAUSES","visuospatial memory deficit","Deficit","The price at H and EC is memory, episodic on the left and visuospatial on the right, and must be part of the consent before surgery","Temporal lobe parcels: named price vs map first",0],
-  ["H","CorticalArea","MEMBER_OF","memory network","Network","Sound, meaning, and memory are three temporal networks that overlap.","Sound, meaning, and memory: three overlapping networks",0],
-  ["EC","CorticalArea","MEMBER_OF","memory network","Network","The medial temporal system, entorhinal cortex and hippocampus, encodes new episodic memories","Sound, meaning, and memory: three overlapping networks",0],
-  ["FFC","CorticalArea","SUPPORTS","reading","Function","fusiform equals reading and faces; test before.","Fusiform: reading and faces, invisible from the side",0],
-  ["FFC","CorticalArea","SUPPORTS","face recognition","Function","fusiform equals reading and faces; test before.","Fusiform: reading and faces, invisible from the side",0],
-  ["FFC","CorticalArea","MONITORED_BY","reading task","Test","Reading and face recognition should be assessed as separate tasks, not assumed from one another","Fusiform: reading and faces, invisible from the side",0],
-  ["FFC","CorticalArea","MONITORED_BY","face recognition task","Test","Reading and face recognition should be assessed as separate tasks, not assumed from one another","Fusiform: reading and faces, invisible from the side",0],
-  ["FFC","CorticalArea","INJURY_CAUSES","reading and face recognition deficit","Deficit","On the left side, the price of injury here is reading and face recognition, with naming staying intact","Fusiform: reading and faces, invisible from the side",0],
-  ["FFC","CorticalArea","INJURY_CAUSES","pure alexia","Deficit","Pure alexia is the signature error to watch for","Fusiform: reading and faces, invisible from the side",0],
-  ["optic radiation","Tract","TERMINATES_IN","V1","CorticalArea","V1, the calcarine cortex, is the radiation's cortical target","Atrium wall and the optic radiation",0],
-  ["optic radiation","Tract","CONNECTS","LGN","CorticalArea","the lateral geniculate nucleus (LGN) of the thalamus is its point of origin","Atrium wall and the optic radiation",0],
-  ["optic radiation","Tract","INJURY_CAUSES","visual field deficit","Deficit","A direct lateral approach to the atrium risks a permanent visual field deficit","Atrium wall and the optic radiation",0],
-  ["Meyer's loop","Tract","INJURY_CAUSES","contralateral superior quadrantanopia","Deficit","Contralateral superior quadrantanopia occurs in one third or more of standard anterior temporal lobectomies","Meyer's loop: individual variability",0],
-  ["Meyer's loop","Tract","MONITORED_BY","tractography (patient-specific)","Test","Use tractography from that specific case, formal visual field testing, and written consent about visual field risk","Meyer's loop: individual variability",0],
-  ["Meyer's loop","Tract","MONITORED_BY","formal visual field testing","Test","Use tractography from that specific case, formal visual field testing, and written consent about visual field risk","Meyer's loop: individual variability",0],
-  ["optic radiation","Tract","CONNECTS","temporal horn","CorticalArea","The optic radiation connects the lateral geniculate body to the visual cortex and keeps relationships with the temporal horn and the atrium of the lateral ventricle","Ventricular relationships: tapetum, atrium, and temporal horn",0],
-  ["tapetum","Tract","CONNECTS","lateral ventricle","CorticalArea","The tapetum, a thin lamina of the corpus callosum lining the lateral wall of the lateral ventricle, lies medial to the optic radiation, both lining the same wall","Ventricular relationships: tapetum, atrium, and temporal horn",0],
-  ["Meyer's loop","Tract","CONNECTS","LGN","CorticalArea","Meyer's loop, the anterior limb of the optic radiation, curves anteriorly from the lateral geniculate body over the roof of the temporal horn before turning backward toward the occipital lobe, and is the most variable part of the pathway between people","Meyer's loop and the middle radiation fibres",0],
-  ["optic radiation","Tract","TERMINATES_IN","calcarine cortex","CorticalArea","The posterior fibers of the optic radiation leave the lateral geniculate nucleus already angled backward and upward, taking the shortest path to the calcarine cortex, and are the deepest and most medial of the three optic-radiation layers","Posterior radiation fibres and the sagittal stratum's origin",0],
-  ["optic radiation","Tract","MONITORED_BY","awake visual task / subcortical stimulation","Test","Awake visual tasks and subcortical stimulation are feasible in carefully selected patients, but this is not routine and does not replace perimetry","Awake visual testing and tractography limits",0],
-  ["MdLF","Tract","MEMBER_OF","dorsal visual stream","Network","The MdLF's likely role is linking the dorsal visual pathway to semantic areas","MdLF, VOF, and OTS: three posterior lateral tracts",0],
-  ["MdLF-I","Tract","CONNECTS","superior parietal cortex","CorticalArea","MdLF-I to superior parietal cortex/precuneus","MdLF, VOF, and OTS: three posterior lateral tracts",0],
-  ["MdLF-II","Tract","CONNECTS","parieto-occipital cortex","CorticalArea","MdLF-II to parieto-occipital cortex","MdLF, VOF, and OTS: three posterior lateral tracts",0],
-  ["VOF","Tract","CONNECTS","dorsal visual stream","Network","The vertical occipital fasciculus (VOF) runs vertically, bridging the dorsal \"where\" pathway directly to the ventral \"what\" pathway","MdLF, VOF, and OTS: three posterior lateral tracts",0],
-  ["OTS","Tract","SUPPORTS","reading","Function","The occipitotemporal system (OTS) is a dense U-fiber network of the lateral occipital lobe, most likely involved in reading","MdLF, VOF, and OTS: three posterior lateral tracts",0],
-  ["VOF","Tract","CONNECTS","dorsal visual stream","Network","In atlas-based models the VOF links dorsal and ventral visual regions, and the MdLF and occipital aslant relations may help plan a visual-language corridor","VOF and MdLF: emerging, method-dependent anatomy",0],
-  ["ILF","Tract","MONITORED_BY","awake reading task","Test","the task is awake reading, and the error to watch for is reading that breaks down while naming stays completely intact","ILF and VOF: reading, not naming",0],
-  ["VOF","Tract","MONITORED_BY","awake reading task","Test","the task is awake reading, and the error to watch for is reading that breaks down while naming stays completely intact","ILF and VOF: reading, not naming",0],
-  ["anterior commissure","Tract","MEMBER_OF","temporal stem","Tract","The temporal stem is the white matter pedicle between the limen insulae and the temporal lobe, carrying four systems at once: the anterior commissure, the uncinate fasciculus, the IFOF, and Meyer's loop","Temporal stem: four systems in one pedicle",0],
-  ["uncinate fasciculus","Tract","MEMBER_OF","temporal stem","Tract","carrying four systems at once: the anterior commissure, the uncinate fasciculus, the IFOF, and Meyer's loop","Temporal stem: four systems in one pedicle",0],
-  ["IFOF","Tract","MEMBER_OF","temporal stem","Tract","carrying four systems at once: the anterior commissure, the uncinate fasciculus, the IFOF, and Meyer's loop","Temporal stem: four systems in one pedicle",0],
-  ["Meyer's loop","Tract","MEMBER_OF","temporal stem","Tract","carrying four systems at once: the anterior commissure, the uncinate fasciculus, the IFOF, and Meyer's loop","Temporal stem: four systems in one pedicle",0],
-  ["temporal stem","Tract","INJURY_CAUSES","combined 4-system deficit (AC+UF+IFOF+Meyer's loop)","Deficit","A poorly placed cut through the stem can injure all four systems at once, since they converge in the same few millimeters","Temporal stem: four systems in one pedicle",0],
-  ["cingulum","Tract","CONNECTS","corpus callosum","Tract","The dorsal body of the cingulum runs superior to the corpus callosum, a relationship kept separate from the fornix's inferior relationship.","Cingulum: one ring, local on-ramps",0],
-  ["fornix","Tract","INJURY_CAUSES","impaired new learning (bilateral)","Deficit","Bilateral fornix injury can severely impair new learning.","Fornix: the one system with no reserve",0],
-  ["fornix","Tract","MONITORED_BY","memory pathway intraoperative task","Test","Intraoperative testing of memory pathways is limited, so anatomy and the surgical goal need to be even clearer beforehand","Fornix: the one system with no reserve",0],
-  ["corpus callosum","Tract","INJURY_CAUSES","impaired interhemispheric transfer","Deficit","Sectioning a callosal region can impair interhemispheric transfer, but that does not license attributing every reading deficit to one drawn loop.","Corpus callosum: length is not a license",0],
-  ["cingulum","Tract","MEMBER_OF","default mode network","Network","The cingulum is a medial association tract related to the default mode network and the limbic system.","Cingulum, callosum, and fornix: three different risk contracts",0],
-  ["fornix","Tract","SUPPORTS","memory","Function","The fornix is a critical limbic pathway for memory, and its injury can be persistent.","Cingulum, callosum, and fornix: three different risk contracts",0],
-  ["cingulum","Tract","CONNECTS","MFC","CorticalArea","The cingulum links the cortical hubs of the default mode network — the medial frontal cortex (MFC) and the posterior cingulate cortex (PCC) — reconstructed by tractography and shown alongside the bilateral superior parietal cortex (SPC)","Cingulum as the default-mode-network cable",0],
-  ["cingulum","Tract","CONNECTS","PCC","CorticalArea","The cingulum links the cortical hubs of the default mode network — the medial frontal cortex (MFC) and the posterior cingulate cortex (PCC) — reconstructed by tractography and shown alongside the bilateral superior parietal cortex (SPC)","Cingulum as the default-mode-network cable",0],
-  ["cingulum","Tract","INJURY_CAUSES","default mode network dysfunction","Deficit","A cingulum lesion here reads as a network (DMN) problem, not a motor one.","Cingulum as the default-mode-network cable",0],
-  ["FAT","Tract","CONNECTS","SMA","CorticalArea","The FAT crosses the corona radiata obliquely, linking the SMA to the premotor cortex and the inferior frontal gyrus (IFG)","Frontal aslant tract (FAT): course and function",0],
-  ["FAT","Tract","CONNECTS","IFG","CorticalArea","The FAT crosses the corona radiata obliquely, linking the SMA to the premotor cortex and the inferior frontal gyrus (IFG)","Frontal aslant tract (FAT): course and function",0],
-  ["SMA","CorticalArea","CONNECTS","area 44","CorticalArea","The SMA's contributions to area 44 (pars opercularis) and area 8C travel through the FAT, not the SLF","Frontal aslant tract (FAT): course and function",0],
-  ["SMA","CorticalArea","CONNECTS","8C","CorticalArea","The SMA's contributions to area 44 (pars opercularis) and area 8C travel through the FAT, not the SLF","Frontal aslant tract (FAT): course and function",0],
-  ["FAT","Tract","SUPPORTS","speech initiation","Function","The FAT crosses the corona radiata obliquely, linking the SMA to the premotor cortex and the inferior frontal gyrus (IFG) -- it is the cable of speech initiation, distinct from the corticospinal tract (CST).","Frontal aslant tract (FAT): course and function",0],
-  ["crossed FAT","Tract","CONNECTS","corpus callosum","Tract","The crossed FAT, traveling through the corpus callosum, is hypothesized as the key pathway for recovery from SMA syndrome; think of a three-bundle system around the SMA -- ipsilateral FAT, crossed FAT, and CST","Frontal aslant tract (FAT): course and function",0],
-  ["area 44","CorticalArea","MONITORED_BY","counting, naming, repetition, sentence completion","Test","Area 44 (pars opercularis) is mapped with counting, naming, repetition, and sentence completion","Frontal lobe parcels: map first, not preserve",0],
-  ["area 44","CorticalArea","INJURY_CAUSES","transient aphasia","Deficit","Area 44, historically taught to cause permanent aphasia, usually produces a transient deficit if the bundles beneath survive","Frontal lobe parcels: map first, not preserve",0],
-  ["area 45","CorticalArea","SUPPORTS","lexical selection and semantic control","Function","Area 45 (pars triangularis) handles lexical selection and semantic control, costing word-finding difficulty","Frontal lobe parcels: map first, not preserve",0],
-  ["area 45","CorticalArea","INJURY_CAUSES","word-finding difficulty","Deficit","Area 45 (pars triangularis) handles lexical selection and semantic control, costing word-finding difficulty","Frontal lobe parcels: map first, not preserve",0],
-  ["47l","CorticalArea","SUPPORTS","semantic control","Function","area 47l does semantic control where the ventral pathway lands in the frontal lobe","Frontal lobe parcels: map first, not preserve",0],
-  ["IFJa","CorticalArea","SUPPORTS","task-switching / cognitive control","Function","IFJa is a task-switching, cognitive-control node, not a language site -- standard naming testing misses it","Frontal lobe parcels: map first, not preserve",0],
-  ["SFL","CorticalArea","MONITORED_BY","counting and spontaneous speech","Test","In superior or medial frontal surgical corridors, counting and spontaneous speech are the tasks that test it","SFL: superior frontal language area",0],
-  ["right FAT","Tract","CONNECTS","superior frontal gyrus","CorticalArea","The right FAT is reconstructed by tractography, linking the superior frontal gyrus to the inferior frontal gyrus","Right FAT: non-motor domains",0],
-  ["right FAT","Tract","SUPPORTS","executive function","Function","Its executive functions include inhibitory control, working memory, shifting attention, and fluid intelligence","Right FAT: non-motor domains",0],
-  ["FAT","Tract","INJURY_CAUSES","effortful poorly initiated speech","Deficit","Effortful, poorly initiated speech with comprehension intact is the warning sign of FAT interference, not a naming deficit","Superior frontal corridor: counting protects the FAT",0],
-  ["superior thalamic peduncle","Tract","CONNECTS","4","CorticalArea","The superior fan sits under the central lobule, linking the ventral lateral/ventral posterolateral thalamus to motor and sensory cortex (parcel 4), with a corticostriatal shadow to the putamen","Thalamocortical and corticostriatal fans",0],
-  ["posterior thalamic peduncle","Tract","CONNECTS","PGp","CorticalArea","The posterior fan links the pulvinar to parietal cortex (parcel PGp), with a corticostriatal shadow to the posterior striatum","Thalamocortical and corticostriatal fans",0],
-  ["DRTT","Tract","CONNECTS","VL thalamus","CorticalArea","The output climbs from the dentate nucleus, through the superior cerebellar peduncle, decussating in the caudal midbrain, through the red-nucleus region, to the ventral lateral (VL) thalamus, and on to motor and premotor cortex","Cerebellar loop: double decussation",0],
-  ["SLF","Tract","MEMBER_OF","TPFIA","CorticalArea","TPFIA, the temporo-parietal fiber intersection area, sits deep to the angular gyrus, the posterior supramarginal gyrus, and the posterior temporal gyri, where seven tracts converge -- the horizontal segment of the SLF, the arcuate fasciculus, the MdLF, the ILF, the IFOF, the optic radiations, and the tapetum -- making it the densest crossing point in the hemisphere","Conflict zones: TPFIA and beyond",0],
-  ["arcuate fasciculus","Tract","MEMBER_OF","TPFIA","CorticalArea","seven tracts converge -- the horizontal segment of the SLF, the arcuate fasciculus, the MdLF, the ILF, the IFOF, the optic radiations, and the tapetum -- making it the densest crossing point in the hemisphere","Conflict zones: TPFIA and beyond",0],
-  ["MdLF","Tract","MEMBER_OF","TPFIA","CorticalArea","seven tracts converge -- the horizontal segment of the SLF, the arcuate fasciculus, the MdLF, the ILF, the IFOF, the optic radiations, and the tapetum -- making it the densest crossing point in the hemisphere","Conflict zones: TPFIA and beyond",0],
-  ["ILF","Tract","MEMBER_OF","TPFIA","CorticalArea","seven tracts converge -- the horizontal segment of the SLF, the arcuate fasciculus, the MdLF, the ILF, the IFOF, the optic radiations, and the tapetum -- making it the densest crossing point in the hemisphere","Conflict zones: TPFIA and beyond",0],
-  ["IFOF","Tract","MEMBER_OF","TPFIA","CorticalArea","seven tracts converge -- the horizontal segment of the SLF, the arcuate fasciculus, the MdLF, the ILF, the IFOF, the optic radiations, and the tapetum -- making it the densest crossing point in the hemisphere","Conflict zones: TPFIA and beyond",0],
-  ["optic radiation","Tract","MEMBER_OF","TPFIA","CorticalArea","seven tracts converge -- the horizontal segment of the SLF, the arcuate fasciculus, the MdLF, the ILF, the IFOF, the optic radiations, and the tapetum -- making it the densest crossing point in the hemisphere","Conflict zones: TPFIA and beyond",0],
-  ["tapetum","Tract","MEMBER_OF","TPFIA","CorticalArea","seven tracts converge -- the horizontal segment of the SLF, the arcuate fasciculus, the MdLF, the ILF, the IFOF, the optic radiations, and the tapetum -- making it the densest crossing point in the hemisphere","Conflict zones: TPFIA and beyond",0],
-  ["SLF","Tract","MEMBER_OF","language-motor convergence point","CorticalArea","A second conflict zone sits at the posterior inferior/middle frontal gyrus next to the anterior insula, where the SLF, IFOF, FAT, and crossed FAT converge as a language-motor convergence point.","Conflict zones: TPFIA and beyond",0],
-  ["FAT","Tract","MEMBER_OF","motor-network hub (SMA area)","CorticalArea","A third zone sits in the posterior medial frontal region, the SMA area, where the FAT, corpus callosum, cingulum, and thalamic peduncle converge as a motor-network hub.","Conflict zones: TPFIA and beyond",0],
-  ["area 4","CorticalArea","INJURY_CAUSES","permanent paresis","Deficit","Area 4 is priced at permanent paresis of the mapped effector, and area 3b is priced at cortical sensory loss -- patients often rate an anaesthetic hand as worse than mild weakness","Central lobule, first lamina: preserve versus map-first",0],
-  ["3b","CorticalArea","INJURY_CAUSES","cortical sensory loss","Deficit","Area 4 is priced at permanent paresis of the mapped effector, and area 3b is priced at cortical sensory loss -- patients often rate an anaesthetic hand as worse than mild weakness","Central lobule, first lamina: preserve versus map-first",0],
-  ["6v","CorticalArea","MONITORED_BY","articulatory speech arrest task","Test","In area 6v, a stimulation-induced speech arrest is articulatory, anarthria, not aphasic -- separate it from paraphasia before labeling the site language, because the surgical consequence differs","Central lobule, first lamina: preserve versus map-first",0],
-  ["55b","CorticalArea","SUPPORTS","naming, sentence completion, and counting","Function","55b is a small language node for naming, sentence completion, and counting","Central lobule, second lamina: map-first pairs",0],
-  ["55b","CorticalArea","MEMBER_OF","language-semantic network","Network","55b belongs in the language mapping protocol","Central lobule, second lamina: map-first pairs",0],
-  ["43","CorticalArea","INJURY_CAUSES","Foix-Chavany-Marie pattern","Deficit","43 is the orofacial sensorimotor operculum, where bilateral or dominant injury risks the Foix-Chavany-Marie pattern","Central lobule, second lamina: map-first pairs",0],
-  ["OP4","CorticalArea","INJURY_CAUSES","orofacial sensation and tactile discrimination loss","Deficit","43 and OP4 cost orofacial sensation and tactile discrimination if injured, so map them before opening the operculum","Central lobule, second lamina: map-first pairs",0],
-  ["FEF","CorticalArea","SUPPORTS","voluntary gaze","Function","FEF drives voluntary gaze","Central lobule, second lamina: map-first pairs",0],
-  ["6ma","CorticalArea","SUPPORTS","action plan selection and switching","Function","6ma selects and switches action plans","Central lobule, second lamina: named price and the SMA syndrome",0],
-  ["24dd","CorticalArea","CONNECTS","spinal cord","CorticalArea","24dd projects directly to the spinal cord","Central lobule, second lamina: named price and the SMA syndrome",0],
-  ["fornix","Tract","CONNECTS","mammillary bodies","CorticalArea","The fornix is the hippocampus's output cable: it arcs up and around the thalamus, runs forward under the septum, and descends to the mammillary bodies as part of the Papez circuit","Third-ventricle surgery: the fornix and anterior commissure",0],
-  ["M1","CorticalArea","MEMBER_OF","motor network","Network","Motor function is not a single cortical strip -- it is a bouquet of bilateral nodes that only delivers function when the whole bouquet is intact: M1, the SMA, premotor areas, the basal ganglia and thalamus, and sensory cortex.","Motor as an integrated bouquet",0],
-  ["SMA","CorticalArea","MEMBER_OF","motor network","Network","Motor function is not a single cortical strip -- it is a bouquet of bilateral nodes that only delivers function when the whole bouquet is intact: M1, the SMA, premotor areas, the basal ganglia and thalamus, and sensory cortex.","Motor as an integrated bouquet",0],
-  ["SMA","CorticalArea","SUPPORTS","motor planning, initiation and volitional speech","Function","The SMA, in the medial superior frontal gyrus (6ma, 6mp, SCEF, SFL), handles motor planning, initiation and volitional speech, with recovery supported by the contralateral SMA through callosal fibers.","Motor as an integrated bouquet",0],
-  ["corpus callosum","Tract","CONNECTS","SMA","CorticalArea","Four labeled pathways leave the complex, and almost none go straight to M1: the contralateral SMA via the corpus callosum; ipsilateral premotor, opercular and insular areas via the frontal aslant tract (FAT); contralateral premotor areas via the crossed FAT in the mid-callosum; and fibers to the basal ganglia and the corticospinal tract.","SMA output routes",0],
-  ["FAT","Tract","CONNECTS","SMA","CorticalArea","ipsilateral premotor, opercular and insular areas via the frontal aslant tract (FAT)","SMA output routes",0],
-  ["SCEF","CorticalArea","MEMBER_OF","salience network","Network","SCEF also takes part in the salience network","SMA output routes",0],
-  ["STSdp","CorticalArea","MEMBER_OF","language-semantic network","Network","The conceptual store sits in the posterior STS and MTG (STSdp, TE1p, PHT); the IFG holds areas 44 and 45; area 55b connects to the semantic areas through the SLF-2","Semantic language network: four competing models",0],
-  ["TE1p","CorticalArea","MEMBER_OF","language-semantic network","Network","The conceptual store sits in the posterior STS and MTG (STSdp, TE1p, PHT); the IFG holds areas 44 and 45; area 55b connects to the semantic areas through the SLF-2","Semantic language network: four competing models",0],
-  ["SLF-2","Tract","CONNECTS","55b","CorticalArea","area 55b connects to the semantic areas through the SLF-2","Semantic language network: four competing models",0],
-  ["SLF-2","Tract","CONNECTS","STSdp","CorticalArea","area 55b connects to the semantic areas through the SLF-2","Semantic language network: four competing models",0],
-  ["Duffau","Model","CLAIMS","IFOF","Tract","Duffau's model holds that the IFOF is the semantic stream","Semantic language network: four competing models",1],
-  ["Mesulam","Model","CLAIMS","ILF + uncinate fasciculus","Tract","Mesulam's model routes visual input through the ILF to the temporal pole and then to the IFG via the uncinate fasciculus","Semantic language network: four competing models",1],
-  ["Catani","Model","CLAIMS","uncinate fasciculus (via temporal pole from MTG)","Tract","Catani's model starts semantics at the MTG, routing through the temporal pole and uncinate to the IFG","Semantic language network: four competing models",1],
-  ["Sughrue","Model","CLAIMS","SLF/arcuate fasciculus","Tract","Sughrue's meta-analysis instead connects the semantic areas to the IFG via the SLF/arcuate, not the temporal pole or IFOF, plus a U-fiber band in the MTG linking the semantic areas to the temporal pole","Semantic language network: four competing models",1],
-  ["IFOF","Tract","SUPPORTS","semantic processing (word meaning access)","Function","Duffau's model holds that the IFOF is the semantic stream","Semantic language network: four competing models",1],
-  ["ILF + uncinate fasciculus","Tract","SUPPORTS","semantic processing (word meaning access)","Function","Mesulam's model routes visual input through the ILF to the temporal pole and then to the IFG via the uncinate fasciculus","Semantic language network: four competing models",1],
-  ["uncinate fasciculus (via temporal pole from MTG)","Tract","SUPPORTS","semantic processing (word meaning access)","Function","Catani's model starts semantics at the MTG, routing through the temporal pole and uncinate to the IFG","Semantic language network: four competing models",1],
-  ["SLF/arcuate fasciculus","Tract","SUPPORTS","semantic processing (word meaning access)","Function","Sughrue's meta-analysis instead connects the semantic areas to the IFG via the SLF/arcuate, not the temporal pole or IFOF, plus a U-fiber band in the MTG linking the semantic areas to the temporal pole","Semantic language network: four competing models",1],
-  ["arcuate fasciculus","Tract","CONNECTS","STSdp","CorticalArea","Semantic areas in the posterior STS (STSdp) and posterior MTG (TE1p, PHT) communicate with areas 44 and 55b through the arcuate fasciculus and the SLF-2","Dorsal and ventral language streams",0],
-  ["SLF-2","Tract","CONNECTS","TE1p","CorticalArea","Semantic areas in the posterior STS (STSdp) and posterior MTG (TE1p, PHT) communicate with areas 44 and 55b through the arcuate fasciculus and the SLF-2","Dorsal and ventral language streams",0],
-  ["arcuate fasciculus","Tract","MEMBER_OF","dorsal language stream","Network","Dorsal-stream hypotheses cover phonology, repetition and speech planning; ventral-stream hypotheses cover semantics, naming, reading and integrating vision into language","Dorsal and ventral language streams",0],
-  ["IFOF","Tract","MEMBER_OF","ventral language stream","Network","Dorsal-stream hypotheses cover phonology, repetition and speech planning; ventral-stream hypotheses cover semantics, naming, reading and integrating vision into language","Dorsal and ventral language streams",0],
-  ["dorsal language stream","Network","MONITORED_BY","repetition and phonology tasks","Test","Choose the testing battery by the stream at risk: repetition and phonology tasks for the dorsal stream, naming and reading tasks for the ventral stream","Dorsal and ventral language streams",0],
-  ["ventral language stream","Network","MONITORED_BY","naming and reading tasks","Test","Choose the testing battery by the stream at risk: repetition and phonology tasks for the dorsal stream, naming and reading tasks for the ventral stream","Dorsal and ventral language streams",0],
-  ["dorsal language stream","Network","INJURY_CAUSES","phonology and repetition errors","Deficit","dorsal damage shows up as phonology and repetition errors, ventral damage as semantic, naming or reading errors","Dorsal and ventral language streams",0],
-  ["ventral language stream","Network","INJURY_CAUSES","semantic, naming or reading errors","Deficit","dorsal damage shows up as phonology and repetition errors, ventral damage as semantic, naming or reading errors","Dorsal and ventral language streams",0],
-  ["Heschl's gyrus","CorticalArea","MEMBER_OF","auditory network","Network","The auditory areas have several subregions in Heschl's gyrus and the superior temporal gyrus (STG), and are bilateral networks with their own connections through the arcuate fasciculus","Auditory network",0],
-  ["arcuate fasciculus","Tract","CONNECTS","Heschl's gyrus","CorticalArea","The circuit runs from Heschl's gyrus through the STG, the bilateral arcuate fasciculus, area 44 (pars opercularis), area 8C, and the SMA","Auditory network",0],
-  ["area 44","CorticalArea","MEMBER_OF","auditory network","Network","Because area 44, 8C and the SMA are shared nodes, one frontal resection can injure the auditory network along with speech and motor planning","Auditory network",0],
-  ["8C","CorticalArea","MEMBER_OF","auditory network","Network","Because area 44, 8C and the SMA are shared nodes, one frontal resection can injure the auditory network along with speech and motor planning","Auditory network",0],
-  ["SMA","CorticalArea","MEMBER_OF","auditory network","Network","Because area 44, 8C and the SMA are shared nodes, one frontal resection can injure the auditory network along with speech and motor planning","Auditory network",0],
-  ["auditory network","Network","INJURY_CAUSES","combined auditory+speech+motor planning deficit","Deficit","Because area 44, 8C and the SMA are shared nodes, one frontal resection can injure the auditory network along with speech and motor planning","Auditory network",0],
-  ["intraparietal sulcus","CorticalArea","HUB_OF","praxis network","Network","The hub is the intraparietal sulcus, which drives the left SLF praxis network up to the frontal areas 44 and 8C, carried by SLF-2 and SLF-3","Praxis network: SLF hub in the intraparietal sulcus",0],
-  ["SLF-2","Tract","CONNECTS","intraparietal sulcus","CorticalArea","The hub is the intraparietal sulcus, which drives the left SLF praxis network up to the frontal areas 44 and 8C, carried by SLF-2 and SLF-3","Praxis network: SLF hub in the intraparietal sulcus",0],
-  ["SLF-3","Tract","CONNECTS","intraparietal sulcus","CorticalArea","The hub is the intraparietal sulcus, which drives the left SLF praxis network up to the frontal areas 44 and 8C, carried by SLF-2 and SLF-3","Praxis network: SLF hub in the intraparietal sulcus",0],
-  ["area 44","CorticalArea","MEMBER_OF","praxis network","Network","Tool use is an SLF network on the left, even though it involves area 44 and other frontal speech regions","Praxis network: SLF hub in the intraparietal sulcus",0],
-  ["area 44","CorticalArea","MEMBER_OF","language-semantic network","Network","Sharing area 44 with language shows that Broca's area is more complex than it is usually given credit for","Praxis network: SLF hub in the intraparietal sulcus",0],
-  ["SLF","Tract","INJURY_CAUSES","neglect","Deficit","Neglect results from damage to the right SLF, the white-matter backbone of this network, not a single cortical point","Neglect as a network syndrome",0],
-  ["IFOF","Tract","INJURY_CAUSES","allocentric neglect","Deficit","Egocentric neglect ignores the left hemispace; allocentric neglect ignores the left side of objects and is linked to the IFOF","Neglect as a network syndrome",0],
-  ["SMG","CorticalArea","MEMBER_OF","neglect network","Network","Key structures include the SMG, STG/MTG, premotor cortex, and thalamus","Neglect as a network syndrome",0],
-  ["AIP","CorticalArea","SUPPORTS","reach and grasp","Function","AIP and MIP govern reach and grasp","Right parietal parcels: map first, test bisection not speech",0],
-  ["MIP","CorticalArea","SUPPORTS","reach and grasp","Function","AIP and MIP govern reach and grasp","Right parietal parcels: map first, test bisection not speech",0],
-  ["PF","CorticalArea","INJURY_CAUSES","phonological/praxic deficit (left) or neglect contribution (right)","Deficit","PF's price is a phonological/praxic deficit on the left or a contribution to neglect on the right","Right parietal parcels: map first, test bisection not speech",0],
-  ["SLF-1","Tract","TERMINATES_IN","7Am","CorticalArea","It is a station of SLF I, the first branch of the superior longitudinal fasciculus","7Am: superior parietal reach",0],
-  ["7Am","CorticalArea","MONITORED_BY","vision-guided reaching task","Test","Superior parasagittal corridors cross 7Am and SLF I, so the test that matters is vision-guided reaching, not strength testing, which would look falsely normal","7Am: superior parietal reach",0],
-  ["intraparietal sulcus","CorticalArea","CONNECTS","6ma","CorticalArea","The intraparietal-sulcus hub connects to 6ma, area 44, and area 8C","Praxis network revisited: intraparietal hub linked to language",0],
-  ["intraparietal sulcus","CorticalArea","CONNECTS","area 44","CorticalArea","The intraparietal-sulcus hub connects to 6ma, area 44, and area 8C","Praxis network revisited: intraparietal hub linked to language",0],
-  ["intraparietal sulcus","CorticalArea","CONNECTS","8C","CorticalArea","The intraparietal-sulcus hub connects to 6ma, area 44, and area 8C","Praxis network revisited: intraparietal hub linked to language",0],
-  ["intraparietal sulcus","CorticalArea","HUB_OF","language-semantic network","Network","Praxis uses the left SLF and the same intraparietal-sulcus hub linked to language — map both.","Praxis network revisited: intraparietal hub linked to language",0],
-  ["FEF","CorticalArea","MEMBER_OF","dorsal attention network","Network","Its nodes are the frontal eye fields (FEF), the intraparietal sulcus (IPS), and lateral visual areas — a bilateral network","Dorsal attention network (DAN)",0],
-  ["intraparietal sulcus","CorticalArea","MEMBER_OF","dorsal attention network","Network","Its nodes are the frontal eye fields (FEF), the intraparietal sulcus (IPS), and lateral visual areas — a bilateral network","Dorsal attention network (DAN)",0],
-  ["SLF","Tract","MEMBER_OF","ventral attention network","Network","The VAN is a right-hemisphere, SLF network including the ventral premotor cortex and inferior parietal areas","Ventral attention network (VAN)",0],
-  ["FEF","CorticalArea","CONNECTS","intraparietal sulcus","CorticalArea","The bilateral DAN row runs FEF and 6a to the intraparietal sulcus (VIP, LIPd/LIPv, AIP), 7PC/7AM, and lateral occipital areas MT/MST/PH/V4t","DAN and VAN compared",0],
-  ["46","CorticalArea","MEMBER_OF","central executive network","Network","The CEN organizes goal-directed behavior; its prefrontal cluster (9a, 9p, 9-46d, a9-46v, 46) is one of the dominant networks of the human brain","Central executive network (CEN)",0],
-  ["SLF","Tract","MEMBER_OF","central executive network","Network","Sparing the SLF only for language and assuming goal-directed task execution is unaffected ignores that the CEN also runs through it","Central executive network (CEN)",0],
-  ["central executive network","Network","INJURY_CAUSES","impaired goal-directed task execution","Deficit","Sparing the SLF only for language and assuming goal-directed task execution is unaffected ignores that the CEN also runs through it","Central executive network (CEN)",0],
-  ["cingulum","Tract","CONNECTS","PCC","CorticalArea","The anterior frontal hub (a24, s32, p32, 10r) is joined to the PCC/retrosplenial hub (31a, 31pd/pv, d23ab/v23ab, 7m, POS1/2, RSC) by the cingulum; the thalamus and hippocampus correlate with the PCC hub across many datasets","Default mode network (DMN): three hubs",0],
-  ["PGs","CorticalArea","MEMBER_OF","default mode network","Network","The lateral parietal hub (PFm, PGs, PGi) has no direct white-matter link to the medial hubs, consistent with a thalamocortical rather than fiber-tract integration","Default mode network (DMN): three hubs",0],
-  ["default mode network","Network","INJURY_CAUSES","abulia, mutism and motivational deficits","Deficit","Its lesion causes abulia, mutism and profound motivational deficits","Default mode network (DMN): three hubs",0],
-  ["default mode network","Network","MONITORED_BY","complex attentional task (awake)","Test","The DMN activates in the task-negative state, and awake mapping with a complex attentional task recruits it","Default mode network (DMN): three hubs",0],
-  ["SCEF","CorticalArea","MEMBER_OF","salience network","Network","The mid-cingulate cluster covers a32prime, p32prime and SCEF (supplementary and cingulate eye field); the anterior insula and operculum cluster covers AVI, MI, FOP4 and FOP5","Salience network: the DMN/CEN switch",0],
-  ["salience network","Network","INJURY_CAUSES","failure to switch between DMN and CEN modes","Deficit","Failure to switch between modes appears in minimally conscious and vegetative patients; the network is impaired in schizophrenia with severe negative symptoms and in depression","Salience network: the DMN/CEN switch",0],
-  ["VOF","Tract","CONNECTS","dorsal visual stream","Network","The dorsal stream answers \"where\" through spatial vision, bridged to the ventral system by the vertical occipital fasciculus (VOF)","Visual system: four modules and three outflow tracts",0],
-  ["ventral visual stream","Network","INJURY_CAUSES","prosopagnosia","Deficit","The ventral stream answers \"what\": alexia points to the VOF, visual anomia to the ILF, and prosopagnosia to the right ventral stream","Visual system: four modules and three outflow tracts",0],
-  ["SLF-1","Tract","MEMBER_OF","SLF","Tract","The SLF carries six functions — language, praxis, neglect, the DAN, the VAN, and the CEN — split across three parallel components (I, II, III), not one master cable","SLF as a distributed carrier of six networks",0],
-  ["SLF-2","Tract","MEMBER_OF","SLF","Tract","The SLF carries six functions — language, praxis, neglect, the DAN, the VAN, and the CEN — split across three parallel components (I, II, III), not one master cable","SLF as a distributed carrier of six networks",0],
-  ["SLF-3","Tract","MEMBER_OF","SLF","Tract","The SLF carries six functions — language, praxis, neglect, the DAN, the VAN, and the CEN — split across three parallel components (I, II, III), not one master cable","SLF as a distributed carrier of six networks",0],
-  ["FAT","Tract","CONNECTS","SMA","CorticalArea","The FAT connects the SMA to premotor, opercular, insular, and salience networks; the crossed FAT runs through the mid corpus callosum","SLF as a distributed carrier of six networks",0],
-  ["crossed FAT","Tract","CONNECTS","corpus callosum","Tract","the crossed FAT runs through the mid corpus callosum","SLF as a distributed carrier of six networks",0],
-  ["arcuate fasciculus","Tract","INJURY_CAUSES","phonological paraphasia","Deficit","Phonological paraphasias during debulking point to the arcuate fasciculus and the SLF (superior longitudinal fasciculus) border, the dorsal pathway","Classifying the language error: dorsal vs ventral, and error as hypothesis",0],
-  ["IFOF","Tract","INJURY_CAUSES","semantic, lexico-semantic, or proper-name errors","Deficit","Semantic, lexico-semantic, and proper-name errors point to the IFOF (inferior fronto-occipital fasciculus), the ventral pathway, with the ILF (inferior longitudinal fasciculus) and UF (uncinate fasciculus) also implicated in lexico-semantic and proper-name cases specifically","Classifying the language error: dorsal vs ventral, and error as hypothesis",0],
-  ["ILF","Tract","INJURY_CAUSES","lexico-semantic and proper-name errors","Deficit","Semantic, lexico-semantic, and proper-name errors point to the IFOF (inferior fronto-occipital fasciculus), the ventral pathway, with the ILF (inferior longitudinal fasciculus) and UF (uncinate fasciculus) also implicated in lexico-semantic and proper-name cases specifically","Classifying the language error: dorsal vs ventral, and error as hypothesis",0],
-  ["uncinate fasciculus","Tract","INJURY_CAUSES","lexico-semantic and proper-name errors","Deficit","Semantic, lexico-semantic, and proper-name errors point to the IFOF (inferior fronto-occipital fasciculus), the ventral pathway, with the ILF (inferior longitudinal fasciculus) and UF (uncinate fasciculus) also implicated in lexico-semantic and proper-name cases specifically","Classifying the language error: dorsal vs ventral, and error as hypothesis",0],
-  ["SLF","Tract","MEMBER_OF","language-semantic network","Network","This combined load stresses the motor system (corticospinal tract, CST; supplementary motor area, SMA; premotor cortex) and the language system (SLF, IFOF, arcuate fasciculus, temporal semantic areas) at the same time","Double-task monitoring: Duffau's fixed protocol and Sughrue's adaptable toolbox",0],
-  ["Sughrue","Model","SUPPORTS","adaptable task battery (pegboard, cancellation, real-life tasks)","Function","Sughrue, the systematizer, agrees with the network model but focuses on task reliability, feasibility, and decision-making, expanding the toolbox with a grooved pegboard, target cancellation for neglect, and complex real-life tasks like knitting, guitar, tool assembly, and accounting","Double-task monitoring: Duffau's fixed protocol and Sughrue's adaptable toolbox",0],
-  ["FAT","Tract","INJURY_CAUSES","phonological fluency deficit","Deficit","phonological fluency to the left dorsomedial frontal cortex plus the FAT (frontal aslant tract)","Awake mapping outcomes: the Ng cognitive series",0],
-  ["hippocampus","CorticalArea","INJURY_CAUSES","episodic memory deficit","Deficit","episodic memory to the hippocampus and parahippocampus","Awake mapping outcomes: the Ng cognitive series",0],
-  ["optic radiation","Tract","INJURY_CAUSES","right inferior quadrantanopia","Deficit","In the dominant hemisphere, a right inferior quadrantanopia from the optic radiation combined with alexia from VOF/ILF/word-form disconnection can severely impair reading.","Fusiform corridor: the operation is reading, not naming",0],
-  ["SLF-1","Tract","CONNECTS","precuneus","CorticalArea","Dorsal. Superior frontal gyrus to precuneus. Medial wall: paracentral lobule and mid-cingulate.","SLF I",0],
-  ["SLF-1","Tract","MONITORED_BY","initiation and motor planning task","Test","Initiation and motor planning. Not MEPs alone.","SLF I",0],
-  ["SLF-2","Tract","CONNECTS","angular gyrus","CorticalArea","Middle and longest. Pars triangularis and middle frontal gyrus to angular gyrus and inferior parietal lobule. A fan, not a focal cable.","SLF II",0],
-  ["SLF-2","Tract","MONITORED_BY","line bisection task","Test","Right: line bisection. Left: language and praxis.","SLF II",0],
-  ["SLF-2","Tract","INJURY_CAUSES","neglect","Deficit","Right: neglect. Disconnection of the right SLF II predicts lasting neglect better than any single cortical site. A transcortical path to a deep right atrial lesion goes through this cable.","SLF II",0],
-  ["SLF-3","Tract","INJURY_CAUSES","articulation errors and apraxia of speech","Deficit","Left: articulation errors and apraxia of speech during naming. Orofacial praxis. Right: visuospatial attention. First tract at risk when the frontoparietal operculum is opened.","SLF III",0],
-  ["SLF-3","Tract","INJURY_CAUSES","visuospatial attention deficit","Deficit","Left: articulation errors and apraxia of speech during naming. Orofacial praxis. Right: visuospatial attention. First tract at risk when the frontoparietal operculum is opened.","SLF III",0],
-  ["arcuate fasciculus","Tract","TERMINATES_IN","6r","CorticalArea","Heaviest frontal stations are premotor and opercular: 6r, then FOP4, then area 44. Temporal end is TE1p, PHT, and posterior STS. The vertical piece hangs PFm over TE1p.","Arcuate, left",0],
-  ["arcuate fasciculus","Tract","TERMINATES_IN","TE1p","CorticalArea","Temporal end is TE1p, PHT, and posterior STS.","Arcuate, left",0],
-  ["arcuate fasciculus","Tract","MONITORED_BY","naming and counting task","Test","Naming and counting for a phonemic error. In the posterior temporal corridor, repetition and naming, not counting alone.","Arcuate, left",0],
-  ["right arcuate fasciculus","Tract","INJURY_CAUSES","prosody, visuospatial attention, social cognition deficit","Deficit","Prosody, visuospatial attention, social cognition. Standard language tests do not ask those questions.","Arcuate, right",0],
-  ["right arcuate fasciculus","Tract","MONITORED_BY","task specific to right-hemisphere function","Test","A negative naming map does not clear it. The task has to ask what this side actually does.","Arcuate, right",0],
-  ["IFOF","Tract","MONITORED_BY","continuous naming task","Test","Continuous naming along the stem and the subinsular floor.","IFOF",0],
-  ["IFOF","Tract","INJURY_CAUSES","semantic paraphasia","Deficit","Semantic paraphasia, the same error anywhere along the cable. Semantic errors point here. Lexicosemantic errors and proper names also implicate the ILF and the uncinate.","IFOF",0],
-  ["extreme capsule","Tract","CONNECTS","insula","CorticalArea","Same subinsular corridor as the IFOF. Still disputed whether it is a second cable or the same system counted twice. Atlas landings: 7AL, 7PC, VIP, and insular-opercular PoI1, PoI2, PI.","Extreme capsule",1],
-  ["ILF","Tract","CONNECTS","temporal pole","CorticalArea","Occipital pole to temporal pole, deep to the fusiform, along the inferior temporal gyrus toward the lingual gyrus and dorsolateral occipital lobe.","ILF",0],
-  ["ILF","Tract","MONITORED_BY","awake reading task","Test","Left occipitotemporal surgery: awake reading, not naming alone.","ILF",0],
-  ["ILF","Tract","INJURY_CAUSES","acquired prosopagnosia","Deficit","Right disconnection: the lesion pattern of acquired prosopagnosia.","ILF",0],
-  ["ILF","Tract","INJURY_CAUSES","pure alexia","Deficit","Left ILF and VOF, with splenial afferents: pure alexia. The patient writes the sentence and cannot read it back.","ILF",0],
-  ["VOF","Tract","INJURY_CAUSES","pure alexia","Deficit","Left ILF and VOF, with splenial afferents: pure alexia. The patient writes the sentence and cannot read it back.","ILF",0],
-  ["uncinate fasciculus","Tract","INJURY_CAUSES","proper-name anomia","Deficit","The real cost shows on formal testing: proper names and famous faces on the dominant side, socioemotional judgment on the other. Usually subclinical, because of redundancy. Bilateral loss, or a dominant cut into an already damaged semantic system, is what hurts.","Uncinate",0],
-  ["intraoperative mapping","Test","MONITORED_BY","late severe deficit rate","Deficit","Late severe deficit was 3.4% with intraoperative mapping and 8.2% without. Those two meta-analyses are not combined.","Deficits that are not a tract cut",0],
-];
+// Each edge is an original summary of one paper. The ninth field identifies
+// the paper. The final field limits which observations the Lab may display.
+const rows=[];
+function link(subject,type,relation,object,kind,summary,method,pmid,limits={}) {
+  rows.push(Object.freeze([subject,type,relation,object,kind,summary,method,
+    Boolean(limits.hypothesis),String(pmid),Object.freeze(limits)]));
+}
+function route(subject,targets,summary,pmid,method='Fibre dissection') {
+  for(const target of targets)link(subject,'Tract','CONNECTS',target,'CorticalArea',summary,method,pmid);
+}
+function observation(subject,object,summary,method,pmid,limits) {
+  link(subject,'Tract','INJURY_CAUSES',object,'Deficit',summary,method,pmid,limits);
+}
+function task(subject,object,summary,pmid) {
+  link(subject,'Tract','MONITORED_BY',object,'Test',summary,'Electrical mapping',pmid);
+}
+const left={side:'L'};
+const semantic='semantic processing (word meaning access)';
+const mapping='Electrical mapping';
+const combined='Tractography and dissection';
+const proposal={hypothesis:true};
+
+route('IFOF',['frontal operculum','occipital cortex','parietal cortex','basal temporal cortex'],
+  'Cortex-sparing dissection traced inferior fronto-occipital fibres from the frontal operculum to posterior cortical regions through the temporal stem and sagittal stratum.',21767263);
+route('IFOF',['inferior frontal gyrus','middle frontal gyrus','dorsolateral prefrontal cortex'],
+  'In this dissection series, superficial fibres reached the inferior frontal gyrus. A deeper component reached the middle frontal and dorsolateral prefrontal regions.',22200882,combined);
+route('uncinate fasciculus',['orbitofrontal cortex','anterior temporal lobe'],
+  'The authors traced the uncinate across the limen insulae between anterior temporal and orbital frontal cortex.',21767263);
+route('ILF',['fusiform gyrus','occipital cortex'],
+  'Dissection isolated a component of the inferior longitudinal fasciculus between fusiform and occipital gyri.',21767263);
+route('SLF-2',['angular gyrus','caudal middle frontal gyrus','dorsal precentral gyrus'],
+  'SLF II commonly linked the angular gyrus with dorsal precentral and caudal middle frontal regions in this reconstruction and dissection study.',25782434,combined);
+route('SLF-3',['supramarginal gyrus','ventral precentral gyrus','pars opercularis'],
+  'The investigators traced SLF III from the supramarginal gyrus toward ventral precentral cortex and pars opercularis.',25782434,combined);
+route('FAT',["Broca's region",'pre-SMA','anterior cingulate'],
+  'The frontal aslant tract was described between inferior frontal cortex and medial frontal regions, including pre-SMA and anterior cingulate.',23820597,'Diffusion tractography');
+link('arcuate fasciculus','Tract','MEMBER_OF','SLF','Tract',
+  'In the terminology of this dissection study the arcuate was the deep, direct component of the longitudinal system.','Fibre dissection',21767263);
+for(const tract of ['IFOF','uncinate fasciculus','optic radiation','anterior commissure'])
+  link(tract,'Tract','MEMBER_OF','temporal stem','Tract',
+    'The tractography study examined these fibres along the inferior limiting sulcus, using the limen and temporal horn as landmarks.','Diffusion tractography',18377258);
+link('IFOF','Tract','MEMBER_OF','sagittal stratum','Tract',
+  'The investigators followed the IFOF through the temporal stem into the sagittal stratum.','Fibre dissection',21767263);
+link("Meyer's loop",'Tract','MEMBER_OF','optic radiation','Tract',
+  'The anterior extent of the temporal loop varied between individuals in this tractography series.','Temporal lobe surgery',19460796);
+
+link('IFOF','Tract','SUPPORTS',semantic,'Function',
+  'Stimulation along the left IFOF interrupted verbal and nonverbal semantic performance in an awake glioma series.',mapping,23778263);
+link('ILF','Tract','SUPPORTS',semantic,'Function',
+  'An indirect semantic route through the ILF was proposed. In this series left ILF stimulation did not elicit language interference.',mapping,17264096,proposal);
+link('uncinate fasciculus','Tract','SUPPORTS',semantic,'Function',
+  'In primary progressive aphasia, measures of uncinate damage correlated with performance on a vocabulary test. This is an association in a degenerative disease.','Diffusion tractography',23820597);
+link('Mandonnet and colleagues','Model','CLAIMS','IFOF','Tract',
+  'The authors proposed a direct semantic route through the left inferior fronto-occipital fasciculus based on stimulation findings.','Proposed model',17264096,proposal);
+link('area 44','CorticalArea','SUPPORTS','syntactic processing','Function',
+  'An fMRI experiment found a response in area 44 when syntactic cues were retained while semantic cues were removed.','Task fMRI',25871627);
+link("Broca's region",'CorticalArea','SUPPORTS','language processing','Function',
+  'Single-subject fMRI separated language-selective regions from adjacent regions recruited across tasks within the broader frontal territory.','Task fMRI',23063434);
+link('anterior insula','CorticalArea','HUB_OF','salience network','Network',
+  'A review discusses the anterior insula as a hub in the salience network and a candidate mediator of interactions between networks.','Review',35700753);
+for(const network of ['default mode network','central executive network'])
+  link('salience network','Network','INTERACTS',network,'Network',
+    'Dynamic causal modelling of fMRI suggested that the salience network participates in switching between default mode and executive networks.','Functional connectivity model',24862074,proposal);
+link('cingulum','Tract','SUPPORTS','episodic memory','Function',
+  'A review associates parahippocampal cingulum fibres with episodic memory, with different associations for dorsal fibres.','Review',29753752);
+link('SMA','CorticalArea','ASSOCIATION','postoperative motor deficits','Function',
+  'In a tumour surgery cohort, deficits without a corresponding motor evoked potential change were associated with combined resection of supplementary motor, dorsal premotor and anterior cingulate regions.','Motor monitoring study',33615216);
+link('CST','Tract','SUPPORTS','motor function','Function',
+  'Corticospinal fibres descend through the internal capsule and cerebral peduncle toward the medullary pyramid.','Review of motor somatotopy',21623594);
+
+observation('arcuate fasciculus','phonological paraphasia',
+  'During left dominant-hemisphere glioma mapping, stimulation along the arcuate elicited sound substitutions. This was a transient task response.',mapping,18759577,left);
+observation('IFOF','semantic paraphasia',
+  'Stimulation along the left inferior fronto-occipital fasciculus elicited substitutions related in meaning to the target word.',mapping,18759577,left);
+observation('ILF','alexia',
+  'Stimulation of the left inferior longitudinal fasciculus in the sagittal stratum interrupted reading in a glioma series.',mapping,24484222,left);
+observation('uncinate fasciculus','proper-name anomia',
+  'After left uncinate removal, patients in this series had persistent difficulty naming people even when common object naming improved.','Postoperative testing',25348267,left);
+observation('FAT','difficulty completing a sentence',
+  'Participants could name a picture but failed to complete a sentence during stimulation at cortical sites corresponding to reconstructed left FAT terminations.',mapping,32673898,left);
+observation('SLF-2','neglect',
+  'Among the frontoparietal pathways studied after right hemisphere damage, SLF II damage best predicted left spatial neglect.','Lesion association',23162045,{side:'R'});
+observation("Meyer's loop",'contralateral superior quadrantanopia',
+  'After anterior temporal resection, field loss involved the opposite upper quadrant. The extent of the anterior loop differed among individuals.','Perimetry and tractography',19460796,{site:'anterior temporal resection'});
+observation('fornix','acute amnesia',
+  'Acute amnesia accompanied an infarct involving the anterior columns of the fornix on both sides in a single case.','Published case report',38700142,{condition:'bilateral'});
+observation('corpus callosum','difficulty reading in the left visual field',
+  'A review describes impaired reading of text shown in the left visual field after callosal damage.','Disconnection studies',18603234,{site:'callosal damage'});
+task('optic radiation','diagonal picture naming',
+  'Participants named pictures in opposite visual quadrants during stimulation. The investigators recorded transient visual disturbances.',22794319);
+task('FAT','sentence completion',
+  'The study compared picture naming with sentence completion at cortical sites corresponding to left FAT terminations.',32673898);
+task('IFOF','semantic association',
+  'Verbal and nonverbal tasks were used to investigate semantic interference along the left IFOF.',23778263);
+task('ILF','reading aloud',
+  'The investigators tested reading during awake mapping of the left sagittal stratum.',24484222);
+task('arcuate fasciculus','language mapping',
+  'The authors recorded phonemic errors at arcuate sites during left-sided subcortical mapping.',18759577);
+export const CONNECTION_ROWS=Object.freeze(rows);

@@ -19,7 +19,7 @@ import * as W3_motorBeyondM1 from './lessons/motor-beyond-m1.js';
 import * as W3_controlNetwork from './lessons/control-network.js';
 import * as W3_readingRoute from './lessons/reading-route.js';
 import {DISSECTION_PLATES} from './dissection_references.js';
-export const CONTENT_VERSION='2026-12-29.1';
+export const CONTENT_VERSION='2026-12-29.2';
 export const REVIEW_STATUSES=Object.freeze(['draft','author-reviewed','peer-reviewed']);
 export const EVIDENCE_CLASSES=Object.freeze(['atlas','reconstruction','association',
   'schematic','recovery_overlay','functional_measurement','model_metric',
@@ -53,6 +53,50 @@ export const REGIONS=Object.freeze({...BASE_REGIONS,...W3_limen.REGIONS,...W3_in
 // reachable in the player's Sources & limits section.
 export function sourceIdsForStep(step,regions=REGIONS){
   return [...new Set([...step.sources,...step.regions.flatMap(id=>regions[id].sources)])];
+}
+
+// Selected publications beside each relationship. The complete direct and
+// regional bibliography remains available separately in the source drawer.
+const READINGS={
+  'motor-cst':['R1 M1','M9 R11 R23','M4 R2','M4','R2 M5 R10','R2','M6 R28','B8 B5 R27','M2','R2 M9 R27 R26'],
+  'fat-language':['R9 S4','S4 M4','R7','R6 S4','M9 R11 R23 R26'],
+  'optic-radiation':['R3 R4','R4','R3','R4','M11 M12 R4'],
+  interoception:['R5 M1','R5','R2 R5','S11 S12','R2 R13 R24 R25'],
+  'evidence-classes':['M1 R1','M11 D2','S4 R7','M1 M11 R7'],
+  'sampling-support':['M10 D2','S8 D2','S8','M10 M11'],
+  'internal-capsule':['R2 Q5','Q5 M6','R10','M5','R2 Q4','Q6','R14 R10'],
+  'corpus-callosum':['K4 K1','K5','K3 M9 R23 R26','K1 K5','K1 K3','R16 K2','K7 R16'],
+  'ventral-stream':['R3 K3','V2 V6','Q4 R3 V7','N6','V4 V7','N5 N6'],
+  'brainstem-corridors':['R15 B3','B3 B4','B3 B5','B5','B3 B6','B2 B1','R20 B4'],
+  'attention-networks':['N2 N4','N2','N3 N4','N13','N14 N16 N4','N3 N4'],
+  'language-networks':['N5 N7','N5 R21','N5 N6','N15 N6','R6 R7','N7','R21 N5 N6'],
+  'default-mode-network':['N1 N9','N9 N10','N10','N9','N8 N9','N9 N10'],
+  'salience-network':['N11','R2 R5','N11 N13','N12','N11','N11 N12 N13'],
+  'limen-crossroads':['R3 Q4','Q4','Q4 R3','LC1 R3','LC2 LC1','Q4','Q4'],
+  'insular-floor':['Q1 R5','Q4 R3','K3 R2','Q1 R2 R12 R13','R2 Q5','R12 R13 R25'],
+  'medial-system':['MS2 R18 R19','R22 MS2','MS1 MS3','MS1 MS3','MS2 MS3','R18 R19'],
+  'motor-beyond-m1':['MB1 MB3','MB2','R23 M9 R11 R26','MB3 MB5','M4 D2','M5','R15'],
+  'control-network':['CN1 CN2','CN2 N13','M1 CN1','CN1 CN3','CN4','CN2 N13','CN3'],
+  'reading-route':['RR4 R16','RR1','RR1 N15','RR5','R17 RR6','RR2','RR2 N5','RR2'],
+};
+
+// Recaps synthesise several relationships. The last relationship alone is
+// rarely the right bibliography for the final answer.
+const RECAP_READINGS={
+  'motor-cst':'R2 M9 R27 R11','fat-language':'R23 R11 R26 R6','optic-radiation':'R4 M10 M11',
+  interoception:'R2 R13 R24 R25','evidence-classes':'M1 M11 R7','sampling-support':'M10 M11',
+  'internal-capsule':'R2 R10 R14','corpus-callosum':'K7 R16','ventral-stream':'N5 N6',
+  'brainstem-corridors':'R20 B4','attention-networks':'N3 N4 N16','language-networks':'R21 N5 N6',
+  'default-mode-network':'N9 N10','salience-network':'N11 N12 N13','limen-crossroads':'Q4 R3 LC1',
+  'insular-floor':'R2 R12 R13 R25','medial-system':'MS2 R22 R18','motor-beyond-m1':'MB2 M5 R15 R11',
+  'control-network':'CN2 N13 CN3','reading-route':'RR4 R16 R17 RR1',
+};
+
+export const relationshipStudies=(lesson,index)=>READINGS[lesson.id]?.[index]?.split(' ')??[];
+export const recapStudies=lesson=>RECAP_READINGS[lesson.id]?.split(' ')??[];
+export function studyLabel(source){
+  const name=source.title.split(' · ')[0];
+  return name.replace(/, (\d{4}), .+$/,', $1');
 }
 
 // Declarative per-step scene state. 'follow' means: use the current hemisphere
@@ -135,13 +179,11 @@ export function validateLessons(lessons=LESSONS,{sources=SOURCES,regions=REGIONS
   for(const [id,s] of Object.entries(sources)){
     if(s.id!==id||!s.title||!s.scope||!EVIDENCE_CLASSES.includes(s.evidenceClass))
       throw new Error(`Invalid source ${id}`);
-    if(s.url){
-      const url=new URL(s.url);
-      if(url.protocol!=='https:')throw new Error(`Invalid source URL ${id}`);
-      const paper=url.href.toLowerCase().replace(/\/$/,'');
-      if(papers.has(paper))throw new Error(`Duplicate source ${id}`);
-      papers.add(paper);
-    }
+    if(typeof s.url!=='string'||!/^https:\/\/(?:pubmed\.ncbi\.nlm\.nih\.gov\/[1-9]\d*\/?|doi\.org\/10\.\d{4,9}\/[^?#\s]+)$/.test(s.url))
+      throw new Error(`Invalid source URL ${id}`);
+    const paper=s.url.toLowerCase().replace(/\/$/,'');
+    if(papers.has(paper))throw new Error(`Duplicate source ${id}`);
+    papers.add(paper);
   }
   for(const [id,r] of Object.entries(regions)){
     if(!r.name||!r.text||!EVIDENCE_CLASSES.includes(r.evidenceClass)||!Array.isArray(r.sources)||!r.sources.length)
@@ -155,15 +197,20 @@ export function validateLessons(lessons=LESSONS,{sources=SOURCES,regions=REGIONS
     if(l.reviewStatus==='author-reviewed'&&l.reviewedBy!=null)throw new Error(`Author-reviewed lesson ${l.id} must not set reviewedBy`);
     if(l.reviewStatus==='peer-reviewed'&&!(typeof l.reviewedBy==='string'&&l.reviewedBy.trim()))throw new Error(`Peer-reviewed lesson ${l.id} requires reviewedBy`);
     ids.add(l.id);
-    for(const s of l.steps){
+    if(READINGS[l.id]?.length!==l.steps.length)throw new Error(`Incomplete relationship readings in ${l.id}`);
+    for(const [index,s] of l.steps.entries()){
       if(s.referencePlate!=null&&!Object.hasOwn(DISSECTION_PLATES,s.referencePlate))throw new Error(`Unknown dissection reference in ${l.id}`);
       if(!s.title||!s.text||!s.notes||!EVIDENCE_CLASSES.includes(s.evidenceClass)||
-        !Array.isArray(s.sources)||!Array.isArray(s.regions))throw new Error(`Invalid step in ${l.id}`);
+        !Array.isArray(s.sources)||!s.sources.length||!Array.isArray(s.regions))throw new Error(`Invalid step in ${l.id}`);
       if(s.sources.some(id=>!sources[id])||s.regions.some(id=>!regions[id]))throw new Error(`Unresolved reference in ${l.id}`);
+      const readings=relationshipStudies(l,index);
+      if(!readings.length||readings.some(id=>!s.sources.includes(id)))throw new Error(`Invalid reading in ${l.id} relationship ${index+1}`);
       s.regions.forEach(id=>usedRegions.add(id));
       sourceIdsForStep(s,regions).forEach(id=>usedSources.add(id));
       validateScene(s.scene,l.id);
     }
+    const recap=recapStudies(l);
+    if(!recap.length||recap.some(id=>!l.steps.some(s=>s.sources.includes(id))))throw new Error(`Invalid recap reading in ${l.id}`);
   }
   for(const id of Object.keys(regions))if(!usedRegions.has(id))throw new Error(`Unreferenced region ${id}`);
   for(const id of Object.keys(sources))if(!usedSources.has(id))throw new Error(`Unreferenced source ${id}`);

@@ -58,7 +58,7 @@ test('testing registry integrity matches tracts.json families, surface.json parc
   assert.equal(TEST_LENSES.length, 4);
   assert.equal(LESION_PRESETS.length, 6);
   assert.equal(SCENARIO_DRILLS.length, 5);
-  assert.equal(Object.keys(TESTING_SOURCES).length, 50);
+  assert.equal(Object.keys(TESTING_SOURCES).length, 58);
 
   const dulipTasks = TESTING_TASKS.filter(t => t.id.startsWith('dulip-'));
   assert.equal(dulipTasks.length, 17, 'All 17 DuLIP tasks are registered');
@@ -324,4 +324,27 @@ test('all 6 lesion presets classify real HCP1065 tracts.bin bundles and partitio
     ['dulip-object-naming', 'task-awake-reading'],
   );
   assert.deepEqual(parseLabParams('').tasks, []);
+});
+
+test('the guide identifies its published protocol and avoids invented settings in fictional vignettes', () => {
+  const find = id => MODALITIES.find(m => m.id===id);
+  for (const id of ['lf-bipolar-des', 'awake-double-task']) {
+    assert(find(id).sourceIds.some(key => TESTING_SOURCES[key].url.endsWith('/30753319/')));
+  }
+  assert.match(find('hf-monopolar-to5').parameters,/Seidel.*0\.5 ms.*4 ms/);
+  assert.match(find('tes-dcs-mep').parameters,/more than 50%.*stable/i);
+  for (const row of COMPARISON_ROWS) assert(row.sourceIds?.length && row.sourceIds.every(id=>TESTING_SOURCES[id]?.url));
+  const positions = SCENARIO_DRILLS.map(item => item.options.findIndex(opt => opt.correct));
+  assert.equal(new Set(positions).size, 3);
+  for (const item of SCENARIO_DRILLS) {
+    const wrong = evaluateDrill(item.id, item.options.find(opt => !opt.correct).id);
+    assert.equal(wrong.correctLabel, item.options.find(opt => opt.correct).label);
+    assert.equal(wrong.correctRationale, item.options.find(opt => opt.correct).rationale);
+    assert.doesNotMatch(item.stem,/\d+(?:\.\d+)?\s*(?:mA|Hz|mm|seconds?)/);
+    for(const option of item.options)assert.doesNotMatch(option.label,/\d+\s*(?:mA|Hz|mm)/);
+  }
+  for (const task of TESTING_TASKS.filter(t=>!t.id.startsWith('dulip-')))assert.doesNotMatch(task.timing,/4 s/);
+  const optic=TRACT_PROTOCOLS.find(p=>p.id==='cnii-bilateral');
+  assert.match(optic.execution,/visual evoked potentials/i);
+  assert( optic.sourceIds.some(id=>TESTING_SOURCES[id].url.includes('/34301198/')));
 });

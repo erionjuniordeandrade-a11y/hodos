@@ -192,7 +192,7 @@ const REQUESTS = {
   local_anesthetic: (a) => ({
     next: { ...a, painNrs: Math.max(0, a.painNrs - 5), localBlockSec: 600 },
     costSec: LOCAL_ANESTHETIC_SEC,
-    message: `Local anesthetic to the dura and wound edge (${LOCAL_ANESTHETIC_SEC} s). Pain eases without added sedation.`,
+    message: `Local anesthetic requested. The patient reports less pain.`,
   }),
   opioid_bolus: (a) => ({
     next: { ...a, painNrs: Math.max(0, a.painNrs - 4), sedationPct: Math.min(100, a.sedationPct + 22) },
@@ -238,7 +238,7 @@ export const CONFOUND_MESSAGES = Object.freeze({
 /** Why an excluded trial cannot be used: the patient's state, else the afterdischarge. */
 export function excludedTrialMessage(trial, use) {
   return CONFOUND_MESSAGES[trial?.stateConfound]
-    ?? `Afterdischarges can spread beyond the stimulation site. This response cannot be ${use}.`;
+    ?? `The exercise excludes trials with afterdischarges. This response cannot be ${use}.`;
 }
 
 /** While low pressure holds the dMEP down, an aspiration step cannot raise it. */
@@ -341,23 +341,23 @@ export function vitalsAdvice(state) {
   const lighten = requestTarget('lighten_sedation');
   if (mapOf(a, state.perforatorIschemia?.mapBoostActive) < HYPOTENSION_MAP_MMHG) {
     return { id: 'raise_pressure', target: requestTarget('vasopressor'),
-      text: 'MAP is low. Right panel · Anesthesia → Vasopressor, then lighten sedation.' };
+      text: 'The simulated MAP is low. Review the anesthesia controls.' };
   }
   if (level === 'oversedated') {
     return { id: 'lighten_sedation', target: lighten,
-      text: 'The patient is oversedated and cannot follow tasks or breathing instructions. Right panel · Anesthesia → Lighten sedation.' };
+      text: 'The patient is oversedated and cannot follow tasks or breathing instructions. Review the sedation control.' };
   }
   if (swellingOf(a, state) >= BULGING_SWELLING_MM) {
     return { id: 'coach_breathing', target: requestTarget('coach_breathing'),
-      text: 'EtCO₂ is high and the brain is bulging. Right panel · Anesthesia → Coach breathing before aspirating.' };
+      text: 'EtCO₂ is high and the brain is bulging. Review the breathing control.' };
   }
   if (a.painNrs >= SEVERE_PAIN_NRS) {
     return { id: 'treat_pain', target: requestTarget('local_anesthetic'),
-      text: 'Severe pain: task trials are unreadable. Right panel · Anesthesia → Local anesthetic (costs awake time) or Opioid bolus (sedates).' };
+      text: 'Severe pain. The exercise excludes this trial. Review pain control.' };
   }
   if (level === 'drowsy') {
     return { id: 'lighten_sedation', target: lighten,
-      text: 'The patient is drowsy; slowed answers are not site-specific. Right panel · Anesthesia → Lighten sedation.' };
+      text: 'The patient is drowsy; slowed answers are not site-specific. Review the sedation control.' };
   }
   return null;
 }

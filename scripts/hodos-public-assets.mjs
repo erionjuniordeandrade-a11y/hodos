@@ -7,6 +7,7 @@ export const modules=[
   'connections.js','connections_route.js','connections_graph.js','connections_data.js',
   'lesion_lab.js','lesion_model.js','lesion_evidence.js','lesion_story.js','lesion_labels.js',
   'awake_sim.js',
+  'sim/sim_practice_record.js','sim/sim_evidence.js',
   'sim/sim_spatial.js','sim/sim_spatial_build.js',
   'sim/sim_fsm.js','sim/sim_fsm_state.js','sim/sim_fsm_ops.js','sim/sim_fsm_stim.js','sim/sim_fsm_tags.js','sim/sim_fsm_events.js','sim/sim_fsm_replay.js',
   'sim/sim_neurophys.js','sim/sim_neurophys_core.js','sim/sim_neurophys_stim.js','sim/sim_neurophys_resect.js','sim/sim_neurophys_score.js','sim/sim_hemostasis.js','sim/sim_anesthesia.js','sim/sim_baseline.js','sim/sim_case_variants.js',

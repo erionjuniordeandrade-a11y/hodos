@@ -113,7 +113,7 @@ export function validateTestingRegistry(tractFamilies = null, parcelCodes = null
     }
   }
 
-  for (const mod of MODALITIES) {
+  for (const mod of [...MODALITIES, ...COMPARISON_ROWS]) {
     if (!mod.sourceIds.length || mod.sourceIds.some(id => !TESTING_SOURCES[id])) {
       throw new Error(`Unresolved source on modality ${mod.id}`);
     }
@@ -348,6 +348,8 @@ export function evaluateDrill(drillId, optionId) {
     correct: option.correct,
     rationale: option.rationale,
     correctOptionId: correctOption.id,
+    correctLabel: correctOption.label,
+    correctRationale: correctOption.rationale,
     targetId: drill.targetId,
     sourceIds: drill.sourceIds,
   };

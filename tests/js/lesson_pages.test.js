@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {buildHodos} from '../../scripts/build-hodos.mjs';
-import {LESSONS,SOURCES,sourceIdsForStep} from '../../viewer/lesson_content.js';
+import {LESSONS,SOURCES,sourceIdsForStep,relationshipStudies,recapStudies} from '../../viewer/lesson_content.js';
+import {TEACHING_GUIDES} from '../../viewer/lesson_briefings.js';
 import {extractSingleElement,rootAbsoluteMarkup,validateLessonKeys} from '../../scripts/lesson-pages.mjs';
 import {withCurrent} from '../../scripts/site-shell.mjs';
 
@@ -47,6 +48,15 @@ test('lesson page build emits 20 pages and an index with complete static teachin
   assert.equal(new Set(descriptions).size,20);
   assert.equal(new Set(canonicals).size,20);
   for(const {lesson,html} of pages){
+    assert.match(html,/Clinical examples are fictional/);
+    const readings=[...html.matchAll(/<div class="lesson-reading">([^]*?)<\/div>/g)].map(([,row])=>
+      [...row.matchAll(/<a href="([^"]+)"/g)].map(([,url])=>url));
+    const expectedReadings=[
+      ...lesson.steps.map((_,index)=>relationshipStudies(lesson,index)),
+      ...TEACHING_GUIDES[lesson.id].takeaways.map(point=>relationshipStudies(lesson,point.step)),
+      recapStudies(lesson),
+    ].map(ids=>ids.map(id=>SOURCES[id].url));
+    assert.deepEqual(readings,expectedReadings,`relationship, takeaway and final explanation links: ${lesson.id}`);
     assert.equal(titleOf(html),`${escapeHTML(lesson.title)} · Hodos`);
     assert.equal(canonicalOf(html),`https://hodosatlas.com/lessons/${lesson.id}`);
     assert.match(html,new RegExp(`<h1>${escapeHTML(lesson.title)}<\\/h1>`));

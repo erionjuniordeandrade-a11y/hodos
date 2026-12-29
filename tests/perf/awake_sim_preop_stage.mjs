@@ -111,7 +111,7 @@ export async function verifyNavigationAndPreop(page, { base, report, captureWind
     `Stage 1 above-the-fold (HUD/tools hidden, CTA y=${Math.round(ctaBox.y + ctaBox.height)}<=880), 3D diffuse LGG (${canvasStats.colorBuckets} buckets), T1 MRI strip + 320px Lightbox verified`,
   );
 
-  // 2. Stage 1 Multimodal Battery: Double-Task auto-swap, 360 s budget enforcement, Practice Mode unlock
+  // 2. Stage 1 Multimodal Battery: Double-Task auto-swap, open-ended task selection
   assert.equal(await page.evaluate(() => window.__awakeSimTest.stage), 'PREOP_BATTERY');
   assert.equal(await page.locator('#xrayToggle').isDisabled(), true);
   assert.equal(await page.locator('#startMappingBtn').isDisabled(), true);
@@ -126,25 +126,14 @@ export async function verifyNavigationAndPreop(page, { base, report, captureWind
   for (const id of ['counting', 'pptt_semantic', 'repetition_phonological', 'line_bisection', 'visual_field_naming']) {
     await page.locator(`#batteryTaskList label[data-task-id="${id}"] input`).check();
   }
-  assert.equal(await page.locator('#batteryValidation').getAttribute('data-error'), 'true');
-  assert.equal(await page.locator('#startMappingBtn').isDisabled(), true, 'Graded Mode must block >360 s battery');
-
-  const overRes = await page.evaluate(() =>
-    window.__awakeSimTest.dispatch({
-      type: 'SELECT_BATTERY',
-      taskIds: ['counting', 'double_task', 'pptt_semantic', 'repetition_phonological', 'line_bisection', 'visual_field_naming'],
-    }),
-  );
-  assert.equal(overRes.event.ok, false);
-  assert.equal(overRes.event.reason, 'budget_exceeded');
-
-  // Practice Mode unlocks budget (keeps #startMappingBtn enabled even over 360 s)
+  assert.equal(await page.locator('#batteryValidation').getAttribute('data-error'), 'false');
+  assert.equal(await page.locator('#startMappingBtn').isDisabled(), false, 'No invented time budget');
+  assert.doesNotMatch(await page.locator('#preopPanel').innerText(), /budget|year-old|\d%/i);
   await page.locator('#modePractice').click();
-  assert.equal(await page.locator('#startMappingBtn').isDisabled(), false, 'Practice Mode must unlock mapping budget');
+  assert.equal(await page.locator('#startMappingBtn').isDisabled(), false);
   await page.locator('#modeGraded').click();
-  assert.equal(await page.locator('#startMappingBtn').isDisabled(), true, 'Returning to Graded Mode re-enforces 360 s budget');
-
-  // Trim to optimal 4-task loadout (275 / 360 s)
+  assert.equal(await page.locator('#startMappingBtn').isDisabled(), false);
+  // Continue this case with four tasks.
   await page.locator('#batteryTaskList label[data-task-id="line_bisection"] input').uncheck();
   await page.locator('#batteryTaskList label[data-task-id="visual_field_naming"] input').uncheck();
   assert.equal(await page.locator('#batteryValidation').getAttribute('data-error'), 'false');
@@ -160,5 +149,5 @@ export async function verifyNavigationAndPreop(page, { base, report, captureWind
   await page.waitForFunction(() => window.__awakeSimTest.stage === 'CORTICAL_MAPPING');
   assert.equal(await page.locator('#preopPanel').isVisible(), false);
   assert.equal(await page.locator('#stimEcogPanel').isVisible(), true);
-  report.checks.push('Stage 1 Multimodal Battery: Double-Task auto-swap, 360 s Graded cap, Practice unlock, and Stage 2 entry verified');
+  report.checks.push('Stage 1 Multimodal Battery: Double-Task auto-swap, open-ended task selection, and Stage 2 entry verified');
 }

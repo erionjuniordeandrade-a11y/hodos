@@ -84,7 +84,7 @@ export function applyHemostasis(state, method) {
   const perforatorInjury = field.kind === 'perforator' && !cottonoid;
   const vesselLabel = field.kind === 'perforator' ? 'Deep perforator ooze' : 'Pial bleeder';
   const message = perforatorInjury
-    ? 'Cauterized deep perforator — acute dMEP drop! Use Cottonoid + Warm Irrigation on perforators and Raise MAP + Pause.'
+    ? 'Simulated perforator injury with acute dMEP drop. Compare the strip with baseline and check the available controls.'
     : `${vesselLabel} controlled with ${cottonoid ? 'Cottonoid + Warm Irrigation' : 'Bipolar Cautery'}.`;
   const next = {
     ...state,

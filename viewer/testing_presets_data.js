@@ -11,7 +11,7 @@ export const TEST_LENSES = Object.freeze([
     label: 'Asleep MEP only',
     shortLabel: 'Asleep MEP',
     summary:
-      'Dims corticospinal conduction (CST) only; leaves language, initiation, spatial, reading, visual, and deep memory pathways bright as blind spots.',
+      'Dims the CST linked to the limb MEP card. Bright bundles have no links in this selection.',
     interrogates: Object.freeze(['cst-bilateral']),
   }),
   Object.freeze({
@@ -19,7 +19,7 @@ export const TEST_LENSES = Object.freeze([
     label: 'Awake naming only',
     shortLabel: 'Awake naming',
     summary:
-      'Dims left spoken object-naming core (AF, IFOF, UF); leaves reading (VOF/ILF), initiation (FAT), articulatory (SLF III), spatial (right SLF II), motor (CST), visual (OR), and deep corridors bright.',
+      'Dims AF, IFOF and UF on the left to show the cards linked to naming. The highlight does not establish preservation of these tracts.',
     interrogates: Object.freeze(['af-left', 'ifof-left', 'uf-left']),
   }),
   Object.freeze({
@@ -27,7 +27,7 @@ export const TEST_LENSES = Object.freeze([
     label: 'Tailored battery',
     shortLabel: 'Tailored',
     summary:
-      'Dims every pathway this battery can probe by DES or IOM; corridor-only cards (Fornix, TR_A, proximal DRTT, corpus callosum, cingulum, CN II) and cranial nerve EMG cards remain bright.',
+      'Dims bundles linked to the selected tasks in this guide. Bright bundles have no task assigned in this set.',
     interrogates: Object.freeze([
       'af-left',
       'af-right',
@@ -92,7 +92,7 @@ export const LESION_PRESETS = Object.freeze([
     centre: Object.freeze([34, -44, 34]),
     radius: 14,
     defaultLens: 'asleep-mep',
-    note: 'Right spatial attention and prosody hub crossing SLF II and right AF.',
+    note: 'Right hemisphere view of the SLF II and AF samples.',
   }),
   Object.freeze({
     id: 'third-ventricle',

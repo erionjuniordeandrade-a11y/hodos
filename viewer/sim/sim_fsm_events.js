@@ -483,17 +483,15 @@ export function handleCloseCavity(state) {
     },
     lastError: null,
   };
-  const debrief = computeDebriefScore(preClose);
+  const debrief = state.openEndedPractice ? { practice: true } : computeDebriefScore(preClose);
   const nextTimeline = appendTimeline(state.timeline, {
     timeSec: state.elapsedSec,
     stage: 'DEBRIEF',
     simState: 'IDLE',
     action: 'CLOSE_CAVITY',
-    summary: `Closed cavity and entered Debrief (Overall ${debrief.overall}/100, Grade ${debrief.grade}, EoR ${debrief.oncoFunctionalBalance.breakdown.eorPercent}%).`,
+    summary: 'Closed cavity and entered Debrief.',
     detail: {
-      overall: debrief.overall,
-      grade: debrief.grade,
-      eorPercent: debrief.oncoFunctionalBalance.breakdown.eorPercent,
+      eorPercent: state.eorPercent,
       brainShiftMm: state.brainShift?.magnitudeMm ?? 0,
       mepPct: state.monitoring?.mepAmplitudePct ?? 100,
     },

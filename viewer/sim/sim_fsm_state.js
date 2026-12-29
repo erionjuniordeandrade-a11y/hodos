@@ -8,10 +8,10 @@ import {
   computeDebriefScore,
 } from './sim_neurophys.js';
 import { createHemostasis } from './sim_hemostasis.js';
-import { createAnesthesia, exportAnesthesia } from './sim_anesthesia.js';
+import { createAnesthesia } from './sim_anesthesia.js';
 import { STIM_CURRENT_LIMITS_MA } from './sim_neurophys_core.js';
 
-import { BASELINE_PERFORATOR_ISCHEMIA, getPerforatorIschemia } from './sim_neurophys_resect.js';
+import { BASELINE_PERFORATOR_ISCHEMIA } from './sim_neurophys_resect.js';
 
 export { DEFICIT_TYPES };
 
@@ -114,7 +114,7 @@ export function generateRandomSeed() {
  */
 export function autoCloseIfExpired(state, causeAction = 'TICK_TIME') {
   if (
-    state.awakeTimeRemainingSec > 0 ||
+    state.openEndedPractice || state.awakeTimeRemainingSec > 0 ||
     (state.stage !== 'CORTICAL_MAPPING' && state.stage !== 'SUBCORTICAL_RESECTION')
   ) {
     return { state, expired: false, debrief: null };
@@ -216,6 +216,7 @@ export function createInitialState(scenario, options = {}) {
 
   return {
     schemaVersion: 1,
+    openEndedPractice: Boolean(options.openEndedPractice),
     seed,
     rngState: seed,
     mode,
@@ -300,100 +301,4 @@ export function createInitialState(scenario, options = {}) {
   };
 }
 
-/**
- * Export a 100% JSON-serializable structured audit log for residency program directors.
- */
-export function exportSessionLog(state) {
-  const debrief = state.debrief ?? computeDebriefScore(state);
-  const totalVoxelCount = state.voxels.length;
-  const resectedVoxelCount = state.resectedVoxelIds.length;
-  const eorPercent = totalVoxelCount > 0
-    ? Number(((resectedVoxelCount / totalVoxelCount) * 100).toFixed(1))
-    : 0;
-
-  const tractDamage = {};
-  for (const [id, entry] of Object.entries(state.tractDamage ?? {})) {
-    tractDamage[id] = {
-      tractId: id,
-      label: entry.label ?? id,
-      critical: entry.critical !== false,
-      cutCount: entry.cutCount ?? entry.cutStreamlines?.length ?? 0,
-      totalStreamlines: entry.totalStreamlines ?? 0,
-      fraction: entry.fraction ?? 0,
-      percent: entry.percent ?? 0,
-      breached20Pct: Boolean(entry.breached20Pct),
-    };
-  }
-
-  return {
-    schemaVersion: state.schemaVersion ?? 1,
-    educationalNotice: 'Hodos Awake Mapping Simulator — Educational draft, not a clinical tool.',
-    seed: state.seed,
-    scenarioId: state.scenario?.id ?? 'unknown',
-    scenarioTitle: state.scenario?.title ?? state.scenario?.id ?? 'unknown',
-    caseVariant: state.scenario?.variant ?? 'primary_lgg',
-    mode: state.mode,
-    stage: state.stage,
-    selectedTaskIds: [...state.selectedTaskIds],
-    awakeBudgetSec: state.awakeBudgetSec,
-    awakeTimeRemainingSec: state.awakeTimeRemainingSec,
-    elapsedSec: state.elapsedSec,
-    fatigue: state.fatigue,
-    corticalIrritability: state.corticalIrritability,
-    calibration: state.calibration
-      ? {
-          calibrated: Boolean(state.calibration.calibrated),
-          workingThresholdMa: state.calibration.workingThresholdMa,
-          calibrationMethod: state.calibration.calibrationMethod,
-          calibratedAtSec: state.calibration.calibratedAtSec,
-          skippedRampPenalty: Boolean(state.calibration.skippedRampPenalty),
-          postAdStepDownPending: Boolean(state.calibration.postAdStepDownPending),
-          recommendedStepDownMa: state.calibration.recommendedStepDownMa ?? null,
-          rampHistory: (state.calibration.rampHistory ?? []).map((r) => ({ ...r })),
-        }
-      : null,
-    brainShift: state.brainShift
-      ? {
-          magnitudeMm: state.brainShift.magnitudeMm,
-          vectorMm: [...state.brainShift.vectorMm],
-        }
-      : { magnitudeMm: 0, vectorMm: [0, 0, 0] },
-    perforatorIschemia: { ...getPerforatorIschemia(state) },
-    anesthesia: exportAnesthesia(state),
-    monitoring: state.monitoring
-      ? {
-          modality: state.monitoring.modality ?? 'dMEP_strip',
-          mepAmplitudePct: state.monitoring.mepAmplitudePct,
-          mepStatus: state.monitoring.mepStatus,
-          ischemiaAlarm: Boolean(state.monitoring.ischemiaAlarm),
-          continuousSpeechStatus: state.monitoring.continuousSpeechStatus,
-          mepHistory: (state.monitoring.mepHistory ?? []).map((m) => ({ ...m })),
-        }
-      : null,
-    resectedVoxelCount,
-    totalVoxelCount,
-    eorPercent,
-    tags: state.tags.map((t) => ({
-      id: t.id,
-      number: t.number,
-      point3: [...t.point3],
-      label: t.label,
-      tractId: t.tractId,
-      confirmed: t.confirmed,
-      classifiedDeficit: t.classifiedDeficit ?? null,
-      stage: t.stage,
-      timeSec: t.timeSec,
-    })),
-    classifications: (state.classifications ?? []).map((c) => ({ ...c })),
-    falseNegatives: state.falseNegatives.map((fn) => ({ ...fn })),
-    complications: {
-      afterdischarges: state.complications.afterdischarges.map((a) => ({ ...a })),
-      seizures: state.complications.seizures.map((s) => ({ ...s })),
-      irrigations: state.complications.irrigations.map((i) => ({ ...i })),
-      peakIrritability: state.complications.peakIrritability,
-    },
-    tractDamage,
-    timeline: state.timeline.map((ev) => ({ ...ev })),
-    debrief,
-  };
-}
+export { exportSessionLog } from './sim_practice_record.js';

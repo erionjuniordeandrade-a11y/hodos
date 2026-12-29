@@ -2,6 +2,7 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
+import {KLINGLER_STRATA} from '../../viewer/klingler_dissection.js';
 import {LESSONS} from '../../viewer/lesson_content.js';
 
 const arg = key => process.argv.find(a => a.startsWith('--'+key+'='))?.slice(key.length+3);
@@ -20,6 +21,16 @@ async function openPage(width) {
 const checkWidth = async page => assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),page.url());
 try {
   const phone = await openPage(390);
+  await phone.goto('/atlas?dissect=2&test=1');
+  await phone.waitForSelector('#klinglerHud:not([hidden])');
+  if (!await phone.locator('#klinglerNote').isVisible()) await phone.locator('#klinglerMore').click();
+  for (const layer of KLINGLER_STRATA) {
+    await phone.locator(`[data-klingler-step="${layer.step}"]`).click();
+    const link = phone.locator('#klinglerNote a');
+    assert(await link.isVisible());
+    assert.equal(await link.getAttribute('href'), `https://pubmed.ncbi.nlm.nih.gov/${layer.pmid}/`);
+    await checkWidth(phone);
+  }
   await phone.goto('/');
   assert.match(await phone.locator('picture img').first().evaluate(el=>el.currentSrc),/hero-blender/);
   await phone.fill('#quickLookupInput','insular glioma');

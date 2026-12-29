@@ -293,7 +293,6 @@ export function createEcogStrip(canvasEl, { bufferLength = 240, channels = 4, sc
       : '';
     ctx.fillText(`${palette.label}${modeTag}`, 8, 14);
     ctx.fillStyle = 'rgba(148, 163, 184, 0.72)';
-    ctx.fillText(`IRR ${Math.round(clamp(irritability, 0, 1) * 100)}%`, Math.max(padLeft, width - 64), 14);
 
     // Channel traces & left labels
     const uvToPx = (laneH * 0.46) / scaleUv;
@@ -472,18 +471,6 @@ export function createMepMonitor(canvasEl, { baselineLatencyMs = 22, sampleCount
     ctx.lineTo(width - padRight, midY);
     ctx.stroke();
 
-    // 50% warning threshold dashed line
-    const warnY = midY - 0.5 * ampScale;
-    ctx.save?.();
-    ctx.setLineDash?.([4, 3]);
-    ctx.strokeStyle = 'rgba(245, 158, 11, 0.55)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(padLeft, warnY);
-    ctx.lineTo(width - padRight, warnY);
-    ctx.stroke();
-    ctx.restore?.();
-
     // Dashed green baseline CMAP
     ctx.save?.();
     ctx.setLineDash?.([3, 3]);
@@ -516,13 +503,12 @@ export function createMepMonitor(canvasEl, { baselineLatencyMs = 22, sampleCount
     // Header & % readout
     ctx.font = '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.fillStyle = 'rgba(203, 213, 225, 0.85)';
-    ctx.fillText('dMEP Strip (50 ms)', padLeft, 12);
+    ctx.fillText('Scripted dMEP', padLeft, 12);
     ctx.fillStyle = theme.text;
-    const readout = `${Math.round(pct)}% ${theme.label}`;
+    const readout = `${theme.label}`;
     ctx.fillText(readout, Math.max(padLeft + 114, width - readout.length * 6.2 - padRight), 12);
     ctx.fillStyle = 'rgba(245, 158, 11, 0.78)';
     ctx.font = '500 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.fillText('>50% drop', Math.max(padLeft, width - padRight - 48), Math.max(padTop + 8, warnY - 2));
   }
 
   return {

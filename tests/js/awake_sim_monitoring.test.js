@@ -160,9 +160,9 @@ test('generateMepTrace scales CMAP amplitude, prolongs latency below 70%, and cr
   mon.render({ mepAmplitudePct: 100, mepStatus: 'stable' });
   mon.render({ mepAmplitudePct: 62, mepStatus: 'warning' });
   mon.render({ mepAmplitudePct: 32, mepStatus: 'critical' });
-  assert.ok(strokes >= 12);
-  assert.ok(drawnLabels.includes('dMEP Strip (50 ms)'));
-  assert.ok(drawnLabels.includes('>50% drop'));
+  assert.equal(strokes, 9, 'draw grid, reference and live trace for each rendering');
+  assert.ok(drawnLabels.includes('Scripted dMEP'));
+  assert.doesNotMatch(drawnLabels.join(' '), /%|\bms\b/);
   mon.destroy();
 });
 

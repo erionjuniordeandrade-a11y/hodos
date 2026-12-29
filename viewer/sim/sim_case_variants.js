@@ -49,7 +49,7 @@ function highGrade(scenario) {
   return build(scenario, 'hgg', {
     title: scenario.title.replace(/\bLGG\b|\bGlioma\b/, 'High-Grade Glioma'),
     subtitle: `${scenario.subtitle} · necrotic core, edema, irritable cortex`,
-    clinical_vignette: `${scenario.clinical_vignette} High-grade variant: for this session, read the lesion instead as a ring-enhancing high-grade glioma with a necrotic core and vasogenic edema. The edematous brain bulges at a lower EtCO₂, afterdischarges start at a lower current, and the patient already makes occasional task errors before any stimulation.`,
+    clinical_vignette: `${scenario.clinical_vignette.replace('Presumed low-grade glioma. ', '')} High-grade variant. This exercise includes a necrotic core, edema and occasional errors before stimulation.`,
     seizure_threshold_ma: Math.max(1, Number((scenario.seizure_threshold_ma * HGG_AD_THRESHOLD_FACTOR).toFixed(1))),
     patient_profile: Object.freeze({
       ...scenario.patient_profile, baselineDeficits: baselineDeficits(scenario, HGG_BASELINE_ERROR_RATE),
@@ -70,7 +70,7 @@ function redo(scenario) {
   return build(scenario, 'redo', {
     title: `${scenario.title} · Redo`,
     subtitle: `${scenario.subtitle} · scar, reorganized function`,
-    clinical_vignette: `${scenario.clinical_vignette} Redo variant: for this session, this is a second operation for recurrence. Scar binds the superficial tumor to the dura and pia, so traction hurts more. Function has reorganized since the first resection: the cortical site nearest the tumor, where the anatomy predicts function, is now silent. Only mapping can show that. The patient carries a deficit from the first operation.`,
+    clinical_vignette: `${scenario.clinical_vignette.replace('Presumed low-grade glioma. ', '')} Redo variant. This second operation includes scar, a silent cortical site and occasional errors before stimulation.`,
     corticalTaskSites: Object.freeze(scenario.corticalTaskSites.filter((site) => site !== silent)),
     patient_profile: Object.freeze({
       ...scenario.patient_profile, baselineDeficits: baselineDeficits(scenario, REDO_BASELINE_ERROR_RATE),

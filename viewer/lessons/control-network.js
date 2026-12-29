@@ -107,7 +107,7 @@ const l=lesson('control-network','The control network: SLF II and the frontopari
     'Turn the FPN wash off and name the task demand involving maintaining and updating information. Then state what behavioural evidence would be needed to discuss it without treating the atlas as a functional test.',
     ['Executive-control research includes several cognitive operations.','Maintaining and updating information while pursuing a goal is different from observing motor and language performance.','The atlas contains no individual task measurement.'],
     'In a resident presentation, distinguish the task demand from anatomical labels. The hypothetical observation motivates assessment; it does not identify an injured parcel or tract.',
-    'Hypothetical example: a person names objects and moves normally but loses intermediate results during a multistep calculation. Which additional demand needs assessment?',
+    'Fictional example — a person names objects and moves normally but loses intermediate results during a multistep calculation. Which additional demand needs assessment?',
     'Maintaining and updating information while pursuing a goal; the behaviour motivates assessment without identifying an injured parcel or tract. The atlas does not measure that demand.',
     ['CN3'],
     controlScene({network:'off',regions:cortex(84,144)}),

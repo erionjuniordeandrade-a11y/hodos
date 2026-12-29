@@ -20,7 +20,6 @@ const $ = (id) => document.getElementById(id);
 export function createPatientController({
   dispatch,
   simAudio,
-  formatClock,
   formatCoords,
   onSuggestTagLabel,
   seed = 1337,
@@ -70,7 +69,7 @@ export function createPatientController({
   function appendFeedEntry(state, { kind = 'normal', meta, text, statusLabel, statusKind, patient = false }) {
     const entry = {
       id: feedEntries.length + 1,
-      clock: formatClock(state.awakeTimeRemainingSec),
+      clock: 'Trial ' + state.stimHistory.length,
       kind,
       meta,
       text,
@@ -200,21 +199,14 @@ export function createPatientController({
     if (speech && simAudio.isSpeechEnabled()) simAudio.speak(speech);
 
     const modeTag = res.mode === 'taniguchi_hf' ? 'HF To5' : '60 Hz';
-    const mepDist = res.mepReadout?.minDistanceMm ?? res.mepReadout?.estimatedDistanceMm;
-    const mepDistText = Number.isFinite(Number(mepDist)) ? `${Number(mepDist).toFixed(1)} mm` : `≤${res.amplitudeMa.toFixed(1)} mm`;
-    const gradedMep = mep?.blindSummary
-      ? ` · ${mep.blindSummary}`
-      : (res.mepReadout ? ` · ${mepPos ? `MEP + at ${res.amplitudeMa.toFixed(1)} mA (est. ≤${res.amplitudeMa.toFixed(1)} mm)` : `No MEP at ${res.amplitudeMa.toFixed(1)} mA`}` : '');
-    const practiceMep = timeLockedMep
-      ? ` · ${mep.gradedSummary ?? mep.blindSummary} · Probe to CST ${mepDistText}`
-      : (mep ? ` · CST ${mepPos ? `MEP + (${mepDistText})` : 'no MEP'}` : '');
-    const taskLatency = timeLockedMep ? '' : ` · ${resp.latencyMs} ms`;
+    const gradedMep = mep ? (mepPos ? ' · MEP + · ' + (mep.muscle || 'response') : ' · No MEP') : '';
+    const practiceMep = gradedMep;
 
     if (nextState.mode === 'graded') {
       appendFeedEntry(nextState, {
         patient: true,
         kind: 'event',
-        meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA${taskLatency}${res.mode === 'taniguchi_hf' ? gradedMep : ''}`,
+        meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA${res.mode === 'taniguchi_hf' ? gradedMep : ''}`,
         text: observation,
         statusLabel: 'Observe & Call',
         statusKind: 'pending',
@@ -229,7 +221,7 @@ export function createPatientController({
         appendFeedEntry(nextState, {
           patient: true,
           kind: isMep ? 'mep' : 'deficit',
-          meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA${taskLatency}${practiceMep}${trialBadge}`,
+          meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA${practiceMep}${trialBadge}`,
           text: practiceObservation,
           statusLabel: isMep ? 'MEP +' : res.deficitType.replaceAll('_', ' '),
           statusKind: isMep ? 'mep' : 'deficit',
@@ -238,7 +230,7 @@ export function createPatientController({
         appendFeedEntry(nextState, {
           patient: true,
           kind: 'normal',
-          meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA${taskLatency}${practiceMep}`,
+          meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA${practiceMep}`,
           text: practiceObservation,
           statusLabel: res.baselineError ? 'Baseline error' : resp.status === 'hesitation' ? 'Hesitation' : 'Normal',
           statusKind: resp.status === 'hesitation' ? 'hesitation' : 'normal',

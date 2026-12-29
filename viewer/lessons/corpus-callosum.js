@@ -44,7 +44,7 @@ const corpusCallosum=lesson('corpus-callosum','Corpus callosum & the interhemisp
     'The medial frontal cortex is a neighbouring anatomical system; SMA-region surgery provides a separate clinical example of impaired initiation. A transient initiation deficit with a recovery pattern belongs to that clinical series, not to a demonstrated callosal or FAT mechanism in this scene.',
     'After a medial frontal operation a patient moves less spontaneously despite a preserved motor response. Which syndrome enters the differential?',
     'Consider supplementary motor area (SMA) syndrome. Reduced spontaneous contralateral movement can reflect medial premotor dysfunction. Assess for ischaemia and haemorrhage before attributing the finding to this mechanism.',
-    ['K1','K3','K6','K8','D2','M9','R11'],
+    ['K1','K3','K6','K8','D2','M9','R11','R23','R26'],
     ccScene({bundles:['CC','FAT'],ghost:['C_FP'],regions:cortex(43,44,55),surface:.16,camera:{view:'medial',tweenMs:650}}),
     {regions:['medialFrontalInitiation','ccTopography'],targets:[parcel(43,'SCEF, supplementary and cingulate eye field'),parcel(44,'6ma, anterior medial premotor'),parcel(55,'6mp, posterior medial premotor'),bundle('FAT','FAT, Frontal aslant tract')]}),
   step('Follow callosal radiation through the centrum semiovale',

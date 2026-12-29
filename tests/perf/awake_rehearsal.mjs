@@ -21,13 +21,13 @@ async function checkScorecard(page) {
   const clipped = await heads.evaluateAll(rows => rows.filter(row => {
     const box = row.getBoundingClientRect();
     const card = row.parentElement.getBoundingClientRect();
-    if (box.left < card.left || box.right > card.right || row.children.length !== 2) return true;
+    if (box.left < card.left || box.right > card.right || row.children.length !== 1) return true;
     return [...row.children].some(child => {
       const r = child.getBoundingClientRect();
       return !r.width || r.left < box.left - 0.5 || r.right > box.right + 0.5 || child.scrollWidth > child.clientWidth + 1;
     });
   }).map(row => row.innerText));
-  assert.deepEqual(clipped, [], 'Each score and label must stay inside its own heading');
+  assert.deepEqual(clipped, [], 'Each label must stay inside its own heading');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
 }
 
@@ -244,7 +244,7 @@ async function rehearse(mobile) {
     await phase('field');
     await click('#closeCavityBtn');
     const signals = await page.locator('#orSignals').innerText();
-    await choose(signals.includes('100%') ? 'Unchanged' : 'Lower');
+    await choose(signals.includes('stable') ? 'Unchanged' : 'Lower');
     await shot('06b-speech');
     if (!signals.includes('fluent')) {
       await choose('Speech unchanged');
@@ -321,9 +321,9 @@ async function rehearse(mobile) {
       await click('.sim-task-item[data-task-id="counting"]');
       await startSingle();
       await page.evaluate(() => window.__awakeSimTest.dispatch({ type: 'TICK_TIME', deltaSec: 9999 }));
-      await phase('debrief');
-      assert.match(await page.locator('#orRecord').innerText(), /expired before sign-out/);
-      assert.equal(await page.evaluate(() => window.__awakeSimTest.getExportLog().rehearsal.notes.length), 0);
+      await phase('field');
+      assert.equal(await stage(), 'CORTICAL_MAPPING');
+      assert.equal(await page.evaluate(() => window.__awakeSimTest.getExportLog().rehearsal), undefined, 'No sign-out record before voluntary closure');
     }
     assert.deepEqual(errors, []);
     console.log('PASS rehearsal', viewport.width, rehearsal.reason, rehearsal.notes.length, 'recorded readbacks');
