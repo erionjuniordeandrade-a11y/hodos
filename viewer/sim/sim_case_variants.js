@@ -4,9 +4,9 @@
 // Pure browser-native ESM; zero DOM dependencies.
 
 export const CASE_VARIANTS = Object.freeze([
-  Object.freeze({ id: 'primary_lgg', label: 'Primary low-grade glioma' }),
-  Object.freeze({ id: 'hgg', label: 'High-grade glioma' }),
-  Object.freeze({ id: 'redo', label: 'Redo operation' }),
+  Object.freeze({ id: 'primary_lgg', label: 'Low-grade' }),
+  Object.freeze({ id: 'hgg', label: 'High-grade' }),
+  Object.freeze({ id: 'redo', label: 'Redo' }),
 ]);
 
 const HGG_AD_THRESHOLD_FACTOR = 0.8;

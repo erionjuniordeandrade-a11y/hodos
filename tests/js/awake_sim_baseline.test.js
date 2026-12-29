@@ -132,3 +132,28 @@ test('the record of a baseline-error trial says so, on the timeline and in line 
   assert.match(seen.line.diagnosticHint, /baseline/i);
   assert.ok(Math.abs(seen.lineBisectionOffsetPct) > 5);
 });
+
+test('the naming deficit also shows in the Double-Task, and beside a site that needs another task', () => {
+  const start = send(createInitialState(withBaseline(1), { seed: 1337, mode: 'practice' }),
+    { type: 'SELECT_BATTERY', taskIds: ['counting', 'double_task', 'pptt_semantic'] }).state;
+  const dual = trial(start, quietPoint, { activeTaskId: 'double_task' }).stimHistory[0];
+  assert.equal(dual.baselineError, true);
+  assert.equal(dual.trueDeficit, 'anomia');
+
+  const semanticOnly = base.corticalTaskSites.find((s) => !s.responses.counting);
+  const withCounting = { ...base, patient_profile: { ...base.patient_profile, baselineDeficits: { counting: { deficitType: 'hesitation', errorRate: 1 } } } };
+  const wrongTask = trial(mapping(withCounting), semanticOnly.point, { activeTaskId: 'counting' }).stimHistory[0];
+  assert.equal(wrongTask.falseNegative, true, 'precondition: the site needs another task');
+  assert.equal(wrongTask.baselineError, true);
+});
+
+test('a baseline-error trial is not a useful negative, and a tag that also rests on evoked errors keeps its credit', () => {
+  const close = (state) => send(state, { type: 'CLOSE_CAVITY' }).state.debrief;
+  const state = trial(mapping(withBaseline(1)), quietPoint);
+  assert.equal(state.stimHistory[0].meaningfulNegative, false);
+
+  const evoked = { ...state.stimHistory[0], stimIndex: 1, baselineError: undefined, deficitTriggered: true, deficitType: 'anomia' };
+  const mixed = send({ ...state, stimHistory: [...state.stimHistory, evoked] },
+    { type: 'PLACE_TAG', point3: quietPoint, classifiedDeficit: 'anomia' }).state;
+  assert.equal(close(mixed).mappingEfficiency.breakdown.baseline.taggedAsFunctional, 0);
+});

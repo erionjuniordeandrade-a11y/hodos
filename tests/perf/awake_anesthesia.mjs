@@ -9,10 +9,12 @@ const baseURL = arg('url');
 assert(baseURL, 'Pass --url=http://127.0.0.1:PORT');
 const out = arg('out') || 'output/awake-anesthesia';
 await mkdir(out, { recursive: true });
-const browser = await chromium.launch({ args: (arg('gl') || '--use-angle=swiftshader,--enable-unsafe-swiftshader').split(',') });
+const launch = () => chromium.launch({ args: (arg('gl') || '--use-angle=swiftshader,--enable-unsafe-swiftshader').split(',') });
 const site = [437, 495];
 
 async function run(viewport, name, withStimulation) {
+  // A fresh browser per layout: in CI the second page of one long-lived browser has stalled twice.
+  const browser = await launch();
   const page = await browser.newPage({ baseURL, viewport, reducedMotion: 'reduce' });
   page.setDefaultTimeout(60000);
   const errors = [];
@@ -96,13 +98,9 @@ async function run(viewport, name, withStimulation) {
     console.error('FAILED at', name, JSON.stringify({ errors, seen }));
     throw error;
   } finally {
-    await page.close();
+    await browser.close();
   }
 }
 
-try {
-  await run({ width: 1440, height: 900 }, 'desktop', true);
-  await run({ width: 390, height: 844 }, 'phone', false);
-} finally {
-  await browser.close();
-}
+await run({ width: 1440, height: 900 }, 'desktop', true);
+await run({ width: 390, height: 844 }, 'phone', false);

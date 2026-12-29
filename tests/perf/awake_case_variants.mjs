@@ -9,9 +9,11 @@ const baseURL = arg('url');
 assert(baseURL, 'Pass --url=http://127.0.0.1:PORT');
 const out = arg('out') || 'output/awake-case-variants';
 await mkdir(out, { recursive: true });
-const browser = await chromium.launch({ args: (arg('gl') || '--use-angle=swiftshader,--enable-unsafe-swiftshader').split(',') });
+const launch = () => chromium.launch({ args: (arg('gl') || '--use-angle=swiftshader,--enable-unsafe-swiftshader').split(',') });
 
 async function run(viewport, name) {
+  // A fresh browser per layout: in CI the second page of one long-lived browser has stalled twice.
+  const browser = await launch();
   const page = await browser.newPage({ baseURL, viewport, reducedMotion: 'reduce' });
   page.setDefaultTimeout(60000);
   const errors = [];
@@ -24,7 +26,7 @@ async function run(viewport, name) {
     await page.locator('#simViewport canvas').waitFor();
     await page.locator('#simViewportStatus').waitFor({ state: 'hidden' });
     assert.deepEqual(await page.locator('#variantSelect option').allInnerTexts(),
-      ['Primary low-grade glioma', 'High-grade glioma', 'Redo operation']);
+      ['Low-grade', 'High-grade', 'Redo']);
     assert.equal(await page.locator('#variantSelect').inputValue(), 'primary_lgg');
     assert.doesNotMatch(await text('caseVignette'), /Baseline deficit/);
     const baseTitle = await text('preopTitle');
@@ -74,13 +76,9 @@ async function run(viewport, name) {
     console.error('FAILED at', name, JSON.stringify({ errors }));
     throw error;
   } finally {
-    await page.close();
+    await browser.close();
   }
 }
 
-try {
-  await run({ width: 1440, height: 900 }, 'desktop');
-  await run({ width: 390, height: 844 }, 'phone');
-} finally {
-  await browser.close();
-}
+await run({ width: 1440, height: 900 }, 'desktop');
+await run({ width: 390, height: 844 }, 'phone');

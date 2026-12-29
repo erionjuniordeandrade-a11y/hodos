@@ -5,10 +5,13 @@
 // parameters with no clinical source. Pure browser-native ESM; zero DOM dependencies.
 
 import { nextRandom, normalizeSeed } from './sim_neurophys_core.js';
+import { BASELINE_HINT } from './sim_dulip_responses.js';
 
 /** The baseline deficit a case defines for one task: { deficitType, errorRate } or null. */
 export function baselineDeficitFor(scenario, taskId) {
-  const cfg = scenario?.patient_profile?.baselineDeficits?.[taskId];
+  const deficits = scenario?.patient_profile?.baselineDeficits ?? {};
+  // The Double-Task names pictures while the arm moves, so it carries the naming deficit.
+  const cfg = deficits[taskId] ?? (taskId === 'double_task' ? deficits.do80_naming : null);
   return cfg && cfg.errorRate > 0 ? cfg : null;
 }
 
@@ -19,7 +22,7 @@ export function baselineDeficitFor(scenario, taskId) {
  */
 export function applyBaselineDeficit(state, result) {
   const cfg = baselineDeficitFor(state.scenario, result.activeTaskId);
-  if (!cfg || result.mode !== 'penfield_60hz' || result.deficitTriggered || result.falseNegative) return result;
+  if (!cfg || result.mode !== 'penfield_60hz' || result.deficitTriggered) return result;
   if (result.seizureTriggered || result.afterdischargeTriggered || result.stateConfound) return result;
   const roll = nextRandom(normalizeSeed(result.rngState));
   if (roll.value >= cfg.errorRate) return { ...result, rngState: roll.rngState };
@@ -30,7 +33,10 @@ export function applyBaselineDeficit(state, result) {
     deficitType: cfg.deficitType,
     trueDeficit: cfg.deficitType,
     responseStatus: cfg.deficitType,
-    symptom: `Task error · ${cfg.deficitType.replaceAll('_', ' ')}`,
+    symptom: BASELINE_HINT,
+    // The error needs a repeat before the site can be read, and it is not the site's variability.
+    meaningfulNegative: false,
+    probabilisticMiss: false,
   };
 }
 
@@ -50,8 +56,10 @@ const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= SAME
 export function summarizeBaseline(state) {
   const errors = (state.stimHistory ?? []).filter((s) => s.baselineError);
   const confirmed = Object.values(state.siteTrials ?? {}).filter((s) => s.confirmed && s.center);
+  const evoked = (state.stimHistory ?? []).filter((s) => s.deficitTriggered && !s.afterdischargeTriggered && !s.seizureTriggered);
   const baselineTags = (state.tags ?? []).filter((tag) => tag.classifiedDeficit !== 'normal' &&
-    errors.some((s) => near(s.point3, tag.point3)) && !confirmed.some((s) => near(s.center, tag.point3)));
+    errors.some((s) => near(s.point3, tag.point3)) && !confirmed.some((s) => near(s.center, tag.point3)) &&
+    !evoked.some((s) => near(s.point3, tag.point3)));
   const tagged = baselineTags.length;
   const s = (n) => (n === 1 ? '' : 's');
   return {

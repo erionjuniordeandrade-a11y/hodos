@@ -1,6 +1,8 @@
 // Deterministic awake patient response generator (raw blind OR observation text
 // for Graded Mode + clinical teaching hints for Practice Mode & Debrief).
 
+export const BASELINE_HINT = 'Pre-operative baseline error, not a stimulation effect: the site response did not reproduce.';
+
 function buildBlindNormalText(prompt, neglectOffsetPct) {
   switch (prompt.taskId) {
     case 'counting':
@@ -251,8 +253,6 @@ export function createLiveUtterance(trial) {
   };
 }
 
-const BASELINE_HINT = 'Pre-operative baseline error, not a stimulation effect: the site response did not reproduce.';
-
 export function isExcludedTrial(result) {
   return Boolean(result && (result.invalidatedByAd || result.afterdischargeTriggered || result.seizureTriggered
     || result.stateConfound));
@@ -297,7 +297,7 @@ export function previewLiveInterruption(trial, result, spoken) {
     return { deficitType, text: `The ${part} jerks briefly with the pulse.`,
       recovery: `The ${part} relaxes.`, speech: '' };
   }
-  if (result.falseNegative) return null;
+  if (result.falseNegative && !result.baselineError) return null;
   const dual = trial.taskId === 'double_task';
   if (trial.stimulusType === 'motor' && (deficitType === 'motor_arrest' || (dual && deficitType === 'neglect_shift'))) {
     const movement = deficitType === 'neglect_shift'

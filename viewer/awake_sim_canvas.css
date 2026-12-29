@@ -7,6 +7,7 @@
 .sim-inline-label{font-size:11px;color:var(--color-muted);font-weight:600}
 .sim-select{min-height:30px;max-width:200px;padding:0 24px 0 8px;border:1px solid var(--color-rule);border-radius:var(--radius);background:var(--color-paper-2);color:var(--color-ink);font-size:11px}
 .sim-case-controls>.sim-select{max-width:100%;min-width:0;appearance:auto;padding-right:var(--space-xs)}
+.sim-case-controls>#scenarioSelect{flex-shrink:0}
 .sim-segmented-compact button{min-height:29px;padding:0 9px;border-color:var(--color-rule);background:var(--color-paper-2);color:var(--color-muted);font-size:10px}
 .sim-segmented-compact button:first-child{border-radius:var(--radius) 0 0 var(--radius)}
 .sim-segmented-compact button:last-child{border-radius:0 var(--radius) var(--radius) 0}
