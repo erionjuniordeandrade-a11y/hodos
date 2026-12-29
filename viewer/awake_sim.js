@@ -148,7 +148,7 @@ tutorialUi = createTutorialController({
   onStartPractice() {
     const inSurgery = state.stage === 'CORTICAL_MAPPING' || state.stage === 'SUBCORTICAL_RESECTION';
     if (inSurgery && !window.confirm('Start a fresh guided practice case and discard the current mapping session?')) return false;
-    loadCase('left-insular-opercular', { mode: 'practice', seed: 1337 });
+    loadCase('left-insular-opercular', { mode: 'practice', seed: 1337, variant: 'primary_lgg' });
     return true;
   },
   onHintPoint(point3) {

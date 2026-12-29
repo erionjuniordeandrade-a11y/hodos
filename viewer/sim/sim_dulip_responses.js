@@ -282,6 +282,7 @@ export function observeTask(trial, result, fatigue = 0, rng = Math.random, previ
     feedback.line = same ? previous.line : buildPatientResponse({
       prompt: trial, deficitType: result.deficitType, isFalseNegative: Boolean(result.falseNegative), fatigue, rng,
     });
+    if (result.baselineError) feedback.line = { ...feedback.line, diagnosticHint: BASELINE_HINT };
     feedback.lineBisectionOffsetPct = feedback.line.neglectOffsetPct;
   }
   return feedback;

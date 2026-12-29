@@ -37,13 +37,11 @@ test('every anatomy offers a primary low-grade, a high-grade and a redo case, al
   }
 });
 
-test('a high-grade case has a necrotic core, edema that bulges earlier, and a lower afterdischarge threshold', () => {
+test('a high-grade case has edema that bulges earlier and a lower afterdischarge threshold', () => {
   const base = SCENARIOS[0];
   const hgg = applyCaseVariant(base, 'hgg');
   assert.ok(hgg.seizure_threshold_ma < base.seizure_threshold_ma);
-  const necrotic = new Set(hgg.pathology.necroticVoxelIds);
-  assert.ok(necrotic.size >= 3);
-  for (const v of hgg.tumor_mesh.voxels) if (necrotic.has(v.id)) assert.equal(v.zone, 'core');
+  assert.equal(hgg.pathology.grade, 'high');
 
   const co2 = (scenario) => {
     const s = resection(scenario);
@@ -54,23 +52,47 @@ test('a high-grade case has a necrotic core, edema that bulges earlier, and a lo
   assert.ok(getVitals(resection(hgg)).swellingMm > 0, 'edema shows at a normal EtCO2');
 });
 
-test('a redo case has scar at the surface that hurts more under traction, and displaced functional sites', () => {
+test('a redo case has scar that hurts under traction, and one site the anatomy predicts is silent', () => {
+  for (const base of SCENARIOS) {
+    const redo = applyCaseVariant(base, 'redo');
+    const silent = base.corticalTaskSites.find((s) => s.id === redo.pathology.silentSiteId);
+    assert.ok(silent, base.id);
+    assert.deepEqual(redo.corticalTaskSites, base.corticalTaskSites.filter((s) => s !== silent));
+    assert.match(redo.clinical_vignette, /silent/);
+
+    // Where no other site is in reach, the old location gives no response on any of five trials.
+    if (redo.corticalTaskSites.some((s) => dist(s.point, silent.point) < 12)) continue;
+    const task = Object.keys(silent.responses)[0];
+    const quiet = { ...redo, patient_profile: { ...redo.patient_profile, baselineDeficits: {} } };
+    for (const [scenario, expected] of [[base, true], [quiet, false]]) {
+      const preop = createInitialState(scenario, { seed: 1337, mode: 'practice' });
+      let state = send(preop, { type: 'SELECT_BATTERY', taskIds: scenario.recommended_tasks.slice(0, 4).includes(task) ? scenario.recommended_tasks.slice(0, 4) : [task] }).state;
+      for (let i = 0; i < 5; i++) {
+        const started = send(state, { type: 'START_STIMULATION', point3: silent.point, durationSec: 3, amplitudeMa: 3, activeTaskId: task });
+        state = send(send(started.state, { type: 'COMPLETE_STIMULATION' }).state, { type: 'TICK_TIME', deltaSec: 20 }).state;
+      }
+      assert.equal(state.stimHistory.some((t) => t.deficitTriggered), expected, `${base.id} ${scenario.variant ?? 'base'}`);
+    }
+  }
+});
+
+test('scar raises traction pain where the scar is, and nowhere else', () => {
   const base = SCENARIOS[0];
   const redo = applyCaseVariant(base, 'redo');
   assert.ok(redo.pathology.scarVoxelIds.length >= 3);
-  assert.equal(redo.corticalTaskSites.length, base.corticalTaskSites.length);
-  redo.corticalTaskSites.forEach((site, i) => {
-    const moved = dist(site.point, base.corticalTaskSites[i].point);
-    assert.ok(moved >= 4 && moved <= 8, `${site.id} moved ${moved}`);
-    assert.deepEqual(site.responses, base.corticalTaskSites[i].responses);
-  });
-
-  const pain = (scenario) => {
+  const painAt = (scenario, pick) => {
     const start = resection(scenario);
-    const pial = start.hemostasis.vessels.find((v) => v.kind === 'pial');
-    return send(start, { type: 'RESECT_VOXELS', point3: pial.point3, radiusMm: 5 }).state.anesthesia.peakPainNrs;
+    return send(start, { type: 'RESECT_VOXELS', point3: pick(start), radiusMm: 5 }).state.anesthesia.peakPainNrs;
   };
-  assert.ok(pain(redo) > pain(base), `${pain(redo)} vs ${pain(base)}`);
+  const scarVoxel = (s) => { const v = s.voxels.find((x) => x.id === redo.pathology.scarVoxelIds[0]); return [v.x, v.y, v.z]; };
+  const deepVoxel = (s) => {
+    const scar = new Set(redo.pathology.scarVoxelIds);
+    const far = s.voxels.filter((x) => !scar.has(x.id)).sort((a, b) =>
+      dist([b.x, b.y, b.z], base.craniotomy_window.center) - dist([a.x, a.y, a.z], base.craniotomy_window.center))[0];
+    return [far.x, far.y, far.z];
+  };
+  assert.ok(painAt(redo, scarVoxel) > painAt(base, scarVoxel), 'scar hurts more');
+  assert.equal(painAt(redo, deepVoxel), painAt(base, deepVoxel));
 });
 
 test('the session log names the case variant', () => {

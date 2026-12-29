@@ -51,10 +51,17 @@ test('a case without baseline deficits behaves exactly as before, and a zero rat
 });
 
 test('a stimulation-evoked error at a language site is still read as the site response', () => {
-  const state = trial(mapping(withBaseline(1)), languageSite.point, { amplitudeMa: 4 });
-  const t = state.stimHistory[0];
-  if (t.deficitTriggered) assert.equal(t.baselineError ?? false, false);
-  else assert.equal(t.baselineError, true);
+  let evoked = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const preop = createInitialState(withBaseline(1), { seed, mode: 'practice' });
+    const start = send(preop, { type: 'SELECT_BATTERY', taskIds: ['counting', 'do80_naming', 'pptt_semantic'] }).state;
+    const t = trial(start, languageSite.point, { amplitudeMa: 4 }).stimHistory[0];
+    if (!t.deficitTriggered) continue;
+    evoked += 1;
+    assert.equal(t.baselineError ?? false, false);
+    assert.equal(t.trueDeficit, languageSite.responses.do80_naming);
+  }
+  assert.ok(evoked >= 6, `${evoked} evoked of 12`);
 });
 
 test('a tag placed on baseline errors alone is reported and earns no mapping credit', () => {
@@ -93,4 +100,35 @@ test('the patient shows a baseline error like any other error, and Practice name
   assert.notEqual(seen.line.status, 'normal');
   assert.ok(previewLiveInterruption(prompt, result, 'This is a'), 'the live utterance breaks too');
   assert.equal(observeTask(prompt, { ...result, baselineError: false, deficitType: null }, 0, () => 0.5).line, undefined);
+});
+
+test('calling a baseline error normal is right, and a Negative Site tag on it costs nothing', () => {
+  const close = (state) => send(state, { type: 'CLOSE_CAVITY' }).state.debrief;
+  const state = trial(mapping(withBaseline(1)), quietPoint);
+  for (const call of ['normal', 'anomia']) {
+    const called = send(state, { type: 'CLASSIFY_RESPONSE', classifiedDeficit: call });
+    assert.equal(called.state.classifications.at(-1).correct, true, call);
+  }
+  assert.equal(send(state, { type: 'CLASSIFY_RESPONSE', classifiedDeficit: 'speech_arrest' }).state.classifications.at(-1).correct, false);
+
+  const negative = send(state, { type: 'PLACE_TAG', point3: quietPoint, classifiedDeficit: 'normal' }).state;
+  assert.equal(negative.classifications.at(-1).correct, true);
+  assert.equal(close(negative).mappingEfficiency.breakdown.baseline.taggedAsFunctional, 0);
+  const functional = send(state, { type: 'PLACE_TAG', point3: quietPoint, classifiedDeficit: 'anomia' }).state;
+  assert.equal(close(functional).mappingEfficiency.breakdown.baseline.taggedAsFunctional, 1);
+});
+
+test('the record of a baseline-error trial says so, on the timeline and in line bisection too', async () => {
+  const state = trial(mapping(withBaseline(1)), quietPoint);
+  const entry = state.timeline.findLast((t) => t.action === 'COMPLETE_STIMULATION');
+  assert.match(entry.summary, /baseline/i);
+  assert.doesNotMatch(entry.summary, /Silent/);
+  assert.equal(entry.detail.baselineError, true);
+
+  const { observeTask } = await import('../../viewer/sim/sim_dulip_responses.js');
+  const { createTrialPrompt } = await import('../../viewer/sim/sim_dulip.js');
+  const result = { ...state.stimHistory[0], activeTaskId: 'line_bisection', deficitType: 'neglect_shift', mode: 'penfield_60hz' };
+  const seen = observeTask(createTrialPrompt('line_bisection', 0), result, 0, () => 0.5);
+  assert.match(seen.line.diagnosticHint, /baseline/i);
+  assert.ok(Math.abs(seen.lineBisectionOffsetPct) > 5);
 });

@@ -308,6 +308,8 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
     summary = `ECoG AFTERDISCHARGE detected after ${effectiveDuration.toFixed(1)}s at ${result.amplitudeMa.toFixed(1)} mA (irritability ${Math.round(nextIrritability)}%).`;
   } else if (result.stateConfound) {
     summary = result.timelineSummary;
+  } else if (result.baselineError) {
+    summary = `Task error from the pre-operative baseline, not a site response: ${result.deficitType} (${result.amplitudeMa.toFixed(1)} mA, task: ${result.activeTaskId}).`;
   } else if (result.deficitTriggered) {
     const source = [result.hitTractId, result.corticalSiteId && `cortical site ${result.corticalSiteId}`]
       .filter(Boolean).join(' + ');
@@ -334,6 +336,7 @@ export function handleCompleteStimulation(state, action, spatialIndex) {
       durationSec: result.durationSec,
       deficitTriggered: result.deficitTriggered,
       deficitType: result.deficitType,
+      ...(result.baselineError && { baselineError: true }),
       trueDeficit,
       hitTractId: result.hitTractId,
       corticalSiteId: result.corticalSiteId,

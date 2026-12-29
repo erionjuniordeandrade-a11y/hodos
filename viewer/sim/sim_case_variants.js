@@ -12,10 +12,8 @@ export const CASE_VARIANTS = Object.freeze([
 const HGG_AD_THRESHOLD_FACTOR = 0.8;
 const HGG_EDEMA_SWELLING_MM = 0.8;
 const HGG_BASELINE_ERROR_RATE = 0.15;
-const NECROSIS_RADIUS_MM = 5;
 const REDO_TRACTION_PAIN_FACTOR = 1.5;
 const REDO_BASELINE_ERROR_RATE = 0.2;
-const REDO_SITE_SHIFT_MM = 6;
 const SCAR_VOXEL_FRACTION = 0.2;
 
 // The first task a case recommends from this list carries its baseline deficit.
@@ -41,15 +39,13 @@ function build(scenario, variant, changes) {
     ...changes,
     variant,
     pathology: Object.freeze({
-      necroticVoxelIds: Object.freeze([]), scarVoxelIds: Object.freeze([]),
+      scarVoxelIds: Object.freeze([]), silentSiteId: null,
       edemaSwellingMm: 0, tractionPainFactor: 1, ...changes.pathology,
     }),
   });
 }
 
 function highGrade(scenario) {
-  const { center, voxels } = scenario.tumor_mesh;
-  const necrotic = voxels.filter((v) => v.zone === 'core' && dist(point(v), center) <= NECROSIS_RADIUS_MM + 0.01);
   return build(scenario, 'hgg', {
     title: scenario.title.replace(/\bLGG\b|\bGlioma\b/, 'High-Grade Glioma'),
     subtitle: `${scenario.subtitle} · necrotic core, edema, irritable cortex`,
@@ -59,35 +55,29 @@ function highGrade(scenario) {
       ...scenario.patient_profile, baselineDeficits: baselineDeficits(scenario, HGG_BASELINE_ERROR_RATE),
     }),
     pathology: {
-      grade: 'high', necroticVoxelIds: Object.freeze(necrotic.map((v) => v.id)), edemaSwellingMm: HGG_EDEMA_SWELLING_MM,
+      grade: 'high', edemaSwellingMm: HGG_EDEMA_SWELLING_MM,
     },
   });
-}
-
-/** Move a functional site along the cortex, around the axis of the craniotomy window. */
-function displace(site, window) {
-  const [nx, ny, nz] = window.normal;
-  const r = site.point.map((x, i) => x - window.center[i]);
-  let t = [ny * r[2] - nz * r[1], nz * r[0] - nx * r[2], nx * r[1] - ny * r[0]];
-  if (Math.hypot(...t) < 0.5) t = Math.abs(nx) < 0.9 ? [0, -nz, ny] : [-nz, 0, nx];
-  const k = REDO_SITE_SHIFT_MM / Math.hypot(...t);
-  return Object.freeze({ ...site, point: Object.freeze(site.point.map((x, i) => Number((x + t[i] * k).toFixed(1)))) });
 }
 
 function redo(scenario) {
   const window = scenario.craniotomy_window;
   const bySurface = [...scenario.tumor_mesh.voxels].sort((a, b) => dist(point(a), window.center) - dist(point(b), window.center));
   const scar = bySurface.slice(0, Math.max(3, Math.round(bySurface.length * SCAR_VOXEL_FRACTION)));
+  // Reorganization: the functional site nearest the tumor no longer responds.
+  const silent = [...scenario.corticalTaskSites]
+    .sort((a, b) => dist(a.point, scenario.tumor_mesh.center) - dist(b.point, scenario.tumor_mesh.center))[0];
   return build(scenario, 'redo', {
     title: `${scenario.title} · Redo`,
-    subtitle: `${scenario.subtitle} · scar, displaced function`,
-    clinical_vignette: `${scenario.clinical_vignette} Redo variant: for this session, this is a second operation for recurrence. Scar binds the superficial tumor to the dura and pia, so traction hurts more. Function has reorganized since the first resection: the mapped sites no longer sit where the anatomy predicts, and the patient carries a deficit from the first operation.`,
-    corticalTaskSites: Object.freeze(scenario.corticalTaskSites.map((site) => displace(site, window))),
+    subtitle: `${scenario.subtitle} · scar, reorganized function`,
+    clinical_vignette: `${scenario.clinical_vignette} Redo variant: for this session, this is a second operation for recurrence. Scar binds the superficial tumor to the dura and pia, so traction hurts more. Function has reorganized since the first resection: the cortical site nearest the tumor, where the anatomy predicts function, is now silent. Only mapping can show that. The patient carries a deficit from the first operation.`,
+    corticalTaskSites: Object.freeze(scenario.corticalTaskSites.filter((site) => site !== silent)),
     patient_profile: Object.freeze({
       ...scenario.patient_profile, baselineDeficits: baselineDeficits(scenario, REDO_BASELINE_ERROR_RATE),
     }),
     pathology: {
-      grade: 'recurrent', scarVoxelIds: Object.freeze(scar.map((v) => v.id)), tractionPainFactor: REDO_TRACTION_PAIN_FACTOR,
+      grade: 'recurrent', scarVoxelIds: Object.freeze(scar.map((v) => v.id)), silentSiteId: silent?.id ?? null,
+      tractionPainFactor: REDO_TRACTION_PAIN_FACTOR,
     },
   });
 }

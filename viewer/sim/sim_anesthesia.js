@@ -169,8 +169,11 @@ export function afterResectionStep(state, step, bleedStarted) {
   const a = anesthesiaOf(state);
   const pial = state.hemostasis?.vessels?.find((v) => v.kind === 'pial');
   const nearSurface = pial && Math.hypot(...pial.point3.map((x, i) => x - step.point3[i])) <= 8;
-  // Scar from an earlier operation makes traction at the surface hurt more.
-  const traction = nearSurface ? 2.5 * (state.scenario?.pathology?.tractionPainFactor ?? 1) : 0.3;
+  // Scar from an earlier operation makes traction hurt more where the scar is.
+  const { scarVoxelIds = [], tractionPainFactor = 1 } = state.scenario?.pathology ?? {};
+  const inScar = scarVoxelIds.length > 0 && (state.voxels ?? []).some((v) =>
+    scarVoxelIds.includes(v.id) && Math.hypot(v.x - step.point3[0], v.y - step.point3[1], v.z - step.point3[2]) <= 6);
+  const traction = inScar ? 2.5 * tractionPainFactor : nearSurface ? 2.5 : 0.3;
   const raw = traction + (bleedStarted ? 1.5 : 0);
   const painNrs = clamp(a.painNrs + raw * (a.localBlockSec > 0 ? 0.3 : 1), 0, 10);
   const bulging = swellingOf(a, state) >= BULGING_SWELLING_MM;

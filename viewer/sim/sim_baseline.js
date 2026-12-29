@@ -34,6 +34,14 @@ export function applyBaselineDeficit(state, result) {
   };
 }
 
+/**
+ * Whether a call of the response is right. A baseline error may be called as the error
+ * that was seen or as normal for this patient: both read the trial correctly.
+ */
+export function isCorrectCall(trial, classifiedDeficit, trueDeficit) {
+  return classifiedDeficit === trueDeficit || Boolean(trial?.baselineError && classifiedDeficit === 'normal');
+}
+
 const SAME_SITE_MM = 6.5;
 const BASELINE_TAG_PENALTY = 6;
 const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= SAME_SITE_MM;
@@ -42,7 +50,7 @@ const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= SAME
 export function summarizeBaseline(state) {
   const errors = (state.stimHistory ?? []).filter((s) => s.baselineError);
   const confirmed = Object.values(state.siteTrials ?? {}).filter((s) => s.confirmed && s.center);
-  const baselineTags = (state.tags ?? []).filter((tag) =>
+  const baselineTags = (state.tags ?? []).filter((tag) => tag.classifiedDeficit !== 'normal' &&
     errors.some((s) => near(s.point3, tag.point3)) && !confirmed.some((s) => near(s.center, tag.point3)));
   const tagged = baselineTags.length;
   const s = (n) => (n === 1 ? '' : 's');

@@ -4,6 +4,7 @@ import { isExcludedTrial } from './sim_dulip_responses.js';
 import { normalizePoint3 } from './sim_spatial.js';
 import { excludedTrialMessage } from './sim_anesthesia.js';
 import { DEFICIT_TYPES } from './sim_neurophys.js';
+import { isCorrectCall } from './sim_baseline.js';
 import { dist3, appendTimeline, upsertClassification, reject } from './sim_fsm_state.js';
 
 export function handlePlaceTag(state, action) {
@@ -68,7 +69,7 @@ export function handlePlaceTag(state, action) {
       timeSec: target.timeSec,
       trueDeficit,
       classifiedDeficit,
-      correct: classifiedDeficit === trueDeficit,
+      correct: isCorrectCall(target, classifiedDeficit, trueDeficit),
       tractId: target.hitTractId ?? null,
       wasFalseNegative: Boolean(target.falseNegative),
     };
