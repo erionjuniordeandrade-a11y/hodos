@@ -1,5 +1,5 @@
-// Exercise the exported lab through visible controls. Only the click projection
-// and deterministic clock expiry use the simulator's local test interface.
+// Exercise the exported lab through visible controls. Only the click projection,
+// clock expiry and render counters use the simulator's local test interface.
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
@@ -29,6 +29,46 @@ async function checkScorecard(page) {
   }).map(row => row.innerText));
   assert.deepEqual(clipped, [], 'Each score and label must stay inside its own heading');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+}
+
+// Software WebGL must leave enough frames for the controls while the field is still.
+async function gradedIdleField() {
+  const page = await browser.newPage({ baseURL, viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  const frames = () => page.evaluate(() => window.__awakeSimTest.getViewportDebug().renderedFrames);
+  try {
+    await page.goto('/labs/awake-sim?case=left-insular-opercular&mode=graded&seed=1337');
+    await page.waitForFunction(() => window.__awakeSimTest?.ready, null, { timeout: 60000 });
+    await page.locator('.sim-task-item[data-task-id="counting"]').click();
+    await page.locator('#startMappingBtn').click();
+    await page.locator('body[data-stage="CORTICAL_MAPPING"]').waitFor();
+    await page.mouse.move(0, 0);
+    await nextFrames(page, 6);
+    const idle = await frames();
+    await nextFrames(page, 6);
+    assert.equal(await frames(), idle, 'Reuse the static graded field');
+    await page.mouse.move(437, 495);
+    const canvas = page.locator('#simViewport canvas');
+    assert.equal(await canvas.evaluate(el => el.style.cursor), 'none', 'Probe is over the cortex');
+    await nextFrames(page);
+    assert.ok(await frames() > idle, 'Show the probe');
+    const exit = await canvas.evaluateHandle(el => {
+      const sample = {};
+      el.addEventListener('pointerleave', () => {
+        sample.frame = window.__awakeSimTest.getViewportDebug().renderedFrames;
+      }, { once: true });
+      return sample;
+    });
+    await page.mouse.move(0, 0);
+    await nextFrames(page);
+    const after = await frames();
+    const atExit = (await exit.jsonValue()).frame;
+    assert.ok(atExit >= idle && after > atExit, 'Redraw to remove the probe');
+    await nextFrames(page, 6);
+    assert.equal(await frames(), after, 'Return to idle after the probe leaves');
+    console.log('PASS graded idle field and probe exit');
+  } finally {
+    await page.close();
+  }
 }
 
 // Check the narrow layout separately from the graded rehearsal and its export.
@@ -300,6 +340,7 @@ try {
   await rehearse(false);
   await rehearse(true);
   await narrowScorecard();
+  await gradedIdleField();
 } finally {
   await browser.close();
 }
