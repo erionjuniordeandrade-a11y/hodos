@@ -79,6 +79,13 @@ async function check(spec) {
   const mark = page.locator('.stim-line-mark');
   const pointed = page.locator('.stim-pptt-choice[data-pointed=true] svg');
   try {
+    // With software WebGL two frames can outlast a whole 3.5 s pulse.
+    // Drive the motor case frame by frame, leaving the simulator's timer intact.
+    const stepMotor = spec.id === 'left-sma-frontal';
+    if (stepMotor) {
+      await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+      await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+    }
     await page.goto('/labs/awake-sim?mode=graded&case=' + spec.id + '&seed=1337', { waitUntil: 'domcontentloaded' });
     await page.locator('#simViewport canvas').waitFor();
     await page.locator('#simViewportStatus').waitFor({ state: 'hidden' });
@@ -94,15 +101,21 @@ async function check(spec) {
       assert.equal(await mark.count(), 0);
       assert.equal(await pointed.count(), 0);
       if (choice) assert.equal(await page.locator('#stimulusVisual svg[role=img]').count(), 3);
-      if (spec.id === 'left-sma-frontal') {
+      if (stepMotor) {
         const joint = ['.stim-joint', '.stim-hand', '.stim-thumb'][index];
         const initial = await page.locator(joint).getAttribute('transform');
+        await page.clock.runFor(32);
         await page.waitForFunction(({ joint, initial }) =>
           document.querySelector(joint)?.getAttribute('transform') !== initial, { joint, initial });
       }
       const movement = motion && await watchMovement(page);
       await page.mouse.move(...at);
       await page.mouse.click(...at);
+      if (stepMotor) {
+        await page.clock.runFor(64);
+        assert.equal(await page.locator('body').getAttribute('data-sim-state'), 'STIMULATING');
+        await page.clock.fastForward(3500);
+      }
       await page.locator('#deficitClassifier[data-awaiting=true]').waitFor();
       if (movement) {
         const sample = await movement.jsonValue();
