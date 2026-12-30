@@ -1,0 +1,60 @@
+/* The shared layer of every page (2026-12-29). Film is where you read, dark is where you look at the brain.
+ * Type, header and colophon in the voice of the landing page. Loaded right after hodos.css. */
+:root{--weight-display:560;--track-display:-.038em}
+:is(h1,h2,h3,.foot-name){font-weight:var(--weight-display);letter-spacing:-.028em}
+h2,h3{font-variation-settings:"wdth" 104}
+.draft-badge{letter-spacing:0;text-transform:none;font-weight:500}
+.site-menu a[aria-current=page]{box-shadow:inset 0 -3px 0 var(--color-ink)}
+.studio-header{border-bottom-color:transparent}
+[data-surface=dark]{color:var(--color-ink)}
+
+/* Long pages: the heading stands in the margin, the text runs beside it. */
+.prose{box-sizing:border-box;max-width:none;margin:0;padding:clamp(2.5rem,5vw,5rem) var(--page-gutter) clamp(4rem,8vw,8rem)}
+.prose h1{max-width:14ch;margin-bottom:clamp(2rem,4vw,4rem);text-wrap:balance}
+.prose h2{font:var(--weight-display) var(--text-title)/1.05 var(--font-display);font-variation-settings:"wdth" 104;letter-spacing:-.033em;text-wrap:balance}
+.prose :is(p,li){text-wrap:pretty}
+@media (min-width:901px){
+  .prose.is-margin{padding-left:calc(34vw + var(--page-gutter))}
+  .prose.is-margin>:is(p,ul,ol,dl,section,details){max-width:44rem}
+  .prose.is-margin>h1{max-width:none;margin-left:-34vw}
+  .prose.is-margin>h2{float:left;clear:both;width:28vw;max-width:22rem;margin:0 0 0 -34vw}
+  .prose.is-margin>h2+*{margin-top:clamp(3.5rem,6vw,6rem)}
+  .prose.is-margin>h2{margin-top:0}
+}
+
+/* Colophon: always the dark end of the page. */
+footer.source-footer[data-surface=dark]{margin:0;padding:clamp(3rem,6vw,6rem) var(--page-gutter) var(--space-2xl);background:var(--color-plate);border:0;grid-template-columns:minmax(0,5fr) minmax(0,3fr) minmax(0,6fr);box-sizing:border-box}
+.source-footer .foot-name{font-size:var(--text-xl)}
+.source-footer .foot-terms{columns:2 17rem;column-gap:var(--space-xl)}
+.source-footer .foot-terms>p{break-inside:avoid}
+.source-footer .foot-label{column-span:all}
+main:has(#atlasWorkspace) footer.source-footer{margin:0}
+@media (max-width:760px){footer.source-footer[data-surface=dark]{grid-template-columns:minmax(0,1fr)}}
+@media print{footer.source-footer[data-surface=dark]{background:none}}
+
+/* Openings of the standing pages. */
+:is(.testing-intro,.catalog-intro,.connections-intro){max-width:none!important}
+:is(.testing-intro,.catalog-intro,.connections-intro) h1{max-width:12ch}
+:is(.testing-intro,.catalog-intro,.connections-intro)>p{max-width:46ch}
+.testing-main .section-head h2,.mips-evidence h2,.lab-limits h2,.connections-limits h2{font-size:var(--text-title);line-height:1.05;letter-spacing:-.033em}
+
+/* Edges. A dark stage runs to the edge of the screen; pages set their own gutter. */
+:is(main.tract-main,main.lesson-main){max-width:none;margin:0;padding:0}
+main.prose{max-width:none;margin:0;padding:clamp(2.5rem,5vw,5rem) var(--page-gutter) clamp(4rem,8vw,8rem)}
+:is(.mips-page,.connections-page,.testing-page)>footer.source-footer{margin:0}
+.source-footer a{white-space:nowrap}
+.stage-caption code{font-family:var(--font-body)}
+@media screen and (max-width:760px){
+  main:has(#atlasWorkspace){padding-top:0}
+  #atlasWorkspace .atlas-stage{margin-inline:calc(-1*var(--page-gutter))!important;border:0}
+}
+
+/* Colour names left from the 2026 dark theme, pointed at the palette of whichever surface they sit on. */
+:root,[data-surface]{
+  --legacy-heading-warm:var(--color-ink);--legacy-link-source:var(--color-ink);--legacy-text-bright:var(--color-ink);--legacy-text-contrast:var(--color-ink);--legacy-text-control:var(--color-ink);--legacy-text-exploration:var(--color-ink);--legacy-text-hover-panel:var(--color-ink);--legacy-text-panel:var(--color-ink);
+  --legacy-text-catalog:var(--color-muted);--legacy-text-chip:var(--color-muted);--legacy-text-detail:var(--color-muted);--legacy-text-disabled:var(--color-muted);--legacy-text-drawer:var(--color-muted);--legacy-text-faint-cool:var(--color-muted);--legacy-text-faint-presenter:var(--color-muted);--legacy-text-footer:var(--color-muted);--legacy-text-help:var(--color-muted);--legacy-text-label:var(--color-muted);--legacy-text-muted-blue:var(--color-muted);--legacy-text-network:var(--color-muted);--legacy-text-picker-help:var(--color-muted);--legacy-text-scene:var(--color-muted);--legacy-text-subtle:var(--color-muted);--legacy-text-tan:var(--color-muted);--legacy-text-trace:var(--color-muted);--legacy-text-version:var(--color-muted);
+  --legacy-border-button:var(--color-rule-2);--legacy-border-contrast:var(--color-rule-2);--legacy-border-control:var(--color-rule-2);--legacy-border-controls:var(--color-rule-2);--legacy-border-divider:var(--color-rule-2);--legacy-border-filter:var(--color-rule-2);--legacy-border-header:var(--color-rule-2);--legacy-border-hover-panel:var(--color-rule-2);--legacy-border-network-dot:var(--color-rule-2);--legacy-border-panel:var(--color-rule-2);--legacy-border-results:var(--color-rule-2);--legacy-border-row:var(--color-rule-2);--legacy-border-scene:var(--color-rule-2);--legacy-border-select:var(--color-rule-2);--legacy-border-slate:var(--color-rule-2);--legacy-border-target:var(--color-rule-2);
+  --legacy-surface-button:var(--color-paper-2);--legacy-surface-button-hover:var(--color-paper-2);--legacy-surface-chip-pressed:var(--color-paper-2);--legacy-surface-control-input:var(--color-paper-2);--legacy-surface-drawer:var(--color-paper-2);--legacy-surface-hover-panel:var(--color-paper-2);--legacy-surface-input-dark:var(--color-paper-2);--legacy-surface-lesson-panel:var(--color-paper-2);--legacy-surface-parcel-label:var(--color-paper-2);--legacy-surface-parcel-label-legacy:var(--color-paper-2);--legacy-surface-select:var(--color-paper-2);--legacy-surface-target:var(--color-paper-2);--legacy-surface-view-button:var(--color-paper-2);--legacy-surface-visited:var(--color-paper-2);--legacy-surface-void:var(--color-paper-2);
+  --legacy-accent-gold:var(--color-ink);--legacy-accent-gold-step:var(--color-ink);
+  --legacy-accent-ink:var(--color-ink-on-ink);
+}

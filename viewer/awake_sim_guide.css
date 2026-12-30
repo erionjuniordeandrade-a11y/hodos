@@ -46,7 +46,7 @@
   border-radius: var(--radius);
   color: var(--color-muted);
 }
-.sim-tutorial-checklist [data-done=true] .sim-tutorial-marker { color: var(--color-dec-association); }
+.sim-tutorial-checklist [data-done=true] .sim-tutorial-marker { color: var(--color-ink); }
 .sim-tutorial-checklist [aria-current=step] {
   background: var(--color-control-hover);
   color: var(--color-ink);

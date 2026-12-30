@@ -32,7 +32,7 @@ try {
     await checkWidth(phone);
   }
   await phone.goto('/');
-  assert.match(await phone.locator('picture img').first().evaluate(el=>el.currentSrc),/hero-blender/);
+  assert.match(await phone.locator('picture img').first().evaluate(el=>el.currentSrc),/story-poster-phone/);
   await phone.fill('#quickLookupInput','insular glioma');
   await phone.locator('#quickSearchResults a[href*="left-insular-glioma"]').first().click();
   await phone.waitForURL('**/practice#left-insular-glioma');

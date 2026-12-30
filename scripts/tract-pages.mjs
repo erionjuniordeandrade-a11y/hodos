@@ -1,6 +1,7 @@
 import {teachingFor} from './tract-teaching.mjs';
 import {SITE_ORIGIN, extractSingleElement, rootAbsoluteMarkup} from './lesson-pages.mjs';
 import {withCurrent} from './site-shell.mjs';
+import {tractStage, STAGE_SCRIPT} from './tract-stage-markup.mjs';
 import {TESTING_MODES} from '../viewer/testing_protocol_data.js';
 import {TRACT_GROUPS, publishedConnection, tractAtlasURL, tractSlug} from './tract-data-projection.mjs';
 
@@ -40,7 +41,7 @@ const SAMPLE_FIDELITY_NOTES = Object.freeze({
   AR: 'Atlas sample note: in this HCP1065 sample, the acoustic radiation streamlines are sparse and may not represent the full medial geniculate to Heschl gyrus trajectory.',
 });
 
-function page({title, description, path, types, header, footer, body, noindex = false}) {
+function page({title, description, path, types, header, footer, body, stage = '', noindex = false}) {
   const url = SITE_ORIGIN + path;
   const pageTitle = title + ' · Hodos';
   const metadata = {
@@ -60,11 +61,11 @@ function page({title, description, path, types, header, footer, body, noindex = 
     '<meta property="og:description" content="' + escape(description) + '">' +
     '<meta property="og:url" content="' + escape(url) + '">' +
     '<meta property="og:image" content="' + SITE_ORIGIN + '/brand/hodos-og.png">' +
-    ['tokens', 'hodos', 'lesson-page', 'tract-page'].map(name =>
+    ['tokens', 'hodos', 'lightbox', 'lesson-page', 'tract-stage', 'tract-page'].map(name =>
       '<link rel="stylesheet" href="/' + name + '.css">').join('') +
     '<script type="application/ld+json">' + json(metadata) + '</script></head><body>' +
     '<a class="skip-link" href="#tractMain">Skip to content</a>' + header +
-    '<main id="tractMain" class="prose tract-page">' + body + '</main>' + footer + '</body></html>\n';
+    '<main id="tractMain" class="tract-main">' + stage + '<div class="prose tract-page">' + body + '</div></main>' + footer + (stage && STAGE_SCRIPT) + '</body></html>\n';
 }
 
 function breadcrumbs(tract) {
@@ -117,10 +118,9 @@ function protocol(protocol) {
     '<p>' + link(testingGuideURL(protocol), 'Open this protocol in the Testing Guide') + '</p></article>';
 }
 
-function actions(tract) {
+function tools(tract) {
   const guide = testingGuideURL(tract.protocols.length === 1 ? tract.protocols[0] : null);
   return '<nav class="tract-links" aria-label="Tract tools">' +
-    link(tractAtlasURL(tract.bundleIds), 'Open in 3D Atlas', 'lesson-primary-link') +
     link('/labs/lesion-lab', 'Lesion Lab') + link(guide, 'Testing Guide') +
     link('/labs/awake-sim', 'Awake Mapping Simulator') + '</nav>';
 }
@@ -130,15 +130,15 @@ const groupDec = group => group === 'Association' ? 'association'
   : group === 'Commissural & Cerebellar' ? 'commissural' : '';
 const decAttr = group => { const dec = groupDec(group); return dec ? ' data-dec="' + dec + '"' : ''; };
 
-function tractPlateFigure(tract, plate) {
-  if (!plate) return '';
-  const src = `/media/tracts/${plate.file}?v=${plate.sha}`;
+const tractHeading = tract => '<p class="tract-meta"><span class="tract-code">' + escape(tract.id) + '</span> ' + escape(tract.group) + '</p><h1>' + escape(tract.title) + '</h1>';
+const atlasLink = tract => link(tractAtlasURL(tract.bundleIds), 'Open in 3D Atlas', 'stage-primary');
+
+function tractHero(tract, plate) {
   const alt = `${tract.title} (${plate.bundles.join(', ')}) in direction-encoded colour inside translucent glass cortex, ${plate.view.toLowerCase()}.`;
-  return '<figure class="tract-plate">' +
-    '<div class="tract-plate-frame"><img src="' + escape(src) + '" alt="' + escape(alt) + '" width="900" height="600" decoding="async"></div>' +
-    '<figcaption><strong>' + escape(plate.view) + '</strong> · HCP1065 ' +
-    plate.bundles.map(id => '<code>' + escape(id) + '</code>').join(' ') +
-    ' in direction-encoded colour (red left to right, green front to back, blue up to down) inside glass cortex. Group reference template, not patient-specific localization.</figcaption></figure>';
+  return tractStage({slugs: [tract.slug], view: plate.view, plate: {src: `/media/tracts/${plate.file}?v=${plate.sha}`, alt},
+    copyHTML: tractHeading(tract), actionsHTML: atlasLink(tract),
+    captionHTML: 'HCP1065 ' + tract.bundleIds.map(id => '<code>' + escape(id) + '</code>').join(' ') +
+      '. Red runs left to right, green front to back, blue up and down. Group reference, not patient-specific localization.'});
 }
 
 function studyNote({text, pmids}) {
@@ -151,13 +151,7 @@ function tractBody(tract, plate) {
   const fidelityNote = SAMPLE_FIDELITY_NOTES[tract.id]
     ? '<p class="tract-fidelity-note">' + escape(SAMPLE_FIDELITY_NOTES[tract.id]) + '</p>'
     : '';
-  const rail = '<aside class="tract-rail">' +
-    '<p class="tract-meta"' + decAttr(tract.group) + '><span class="tract-code"' + decAttr(tract.group) + '>' + escape(tract.id) + '</span> ' + escape(tract.group) + '</p>' +
-    '<h1>' + escape(tract.title) + '</h1>' +
-    '<p class="tract-meta tract-bundles"><span>HCP1065 bundles</span> ' +
-    tract.bundleIds.map(id => '<code>' + escape(id) + '</code>').join(' ') + '</p>' +
-    actions(tract) + notice + '</aside>';
-  const content = '<div class="tract-content">' + tractPlateFigure(tract, plate) + fidelityNote +
+  const content = '<div class="tract-content">' + fidelityNote +
     (hasEvidence ? '' : '<p class="tract-empty">No published clinical summary in this guide yet.</p>') +
     section('What to look for', teachingFor(tract.id).map(studyNote).join('')) +
     section('Mapping and monitoring examples', tract.protocols.map(protocol).join('')) +
@@ -169,7 +163,7 @@ function tractBody(tract, plate) {
     section('Related Guided Lessons', tract.lessons.length ? list(tract.lessons, lesson =>
       link('/lessons/' + lesson.id, lesson.title) + ' · ' +
       link('/atlas?lesson=' + lesson.id, 'Open in atlas'), 'tract-lessons') : '') + credit + '</div>';
-  return breadcrumbs(tract) + '<div class="tract-layout">' + rail + content + '</div>';
+  return '<div class="tract-intro">' + breadcrumbs(tract) + tools(tract) + notice + '</div>' + (plate ? '' : tractHeading(tract) + '<p>' + atlasLink(tract) + '</p>') + content;
 }
 
 function tractCard(tract, plate) {
@@ -188,11 +182,9 @@ function indexBody(tracts, plates) {
   const protocolCount = new Set(tracts.flatMap(t => t.protocols.map(p => p.id))).size;
   return breadcrumbs() +
     '<header class="tract-masthead">' +
-    '<div class="tract-masthead-copy"><p class="tract-kicker">HCP1065 WHITE-MATTER REFERENCE ATLAS</p><h1>Tracts</h1>' +
+    '<div class="tract-masthead-copy"><h1>Tracts</h1>' +
     '<p class="tract-lede">Explore the anatomical plates, read findings from published studies and open each HCP1065 bundle family in the 3D atlas.</p></div>' +
-    '<dl class="tract-stats"><div><dt>' + tracts.length + '</dt><dd>tract families</dd></div>' +
-    '<div><dt>' + bundleCount + '</dt><dd>HCP1065 bundles</dd></div>' +
-    '<div><dt>' + protocolCount + '</dt><dd>protocols</dd></div></dl></header>' +
+    '<p class="tract-scale">' + tracts.length + ' tract families, ' + bundleCount + ' HCP1065 bundles, ' + protocolCount + ' testing protocols.</p></header>' +
     notice +
     '<nav class="tract-links tract-cat-nav" aria-label="Tract categories">' +
     TRACT_GROUPS.map(group => '<a href="#' + tractSlug(group) + '"' + decAttr(group) + '>' + escape(group) + '</a>').join('') + '</nav>' +
@@ -214,7 +206,7 @@ export function generateTractPages({tracts, headerSourceHTML, footerSourceHTML, 
     pages.set(name + '.html', page({
       title: tract.title,
       description: tract.title + ' (' + tract.id + ') in the Hodos HCP1065 reference atlas.',
-      path: '/' + name, types: ['MedicalWebPage', 'LearningResource'], header, footer, body: tractBody(tract, plates[tract.slug]),
+      path: '/' + name, types: ['MedicalWebPage', 'LearningResource'], header, footer, body: tractBody(tract, plates[tract.slug]), stage: plates[tract.slug] ? tractHero(tract, plates[tract.slug]) : '',
       noindex: !tractHasEvidence(tract),
     }));
   }

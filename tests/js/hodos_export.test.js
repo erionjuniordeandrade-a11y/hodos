@@ -19,22 +19,15 @@ test('Hodos publishes a complete atlas with working public navigation and attrib
   const home=await readFile(path.join(out,'index.html'),'utf8');
   const sources=await readFile(path.join(out,'atlas-sources.html'),'utf8');
   assert.match(home,/data-hero[ >]/);
-  assert.match(home,/id="heroAtlasCanvas"/);
+  assert.match(home,/id="storyCanvas"/);
   assert.doesNotMatch(home,/hodos-include:/,'HTML partials are expanded in the published pages');
   assert.doesNotMatch(home,/heroFilm|\sstyle=|<style[ >]/);
-  // 2026-11-07: the hero plays the Blender cortex strip once and ends on the Blender still.
-  assert.match(home,/<video id="heroLoop"[^>]*muted[^>]*playsinline[^>]*data-src="\.\/media\/landing\/hero-cortex-strip-1080-20261107\.mp4"/);
-  assert.doesNotMatch(home,/<video id="heroLoop"[^>]*\sloop[\s>]/);
   const lessonIds=[...home.matchAll(/href="(\.\/atlas\?[^\"]+)"/g)].map(m=>new URL(m[1].replaceAll('&amp;','&'),'https://hodosatlas.com/').searchParams.get('lesson'));
   assert.equal(new Set(lessonIds).size,20);
   const landingAssets=receipt.files.filter(f=>f.path.startsWith('media/landing/'));
-  // Visitors who allow motion first see the strip's frame 0, so the video starts without a jump.
   // The current lesson walkthrough and both posters ship together.
-  assert.equal(landingAssets.length,37);
-  assert.match(home,/<source media="\(prefers-reduced-motion: no-preference\)" srcset="\.\/media\/landing\/hero-cortex-strip-start-1080-20261107\.jpg"/);
+  assert.equal(landingAssets.length,43);
   assert(landingAssets.some(f=>f.path==='media/landing/hero-cortex-strip-880-av1-20261107.mp4'));
-  assert.equal([...home.matchAll(/<video class="family-loop"[^>]*muted[^>]*playsinline[^>]*preload="none"[^>]*data-src="\.\/media\/landing\/family-[a-z]+-loop-20260926\.mp4"/g)].length,4);
-  assert.equal([...home.matchAll(/<video class="family-loop"[^>]*poster="\.\/media\/landing\/(family-[a-z]+-loop-20260926)\.jpg"[^>]*data-src="\.\/media\/landing\/\1\.mp4"/g)].length,4);
   assert.match(home,/<video id="demoLoop"[^>]*muted[^>]*playsinline[^>]*preload="none"[^>]*data-src="\.\/media\/landing\/lesson-demo-loop-20261229\.mp4"/);
   assert.match(home,/<video id="demoLoop"[^>]*poster="\.\/media\/landing\/lesson-demo-20261229\.jpg"[^>]*data-src="\.\/media\/landing\/lesson-demo-loop-20261229\.mp4"/);
   assert(landingAssets.some(f=>f.path==='media/landing/lesson-demo-loop-20261229.mp4'));
@@ -43,24 +36,14 @@ test('Hodos publishes a complete atlas with working public navigation and attrib
   assert(landingAssets.some(f=>f.path==='media/landing/hero-blender-s1-880-20261107.jpg'));
   assert(landingAssets.some(f=>f.path==='media/landing/hero-blender-s1-1080-20261107.jpg'));
   assert(landingAssets.some(f=>f.path==='media/landing/case-right-medial-frontal-20260914.jpg'));
+  for(const kind of ['full','lite'])for(const ext of ['bin.gz','json'])assert(landingAssets.some(f=>f.path===`media/landing/fibres-${kind}-20261229.${ext}`));
+  assert.match(home,/src="\.\/landing_story\.bundle\.js\?v=[a-f0-9]{12}"/);
   assert(receipt.files.some(f=>f.path==='landing.js'));
   assert(receipt.files.some(f=>f.path==='lesson_previews.js'));
   assert.match(home,/<script src="\.\/landing\.js\?v=[a-f0-9]{12}" defer><\/script>/);
-  assert.match(home,/<script src="\.\/lesson_previews\.js\?v=[a-f0-9]{12}" defer><\/script>/);
-  // 2026-12-07: the default-mode-network preview left the landing; its plate stays exported.
-  assert(!home.includes('preview-default-mode-network')&&receipt.files.some(f=>f.path==='media/lesson-previews/plate-default-mode-network-20260928.jpg'));
-  for(const id of ['motor-cst','fat-language']){
-    assert(home.includes(`data-preview-target="preview-${id}"`));
-    assert(home.includes(`href="./atlas?lesson=${id}&amp;step=0&amp;phase=orient&amp;hemi=L"`));
-    // 2026-09-28: landing now points at the recaptured plate; the 2026-09-19 original stays
-    // exported too (add-only media policy), just no longer linked from the landing page.
-    const plate=`media/lesson-previews/plate-${id}-20260928.jpg`;
-    const priorPlate=`media/lesson-previews/plate-${id}-20260919.jpg`;
-    assert(home.includes(`data-src="./${plate}"`));
-    assert(!home.includes(` src="./${plate}"`),'Large plates load only after opening a preview');
-    assert(receipt.files.some(f=>f.path===plate),`Preview plate is exported: ${plate}`);
-    assert(receipt.files.some(f=>f.path===priorPlate),`Prior preview plate stays exported (add-only): ${priorPlate}`);
-  }
+  // The lesson plates left the landing with the 2026-12-29 story; they stay exported (add-only media policy).
+  for(const id of ['motor-cst','fat-language','default-mode-network'])for(const date of ['20260919','20260928'])
+    assert(receipt.files.some(f=>f.path===`media/lesson-previews/plate-${id}-${date}.jpg`));
   assert(!receipt.files.some(f=>/^media\/hodos-hero-/.test(f.path)));
   assert.match(home,/href="\.\/atlas"/);
   assert.doesNotMatch(home,/atlas\.html|index\.html|pages\.dev/);
@@ -83,7 +66,13 @@ test('Hodos publishes a complete atlas with working public navigation and attrib
   const tractPage=await readFile(path.join(out,'tracts/ifof.html'),'utf8');
   assert.match(tractPage,/href="\/tract-page\.css\?v=[a-f0-9]{12}"/);
   assert.match(tractPage,/href="\/atlas\?tracts=IFOF_L,IFOF_R&amp;view=cinematic&amp;cortex=glass"/);
-  assert.doesNotMatch(tractPage,/\sstyle=|<script type="(?:importmap|module)"/);
+  assert.doesNotMatch(tractPage,/\sstyle=|<script type="importmap"/);
+  assert.match(tractPage,/<script type="module" src="\/tract_stage\.bundle\.js\?v=[a-f0-9]{12}"><\/script>/);
+  const fibres=JSON.parse(await readFile(path.join(out,'media/fibres/manifest.json'),'utf8'));
+  for(const name of ['context',...projectTracts(JSON.parse(await readFile(path.join(out,'atlas/tracts.json'),'utf8'))).map(tract=>tract.slug)]){
+    assert(fibres.files[name],`fibre list for ${name}`);
+    assert(receipt.files.some(f=>f.path===`media/fibres/${name}.bin.gz`),`fibre data for ${name}`);
+  }
   for(const html of [home,atlas]){
     assert.match(html,/href="\.\/tracts"/);
     assert.match(html,/href="\.\/quick_search\.css\?v=[a-f0-9]{12}"/);

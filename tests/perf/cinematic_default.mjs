@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 
 export async function checkLitDefault({open, withTest, ready, menu, litReady, newFrame, state, near, ENTRY, report}) {
   let s;
-  const assertLesson = async (page, id, lit) => {
+  const assertLesson = async (page, id, lit, bundles = ENTRY) => {
     await page.waitForFunction(id => window.__atlasTest.lesson.lessonId === id && document.getElementById('lessonExplore'), id);
     const scene = await state(page);
     assert.equal(scene.on, lit, `${id}: expected Cinematic view ${lit ? 'on' : 'off'}`);
     assert.deepEqual(scene.params.filter(key => ['tracts', 'cam', 'view', 'cortex', 'opacity'].includes(key)), [], `${id}: lesson URL stays clean`);
-    if (lit) await litReady(page, ENTRY);
+    if (lit) await litReady(page, bundles);
     else assert.deepEqual(scene.lit, [], `${id}: no lit streamlines`);
   };
   // 1b. view=layers opens the layered cortex with nothing selected; the Views menu enters with the same 6 default Bundles.
@@ -48,7 +48,11 @@ export async function checkLitDefault({open, withTest, ready, menu, litReady, ne
   await watchFirstPaint(intro.page);
   await intro.page.goto(withTest('/atlas?lesson=evidence-classes'), {waitUntil: 'domcontentloaded'});
   await ready(intro.page);
-  await assertLesson(intro.page, 'evidence-classes', true);
+  // Its first relationship names cortex only; the second brings in a tract, and the lights with it.
+  await assertLesson(intro.page, 'evidence-classes', false);
+  await intro.page.goto(withTest('/atlas?lesson=evidence-classes&step=1&phase=orient'), {waitUntil: 'domcontentloaded'});
+  await ready(intro.page);
+  await assertLesson(intro.page, 'evidence-classes', true, ['CST_L']);
   await newFrame(intro.page);
   await assertFirstPaintLit(intro.page, report);
   await intro.page.locator('#lessonExplore').click();
@@ -60,10 +64,10 @@ export async function checkLitDefault({open, withTest, ready, menu, litReady, ne
   await z.page.goto(withTest('/atlas.html'), {waitUntil: 'domcontentloaded'});
   await ready(z.page); await litReady(z.page, ENTRY);
   await z.page.locator('#lessonStart').click();
-  await assertLesson(z.page, 'evidence-classes', true);
+  await assertLesson(z.page, 'evidence-classes', false);
   await z.page.locator('#lessonSelect').selectOption('motor-cst');
   await assertLesson(z.page, 'motor-cst', false);
-  report.checks.push('Lesson 01 opens lit directly and from Start lesson 01; switching to motor-cst restores its authored look and both lesson URLs stay clean');
+  report.checks.push('Lesson 01 lights when its second relationship names a tract; switching to motor-cst restores its authored look and both lesson URLs stay clean');
   await z.context.close();
   // A case link owns its scene: it never writes view=.
   const k = await open('case link');

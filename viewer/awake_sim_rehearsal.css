@@ -86,7 +86,6 @@
   margin-bottom: 4px;
   color: var(--color-muted);
   font: 600 11px/1.35 var(--font-outlier);
-  text-transform: uppercase;
   letter-spacing: .05em;
 }
 #orChoices { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-top: auto; }

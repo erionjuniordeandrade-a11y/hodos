@@ -17,48 +17,96 @@
 <meta name="twitter:title" content="Hodos · Neuroanatomy coursebook for residents">
 <meta name="twitter:description" content="An interactive anatomy coursebook for neurosurgical residents. Orient, compare, explain.">
 <meta name="twitter:image" content="https://hodosatlas.com/brand/hodos-og.png">
-<meta name="theme-color" content="#1E2227">
+<meta name="theme-color" content="#E4E6E3">
 <link rel="icon" href="./favicon.ico" sizes="32x32">
 <link rel="icon" href="./brand/hodos-favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="manifest" href="./site.webmanifest">
 <link rel="preload" as="font" type="font/woff2" href="./vendor/fonts/archivo-latin.woff2" crossorigin>
-<link rel="stylesheet" href="./tokens.css"><link rel="stylesheet" href="./hodos.css"><link rel="stylesheet" href="./landing.css"><link rel="stylesheet" href="./landing_hero.css">
-<link rel="preload" as="image" href="./media/landing/hero-cortex-strip-start-1080-20261107.jpg" media="(min-width: 701px) and (prefers-reduced-motion: no-preference)">
-<link rel="preload" as="image" href="./media/landing/hero-blender-s1-1080-20261107.jpg" media="(min-width: 701px) and (prefers-reduced-motion: reduce)">
-<link rel="preload" as="image" href="./media/landing/hero-blender-s1-880-20261107.jpg" media="(max-width: 700px)">
+<link rel="stylesheet" href="./tokens.css"><link rel="stylesheet" href="./hodos.css"><link rel="stylesheet" href="./lightbox.css"><link rel="stylesheet" href="./landing.css"><link rel="stylesheet" href="./landing_story.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/","three-mesh-bvh":"./vendor/three-mesh-bvh.js","camera-controls":"./vendor/camera-controls.js"}}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Hodos","url":"https://hodosatlas.com/"},{"@type":"Person","@id":"https://hodosatlas.com/#erion","name":"Dr. Erion de Andrade","honorificPrefix":"Dr.","jobTitle":"Neurosurgeon","url":"https://www.dreriondeandrade.com.br/"},{"@type":"Course","name":"Hodos","description":"An interactive anatomy coursebook for neurosurgical residents: cortex, white matter pathways and brain networks in one anatomical frame, with 20 guided lessons.","provider":{"@id":"https://hodosatlas.com/#erion"},"isAccessibleForFree":true,"hasPart":[{"@type":"LearningResource","name":"Read the evidence","url":"https://hodosatlas.com/lessons/evidence-classes","learningResourceType":"Interactive lesson"},{"@type":"LearningResource","name":"When the tractogram is incomplete","url":"https://hodosatlas.com/lessons/sampling-support","learningResourceType":"Interactive lesson"},{"@type":"LearningResource","name":"Central region & motor pathways","url":"https://hodosatlas.com/lessons/motor-cst","learningResourceType":"Interactive lesson"},{"@type":"LearningResource","name":"Frontal aslant & speech planning","url":"https://hodosatlas.com/lessons/fat-language","learningResourceType":"Interactive lesson"},{"@type":"LearningResource","name":"Optic radiation & temporal stem","url":"https://hodosatlas.com/lessons/optic-radiation","learningResourceType":"Interactive lesson"},{"@type":"LearningResource","name":"Insula & central core","url":"https://hodosatlas.com/lessons/interoception","learningResourceType":"Interactive lesson"},{"@type":"LearningResource","name":"Attention & spatial awareness","url":"https://hodosatlas.com/lessons/attention-networks","learningResourceType":"Interactive lesson"},{"@type":"LearningResource","name":"Language across pathways","url":"https://hodosatlas.com/lessons/language-networks","learningResourceType":"Interactive lesson"},{"@type":"LearningResource","name":"Default mode & memory relationships","url":"https://hodosatlas.com/lessons/default-mode-network","learningResourceType":"Interactive lesson"},{"@type":"LearningResource","name":"Salience, insula & control","url":"https://hodosatlas.com/lessons/salience-network","learningResourceType":"Interactive lesson"},{"@type":"LearningResource","name":"Internal capsule & thalamic radiations","url":"https://hodosatlas.com/lessons/internal-capsule","learningResourceType":"Interactive lesson"},{"@type":"LearningResource","name":"Corpus callosum & the interhemispheric corridor","url":"https://hodosatlas.com/lessons/corpus-callosum","learningResourceType":"Interactive lesson"},{"@type":"LearningResource","name":"Ventral stream & the temporal stem","url":"https://hodosatlas.com/lessons/ventral-stream","learningResourceType":"Interactive lesson"},{"@type":"LearningResource","name":"Brainstem & cranial nerve corridors","url":"https://hodosatlas.com/lessons/brainstem-corridors","learningResourceType":"Interactive lesson"},{"@type":"LearningResource","name":"Limen & temporal-stem stack","url":"https://hodosatlas.com/lessons/limen-crossroads","learningResourceType":"Interactive lesson"},{"@type":"LearningResource","name":"The insular floor","url":"https://hodosatlas.com/lessons/insular-floor","learningResourceType":"Interactive lesson"},{"@type":"LearningResource","name":"Fornix, cingulum and the Papez loop","url":"https://hodosatlas.com/lessons/medial-system","learningResourceType":"Interactive lesson"},{"@type":"LearningResource","name":"SMA, initiation and CST body maps","url":"https://hodosatlas.com/lessons/motor-beyond-m1","learningResourceType":"Interactive lesson"},{"@type":"LearningResource","name":"Control network & SLF II","url":"https://hodosatlas.com/lessons/control-network","learningResourceType":"Interactive lesson"},{"@type":"LearningResource","name":"Reading pathways","url":"https://hodosatlas.com/lessons/reading-route","learningResourceType":"Interactive lesson"}]}]}</script>
 <link rel="stylesheet" href="./quick_search.css">
 <script type="module" src="./quick_search.js"></script>
-</head><body>
+</head><body class="landing-page">
 <a class="skip-link" href="#heroTitle">Skip to content</a>
+<header class="studio-header"><a class="brand" href="./index.html" title="Brain networks and white matter tracts for intra-axial surgery"><svg class="brand-mark" viewBox="0 0 64 64" width="28" height="28" aria-hidden="true" focusable="false"><path d="M10 46 C 24 44, 30 30, 40 24 S 54 16, 56 14" fill="none" stroke-width="4" stroke-linecap="round"/><path class="f" d="M8 40 C 22 40, 28 26, 38 20 S 50 12, 54 10" fill="none" stroke-width="3" stroke-linecap="round"/><path class="f" d="M12 52 C 26 50, 34 36, 44 30 S 56 22, 58 20" fill="none" stroke-width="3" stroke-linecap="round"/><circle class="n" cx="10" cy="46" r="5"/><circle class="n" cx="40" cy="24" r="5"/><circle class="d" cx="56" cy="14" r="5"/></svg><span class="brand-name">Hodos</span></a><a class="draft-badge" href="./atlas-sources.html#draft">Educational draft</a><button type="button" class="menu-button" popovertarget="siteMenu" aria-label="Site menu">Menu</button><div id="siteMenu" class="site-menu" popover><nav aria-label="Site"><a href="./lessons" data-site-nav="lessons">Lessons</a><a href="./atlas.html" data-site-nav="atlas">Atlas</a><a href="./tracts.html" data-site-nav="tracts">Tracts</a><a href="./practice.html" data-site-nav="practice">Practice</a></nav><a class="header-sources" href="./atlas-sources.html" data-site-nav="sources">Sources</a></div></header>
 <main class="landing">
-  <section class="hero" data-hero aria-labelledby="heroTitle">
-    <div class="hero-plate">
-      <div class="hero-media" data-surface="dark">
-        <picture>
-          <source media="(max-width: 700px)" srcset="./media/landing/hero-blender-s1-880-20261107.jpg" width="880" height="1001">
-          <source media="(prefers-reduced-motion: no-preference)" srcset="./media/landing/hero-cortex-strip-start-1080-20261107.jpg" width="1080" height="1228">
-          <img src="./media/landing/hero-blender-s1-1080-20261107.jpg" alt="White-matter bundles of the reference brain in direction colour, seen from the left and slightly above, with the cortex removed." width="1080" height="1228" fetchpriority="high" decoding="async">
-        </picture>
-        <video id="heroLoop" class="hero-loop" muted playsinline preload="none" width="1080" height="1228" aria-hidden="true" data-src="./media/landing/hero-cortex-strip-1080-20261107.mp4" data-src-narrow="./media/landing/hero-cortex-strip-880-20261107.mp4" data-src-av1="./media/landing/hero-cortex-strip-1080-av1-20261107.mp4" data-src-av1-narrow="./media/landing/hero-cortex-strip-880-av1-20261107.mp4"></video>
+  <div class="story" data-story data-story-state="loading" data-surface="dark">
+    <div class="stage-track"><div class="stage">
+      <canvas id="storyCanvas" role="img" aria-label="Three-dimensional view of sampled white matter pathways in the HCP1065 group atlas, coloured by fibre direction."></canvas>
+      <svg class="leaders" aria-hidden="true" focusable="false"><path data-line="AF_L"/><path data-line="SLF3_L"/><path data-line="IFOF_L"/><path data-line="UF_L"/><path data-line="CST_L"/></svg>
+      <nav class="leader-labels" aria-label="Pathways around the left insula">
+        <a data-leader="AF_L" data-at="-42,-44,20" data-wide="70,-150" data-tall="40,-74" href="./tracts/af">Arcuate fasciculus</a>
+        <a data-leader="SLF3_L" data-at="-44,12,24" data-wide="-150,-130" data-tall="-50,-84" href="./tracts/slf3">SLF III</a>
+        <a data-leader="IFOF_L" data-at="-34,-62,2" data-wide="-90,190" data-tall="10,66" href="./tracts/ifof">Inferior fronto-occipital fasciculus</a>
+        <a data-leader="UF_L" data-at="-36,6,-20" data-wide="-150,110" data-tall="-50,62" href="./tracts/uf">Uncinate fasciculus</a>
+        <a data-leader="CST_L" data-at="-20,-22,56" data-wide="70,-70" data-tall="0,-50" href="./tracts/cst">Corticospinal tract</a>
+      </nav>
+    </div></div>
+
+    <section class="act act-hero" data-act="hero" data-hero aria-labelledby="heroTitle">
+      <picture class="poster">
+        <source media="(max-width: 760px)" srcset="./media/landing/story-poster-phone-20261229.jpg" width="780" height="1688">
+        <img src="./media/landing/story-poster-20261229.jpg" alt="" width="1440" height="900" fetchpriority="high" decoding="async">
+      </picture>
+      <div class="act-pin">
+        <h1 id="heroTitle" tabindex="-1">Learn the white matter you operate through.</h1>
+        <div class="hero-side">
+          <p class="lede">Trace a pathway in 3D, choose a mapping task and defend your decision. Free, for neurosurgeons and residents.</p>
+          <div class="hero-actions"><a id="open" class="cta cta-primary" href="./atlas.html?lesson=evidence-classes">Start lesson 01</a><a class="cta cta-secondary" href="./atlas.html">Open the atlas</a></div>
+        </div>
       </div>
-    </div>
-    <div class="hero-scrim" data-hero-scrim aria-hidden="true"></div>
-    <header class="studio-header"><a class="brand" href="./index.html" title="Brain networks and white matter tracts for intra-axial surgery"><svg class="brand-mark" viewBox="0 0 64 64" width="28" height="28" aria-hidden="true" focusable="false"><path d="M10 46 C 24 44, 30 30, 40 24 S 54 16, 56 14" fill="none" stroke-width="4" stroke-linecap="round"/><path class="f" d="M8 40 C 22 40, 28 26, 38 20 S 50 12, 54 10" fill="none" stroke-width="3" stroke-linecap="round"/><path class="f" d="M12 52 C 26 50, 34 36, 44 30 S 56 22, 58 20" fill="none" stroke-width="3" stroke-linecap="round"/><circle class="n" cx="10" cy="46" r="5"/><circle class="n" cx="40" cy="24" r="5"/><circle class="d" cx="56" cy="14" r="5"/></svg><span class="brand-name">Hodos</span></a><a class="draft-badge" href="./atlas-sources.html#draft">Educational draft</a><button type="button" class="menu-button" popovertarget="siteMenu" aria-label="Site menu">Menu</button><div id="siteMenu" class="site-menu" popover><nav aria-label="Site"><a href="./lessons" data-site-nav="lessons">Lessons</a><a href="./atlas.html" data-site-nav="atlas">Atlas</a><a href="./tracts.html" data-site-nav="tracts">Tracts</a><a href="./practice.html" data-site-nav="practice">Practice</a></nav><a class="header-sources" href="./atlas-sources.html" data-site-nav="sources">Sources</a></div></header>
-    <div class="hero-copy">
-      <h1 id="heroTitle">The brain, as pathways. Explained.</h1>
-      <p class="lede">Trace a pathway in 3D, choose a mapping task and defend your decision. For neurosurgeons and residents.</p>
-      <div class="hero-actions"><a id="open" class="cta cta-primary" href="./atlas.html?lesson=evidence-classes">Start lesson 01</a><a class="cta cta-secondary" href="./atlas.html">Open the atlas</a></div>
-    </div>
-    <div class="hero-foot">
-      <p class="hero-caption">Fifteen white matter bundles in direction colour, seen from the left.</p>
-      <button id="loopToggle" class="film-toggle" type="button" aria-pressed="false" hidden>Pause</button>
-    </div>
-  </section>
+    </section>
 
+    <section class="act act-colour" data-act="colour" aria-labelledby="colourTitle">
+      <div class="act-pin"><div class="act-copy">
+        <h2 id="colourTitle">Colour tells you which way a fibre runs.</h2>
+        <div class="axes" role="group" aria-label="Show one fibre direction">
+          <button type="button" data-axis="commissural" aria-pressed="false"><strong>Red</strong> left to right</button>
+          <button type="button" data-axis="association" aria-pressed="false"><strong>Green</strong> front to back</button>
+          <button type="button" data-axis="projection" aria-pressed="false"><strong>Blue</strong> up and down</button>
+        </div>
+        <p>The colour describes local direction. It does not name the tract or say what it does.</p>
+      </div></div>
+    </section>
 
+    <section class="act act-insula" data-act="insula" aria-labelledby="insulaTitle">
+      <div class="act-pin"><div class="act-copy">
+        <h2 id="insulaTitle">Left insular glioma. What runs beside it?</h2>
+        <p>At the limen, follow the uncinate hook and the longer IFOF. Move superiorly to compare the AF and SLF III with descending corticospinal fibres.</p>
+        <a class="cta cta-primary" href="./practice.html#left-insular-glioma">Study this case</a>
+        <p class="fine">Fictional exercise on group anatomy. <a href="https://pubmed.ncbi.nlm.nih.gov/25859806/">Temporal stem dissection</a>, <a href="https://pubmed.ncbi.nlm.nih.gov/25782434/">SLF anatomy</a>.</p>
+      </div></div>
+    </section>
+
+    <section class="act act-tissue" data-act="tissue" aria-labelledby="tissueTitle">
+      <div class="act-pin"><figure class="tissue-photo"><img src="./reference-plates/ifof.webp" alt="Left lateral dissection with the IFOF highlighted yellow, fanning anteriorly and posteriorly around a narrower subinsular course." width="1601" height="1080" loading="lazy" decoding="async"></figure><div class="act-copy">
+        <h2 id="tissueTitle">Now find it in tissue.</h2>
+        <div>
+          <p>The IFOF twice, from the left: sampled fibres in the atlas and a dissected hemisphere. Follow the long course from its frontal fan through the subinsular region toward the occipital lobe.</p>
+          <a class="cta cta-secondary" href="./atlas.html?lesson=insular-floor&amp;step=1">Compare the pathways in 3D</a>
+        </div>
+        <p class="fine">Independent photograph, not registered to the atlas. K. Yagmurlu. <a href="https://www.aans.org/education-publications/references/the-rhoton-collection/" target="_blank" rel="noopener noreferrer">Courtesy of the Rhoton Collection, American Association of Neurological Surgeons (AANS)/Neurosurgical Research and Education Foundation (NREF).</a></p>
+      </div></div>
+    </section>
+
+    <section class="act act-index" data-act="index" data-surface="light" aria-labelledby="indexTitle">
+      <div class="act-pin">
+        <header class="index-head">
+          <h2 id="indexTitle">Every pathway, pulled straight.</h2>
+          <p>46 tracts, laid out at the length of their sampled fibres. Choose one to send it back into the brain or open its sheet.</p>
+          <div class="sorts" role="group" aria-label="Order the tracts"><button type="button" data-sort="length" aria-pressed="true">By length</button><button type="button" data-sort="family" aria-pressed="false">By family</button></div>
+        </header>
+        <ol id="tractIndex" class="tract-index" aria-label="Tract sheets">
+<!-- hodos-include:partials/index-tracts.html -->
+        </ol>
+        <p class="index-note">HCP1065 group atlas. Median length, left side where a tract is paired. These are reconstructed lengths, not dissection measurements.</p>
+      </div>
+    </section>
+  </div>
+
+  <div class="reading" data-surface="light">
 <!-- hodos-include:partials/index-main-a.html -->
 <!-- hodos-include:partials/index-main-b.html -->
 <!-- hodos-include:partials/index-tail.html -->

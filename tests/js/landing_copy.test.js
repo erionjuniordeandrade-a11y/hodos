@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {LESSONS} from '../../viewer/lesson_content.js';
+import {ACTS} from '../../viewer/landing_story_state.js';
+import {RHOTON_CREDIT} from '../../viewer/dissection_references.js';
 import {expandHtmlIncludes} from '../../scripts/build-hodos.mjs';
 
 const viewer=fileURLToPath(new URL('../../viewer/',import.meta.url));
@@ -61,14 +63,23 @@ test('Awake Mapping Simulator drawer footer shares the landing source and feedba
   assert.doesNotMatch(footer,/\sstyle\s*=/i);
 });
 
-test('landing hero stays free of 3D controls and interactive workbench sits below the fold',()=>{
-  const hero=html.match(/<section class="hero"[\s\S]*?<\/section>/)[0];
-  assert.doesNotMatch(hero,/id="heroAtlas(?:Wrap|Canvas|Ui)"|id="heroPeelRange"|id="heroMode(?:Explore|Map)"/);
-  const workbench=html.match(/<section id="interactiveAtlas"[\s\S]*?<\/section>/)[0];
-  assert.ok(html.indexOf('id="interactiveAtlas"')>html.indexOf('</section>',html.indexOf('class="hero"')));
-  assert.match(workbench,/id="heroAtlasCanvas"/);
-  assert.match(workbench,/id="heroAtlasUi"/);
-  assert.match(workbench,/id="heroAtlasLaunch"/);
-  assert.match(workbench,/id="heroPeelRange"/);
-  assert.doesNotMatch(workbench,/\sstyle\s*=/i);
+test('landing story: five acts in order, a real poster, and an index of 46 tract links that needs no script',async()=>{
+  const acts=[...html.matchAll(/<section class="act [^"]*" data-act="(\w+)"/g)].map(m=>m[1]);
+  assert.deepEqual(acts,[...ACTS]);
+  const hero=html.match(/<section class="act act-hero"[\s\S]*?<\/section>/)[0];
+  assert.match(hero,/<picture class="poster">/);
+  const atlas=JSON.parse(await readFile(new URL('../../viewer/atlas/tracts.json',import.meta.url),'utf8'));
+  const rows=[...html.matchAll(/<li data-bundles="([^"]+)" data-mm="([\d.]+)" data-family="\d"><a href="\.\/tracts\/([a-z0-9-]+)">/g)];
+  assert.equal(rows.length,46);
+  // Every bundle in the atlas lies in exactly one row, and the printed length is the atlas's own median.
+  assert.deepEqual(rows.flatMap(r=>r[1].split(' ')).sort(),atlas.bundles.map(b=>b.id).sort());
+  for(const [,ids,mm] of rows){
+    const list=ids.split(' '),main=list.find(id=>id.endsWith('_L'))??list[0];
+    assert.equal(Number(mm),atlas.bundles.find(b=>b.id===main).length_mm.median,main);
+  }
+});
+
+test('landing story keeps the specimen credit and says the photograph is not registered',()=>{
+  const act=html.match(/data-act="tissue"[\s\S]*?<\/section>/)[0];
+  assert(act.includes(RHOTON_CREDIT));assert.match(act,/K\. Yagmurlu/);assert.match(act,/not registered to the atlas/);
 });

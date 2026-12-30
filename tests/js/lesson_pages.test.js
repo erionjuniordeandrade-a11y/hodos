@@ -40,7 +40,7 @@ test('lesson page build emits 20 pages and an index with complete static teachin
   assert.equal(LESSONS.length,20);
   assert.match(index,/<h1>Lessons<\/h1>/);
   assert.match(index,/Lesson text is an educational draft awaiting anatomical review\./);
-  assert.equal((index.match(/<li><p class="lesson-index-number">/g)||[]).length,20);
+  assert.equal((index.match(/<li><span class="lesson-ordinal">\d\d<\/span><h2>/g)||[]).length,20);
   const pages=await Promise.all(LESSONS.map(async lesson=>({lesson,html:await read(out,`lessons/${lesson.id}.html`)})));
   assert.equal(pages.length,20);
   const titles=pages.map(({html})=>titleOf(html)),descriptions=pages.map(({html})=>metaOf(html,'description')),canonicals=pages.map(({html})=>canonicalOf(html));
@@ -60,20 +60,19 @@ test('lesson page build emits 20 pages and an index with complete static teachin
     assert.equal(titleOf(html),`${escapeHTML(lesson.title)} · Hodos`);
     assert.equal(canonicalOf(html),`https://hodosatlas.com/lessons/${lesson.id}`);
     assert.match(html,new RegExp(`<h1>${escapeHTML(lesson.title)}<\\/h1>`));
-    assert.match(html,new RegExp(`${escapeHTML(lesson.category)} · ${lesson.steps.length} relationships, about ${lesson.minutes} minutes`));
-    assert.match(html,/<a class="lesson-primary-link" href="\/atlas\?lesson=[a-z0-9-]+">Start this lesson in the atlas<\/a>/);
+    assert.match(html,new RegExp(`${escapeHTML(lesson.category)}, ${lesson.steps.length} relationships, about ${lesson.minutes} minutes`));
+    assert.match(html,/<a class="stage-primary" href="\/atlas\?lesson=[a-z0-9-]+">Start this lesson in the atlas<\/a>/);
     assert.match(html,/Lesson text is an educational draft awaiting anatomical review\./);
     assert.match(html,new RegExp(`property="og:image" content="https://hodosatlas\\.com/brand/og/lesson-${lesson.id}\\.jpg"`));
     assert(receipt.files.some(f=>f.path===`brand/og/lesson-${lesson.id}.jpg`),`OG card exported: ${lesson.id}`);
     const families=lesson.steps.flatMap(({scene})=>scene?.bundles?.length?scene.bundles:[scene?.bundle]);
-    const expectedPlates=[...new Set(families.filter(Boolean).map(id=>slugsByFamily.get(id.replace(/_[LR]$/,''))).filter(Boolean))].slice(0,2);
-    const strip=html.match(/<section class="lesson-plates"[^>]*>([\s\S]*?)<\/section>/)?.[1];
-    assert.equal(Boolean(strip),expectedPlates.length>0,`tract plate strip: ${lesson.id}`);
-    if(strip){
-      const images=[...strip.matchAll(/<img src="\.\.\/media\/tracts\/([a-z0-9-]+)\.webp" width="900" height="600" loading="lazy" alt="[^"]+">/g)];
-      const links=[...strip.matchAll(/<figcaption><a href="\.\.\/tracts\/([a-z0-9-]+)\.html">[^<]+<\/a><\/figcaption>/g)];
-      assert.deepEqual(images.map(match=>match[1]),expectedPlates,`ordered, unique WebP plates: ${lesson.id}`);
-      assert.deepEqual(links.map(match=>match[1]),expectedPlates,`matching tract pages: ${lesson.id}`);
+    const expected=[...new Set(families.filter(Boolean).map(id=>slugsByFamily.get(id.replace(/_[LR]$/,''))).filter(Boolean))].slice(0,4);
+    const stage=html.match(/<section class="tract-stage"[\s\S]*?<\/section>/)?.[0];
+    assert.equal(Boolean(stage),expected.length>0,`live opening: ${lesson.id}`);
+    if(stage){
+      assert.deepEqual(stage.match(/data-tracts="([^"]+)"/)[1].split(' '),expected,`the lesson's own tracts, in lesson order: ${lesson.id}`);
+      assert.match(stage,new RegExp(`<img class="stage-plate" src="/media/tracts/${expected[0]}\\.webp[^"]*" alt="[^"]+"`),`still picture without script: ${lesson.id}`);
+      assert.deepEqual([...stage.matchAll(/href="\/tracts\/([a-z0-9-]+)"/g)].map(match=>match[1]),expected,`matching tract pages: ${lesson.id}`);
     }
     for(const step of lesson.steps){
       assert(html.includes(escapeHTML(step.title)),`step title is present: ${lesson.id}/${step.title}`);
@@ -117,7 +116,10 @@ test('generated shell, CSP surface and JSON-LD stay static and source-derived',a
     assert.equal((extractSingleElement(html,'header',`${name} header`).match(/aria-current="page"/g)||[]).length,1,`${name} marks Lessons as the current mode`);
     assert.equal(extractSingleElement(html,'footer',`${name} footer`,'source-footer'),expectedFooter);
     assert.doesNotMatch(html,/<style\b|\sstyle=/i);
-    for(const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
+    // One script may run on a reading page: the live opening. Everything readable is in the HTML without it.
+    const live=/<script type="module" src="\/tract_stage\.bundle\.js(?:\?v=[a-f0-9]{12})?"><\/script>/g;
+    assert.equal((html.match(live)||[]).length,html.includes('data-tract-stage')?1:0,name);
+    for(const match of html.replace(live,'').matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
       assert.match(match[1],/\btype="application\/ld\+json"/i);
       assert.doesNotThrow(()=>JSON.parse(match[2]));
     }

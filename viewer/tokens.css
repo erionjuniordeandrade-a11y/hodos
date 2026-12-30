@@ -1,35 +1,33 @@
-/* Hodos design system · direction B2, direction-encoded (owner approved 2026-09-26) · see design.md
- * theme: scanner graphite #1E2227 · film white #E4E6E3 · DEC red/green/blue as meaning only · Archivo (width axis)
- * macrostructure: landing bento + Workbench (lesson) + Long Document (sources) · motion: lazy pre-rendered atlas video */
+/* Hodos design system · the lightbox (owner approved 2026-12-29) · see design.md
+ * theme: film #E4E6E3 with graphite type · dark specimen windows · DEC red/green/blue as meaning only · Archivo */
 :root{
-  color-scheme:dark;
-  /* Direction B, direction-encoded (2026-09-26): a reading console in scanner graphite.
-   * The only colours are the tractography direction code, and only as meaning:
-   * red commissural (left-right), green association (front-back), blue projection (up-down).
-   * Links and focus are film white; there is no decorative accent. */
-  --color-paper:#1E2227;          /* scanner graphite */
-  --color-paper-2:#262B31;        /* console, raised */
-  --color-paper-3:#2E343B;
-  --color-stage:#131619;
+  color-scheme:light;
+  /* The lightbox (2026-12-29): film is where you read, dark is where you look at the brain
+   * ([data-surface=dark] below). The only colours are the tractography direction code, as meaning:
+   * red commissural (left-right), green association (front-back), blue projection (up-down). */
+  --color-paper:#E4E6E3;          /* film */
+  --color-paper-2:#D8DBD8;        /* raised */
+  --color-paper-3:#CBCFCD;
+  --color-stage:#EEF0ED;
   --color-plate:#0A0E11;          /* background of the captured atlas renders */
-  --color-control:#2A3037;
-  --color-control-hover:#353C45;
-  --color-rule:#3A424B;
-  --color-rule-2:#5C6671;
-  --color-faint:#949DA7;
-  --color-muted:#B2B9C0;
-  --color-ink:#E4E6E3;            /* film white */
-  --color-ink-on-ink:var(--color-paper);
-  --color-accent:#E4E6E3;
-  --color-accent-strong:#FFFFFF;
-  --color-accent-ink:#1E2227;
-  --color-accent-soft:#353C45;
-  --color-focus:#E4E6E3;
-  --color-dec-commissural:#E0605A;  /* DEC red, left-right */
-  --color-dec-association:#62B97A;  /* DEC green, front-back */
+  --color-control:#D8DBD8;
+  --color-control-hover:#CBCFCD;
+  --color-rule:#BFC4C3;
+  --color-rule-2:#7C858B;
+  --color-faint:#565F67;
+  --color-muted:#434B53;
+  --color-ink:#14181C;            /* graphite */
+  --color-ink-on-ink:#EEF0ED;
+  --color-accent:#14181C;
+  --color-accent-strong:#000;
+  --color-accent-ink:#EEF0ED;
+  --color-accent-soft:#CBCFCD;
+  --color-focus:#14181C;
+  --color-dec-commissural:#B3261E;  /* DEC red, left-right */
+  --color-dec-association:#1E7A3C;  /* DEC green, front-back */
   --color-corridor-a:#D9B45A;       /* lesion lab corridor A, amber */
   --color-corridor-b:#B98CF0;       /* lesion lab corridor B, violet */
-  --color-dec-projection:#6A93E8;   /* DEC blue, up-down */
+  --color-dec-projection:#2A55C4;   /* DEC blue, up-down */
   /* Scientific display pigments stay as authored: context parcels, hover, neutral cortex. */
   --color-parcel-focus:oklch(86.8% 0.073 213);
   --color-parcel-context:oklch(82.8% 0.061 80);
@@ -45,7 +43,7 @@
 
   --font-display:"Archivo","Archivo Fallback",Arial,sans-serif;
   --font-body:"Archivo","Archivo Fallback",Arial,sans-serif;
-  --font-outlier:ui-monospace,SFMono-Regular,Menlo,monospace; /* atlas codes and coordinates only */
+  --font-outlier:var(--font-display); /* codes and coordinates: Archivo with tabular figures */
 
   /* Major third from 16 px. Five sizes per page. */
   --text-xs:0.8rem;      /* 12.8 */
@@ -55,13 +53,13 @@
   --text-lg:1.5625rem;   /* 25 */
   --text-xl:1.9531rem;   /* 31 */
   --text-2xl:2.4414rem;  /* 39 */
-  --text-display:clamp(2.5rem,3.2vw + 1rem,4rem);
-  --text-title:clamp(1.75rem,1.4vw + 1rem,2.25rem);
+  --text-display:clamp(2.6rem,6.1vw,6.5rem);
+  --text-title:clamp(1.75rem,2.6vw,2.75rem);
   /* Display type, one definition for every page h1 (design.md Typography): bold, expanded, tight. */
-  --display-weight:700;
-  --display-wdth:"wdth" 125;
-  --display-tracking:-0.03em;
-  --lh-display:1.06;
+  --display-weight:560;
+  --display-wdth:"wdth" 104;
+  --display-tracking:-0.038em;
+  --lh-display:1;
   --lh-title:1.15;
   --lh-body:1.6;
   --measure:62ch;
@@ -187,14 +185,17 @@
   --legacy-text-trace:#91a8bb;
   --legacy-text-version:#94a0af;
 }
+/* Film inside a dark scene (the landing index). Same values as :root. */
+[data-surface=light]{
+  color-scheme:light;
+  --color-paper:#E4E6E3;--color-paper-2:#D8DBD8;--color-paper-3:#CBCFCD;--color-stage:#EEF0ED;--color-control:#D8DBD8;--color-control-hover:#CBCFCD;--color-rule:#BFC4C3;--color-rule-2:#7C858B;--color-faint:#565F67;--color-muted:#434B53;--color-ink:#14181C;--color-ink-on-ink:#EEF0ED;--color-accent:#14181C;--color-accent-strong:#000;--color-accent-ink:#EEF0ED;--color-accent-soft:#CBCFCD;--color-focus:#14181C;--color-dec-commissural:#B3261E;--color-dec-association:#1E7A3C;--color-dec-projection:#2A55C4;
+  color:var(--color-ink);
+}
 /* Dark surfaces inside any theme: the atlas stage, graph stage and render plates. Text set on
  * them uses these values; the page theme above never reaches into a specimen window. */
 [data-surface=dark]{
   color-scheme:dark;
-  --color-paper:#1E2227;--color-paper-2:#262B31;--color-paper-3:#2E343B;
-  --color-stage:#131619;--color-control:#2A3037;--color-control-hover:#353C45;
-  --color-rule:#3A424B;--color-rule-2:#5C6671;--color-faint:#949DA7;
-  --color-muted:#B2B9C0;--color-ink:#E4E6E3;--color-ink-on-ink:var(--color-paper);
+  --color-paper:#1E2227;--color-paper-2:#262B31;--color-paper-3:#2E343B;--color-stage:#131619;--color-control:#2A3037;--color-control-hover:#353C45;--color-rule:#3A424B;--color-rule-2:#5C6671;--color-faint:#949DA7;--color-muted:#B2B9C0;--color-ink:#E4E6E3;--color-ink-on-ink:var(--color-paper);--color-accent:#E4E6E3;--color-accent-strong:#FFFFFF;--color-accent-ink:#1E2227;--color-accent-soft:#353C45;--color-focus:#E4E6E3;--color-dec-commissural:#E0605A;--color-dec-association:#62B97A;--color-dec-projection:#6A93E8;
   color:var(--color-ink);
 }
 /* Higher contrast preference: lift the muted text and rule tokens. */

@@ -1,0 +1,34 @@
+/* The dark opening of tract sheets and lesson pages: a live tract in a faint group brain. */
+.tract-stage{position:relative;height:calc(100svh - var(--site-header-h));min-height:34rem;max-height:62rem;overflow:hidden;background:var(--color-plate);display:grid;grid-template-columns:minmax(0,1fr) 19rem;align-items:end;gap:var(--space-2xl);padding:var(--space-xl) var(--page-gutter);box-sizing:border-box}
+.tract-stage canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:grab;touch-action:pan-y;transition:opacity var(--dur-long) var(--ease-out)}
+.tract-stage canvas:active{cursor:grabbing}
+.stage-plate{position:absolute;right:0;top:0;width:74%;height:88%;object-fit:contain;transition:opacity var(--dur-long) var(--ease-out)}
+[data-stage-state=live] canvas{opacity:1}
+[data-stage-state=live] .stage-plate{opacity:0}
+.stage-copy,.stage-side{position:relative;pointer-events:none}
+.stage-copy a,.stage-side :is(a,button){pointer-events:auto}
+.tract-stage h1{margin:0;max-width:11ch;font:var(--weight-display) clamp(2.6rem,5.6vw,6.4rem)/.95 var(--font-display);font-variation-settings:"wdth" 104;letter-spacing:-.045em;color:var(--color-ink);text-wrap:balance}
+.stage-copy :is(.tract-meta,.lesson-meta){margin:0 0 var(--space-md)!important;font-size:var(--text-base)!important;color:var(--color-muted)!important}
+.stage-copy .tract-code{font-weight:600;color:var(--color-ink);margin-right:.5em}
+.stage-copy .lesson-summary{max-width:34rem;margin:var(--space-lg) 0 0!important;font-size:1.125rem!important;line-height:1.45;color:var(--color-ink)!important}
+.stage-side{display:flex;flex-direction:column;gap:var(--space-md)}
+.stage-actions{display:flex;flex-wrap:wrap;gap:var(--space-sm)}
+.stage-actions .lesson-action{margin:0!important}
+.stage-actions button{min-height:3rem;padding:0 var(--space-lg);background:color-mix(in oklab,var(--color-plate) 70%,transparent);border:1px solid var(--color-rule-2);color:var(--color-ink);font-size:var(--text-base);font-weight:600}
+.stage-primary{display:inline-flex;align-items:center;justify-content:center;min-height:3rem;padding:0 var(--space-lg);background:var(--color-ink);color:var(--color-ink-on-ink)!important;border-radius:var(--radius);font-weight:600;text-decoration:none;white-space:nowrap}
+.stage-primary:hover{background:var(--color-accent-strong)}
+.stage-caption{margin:0;font-size:var(--text-sm);line-height:1.5;color:var(--color-muted)}
+.stage-caption :is(code,a){color:var(--color-ink);font-size:inherit}
+.stage-lengths{position:absolute;inset:0;margin:0;padding:0;list-style:none;pointer-events:none;opacity:0}
+.stage-lengths li{position:absolute;font-size:var(--text-base);color:var(--color-ink);font-variant-numeric:tabular-nums}
+@media (max-width:760px){
+  .stage-copy{isolation:isolate}
+  .tract-stage{grid-template-columns:minmax(0,1fr);align-content:end;gap:var(--space-md);padding-block:var(--space-lg)}
+  .stage-plate{width:100%;height:56%}
+  .stage-copy::before{content:'';position:absolute;z-index:-1;inset:-3rem calc(-1*var(--page-gutter)) -20rem;background:linear-gradient(transparent,var(--color-plate) 4.5rem)}
+  .tract-stage h1{font-size:clamp(2.2rem,10.4vw,3.2rem)}
+  .stage-copy .lesson-summary{font-size:1rem!important;margin-top:var(--space-sm)!important}
+  .stage-lengths li{font-size:.8rem;right:16px}
+}
+@media (prefers-reduced-motion:reduce){.tract-stage canvas,.stage-plate{transition:none}}
+@media print{.tract-stage{height:auto;min-height:0;max-height:none;background:none;display:block}.tract-stage canvas,.stage-actions,.stage-lengths{display:none}.stage-plate{position:static;width:100%;opacity:1!important}}

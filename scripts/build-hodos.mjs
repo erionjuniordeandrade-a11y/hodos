@@ -128,7 +128,8 @@ export async function buildHodos({root=repoRoot,out=path.join(root,'dist/hodos')
     {entry:'connections.js',out:'connections.bundle.js'},
     {entry:'testing.js',out:'testing.bundle.js'},
     {entry:'awake_sim.js',out:'awake_sim.bundle.js'},
-    {entry:'landing_hero.js',out:'landing_hero.bundle.js'},
+    {entry:'landing_story.js',out:'landing_story.bundle.js'},
+    {entry:'tract_stage.js',out:'tract_stage.bundle.js'},
     {entry:'drills.js',out:'drills.bundle.js'},
     {entry:'quick_search.js',out:'quick_search.bundle.js'},
   ];
@@ -178,6 +179,8 @@ export async function buildHodos({root=repoRoot,out=path.join(root,'dist/hodos')
   const tractPlateManifestBytes=await safeRead(viewer,'media/tracts/manifest.json');
   add('media/tracts/manifest.json',tractPlateManifestBytes);
   const tractPlateManifest=JSON.parse(tractPlateManifestBytes.toString());
+  add('media/fibres/manifest.json',await safeRead(viewer,'media/fibres/manifest.json'));
+  for(const name of ['context',...tracts.map(tract=>tract.slug)])add(`media/fibres/${name}.bin.gz`,await safeRead(viewer,`media/fibres/${name}.bin.gz`));
   const verifiedPlates={};
   for(const tract of tracts){
     const meta=tractPlateManifest.plates?.[tract.slug];
@@ -197,7 +200,7 @@ export async function buildHodos({root=repoRoot,out=path.join(root,'dist/hodos')
   // dead link still offers a way back; Pages keeps serving it with status 404.
   const notFoundHeader=rootAbsoluteMarkup(withCurrent(extractSingleElement(processedPages.get('atlas-sources.html'),'header','atlas-sources header'),null));
   const notFoundFooter=rootAbsoluteMarkup(extractSingleElement(processedPages.get('case-conference.html'),'footer','case-conference footer','source-footer'));
-  add('404.html',`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found · Hodos</title><meta name="theme-color" content="#1E2227"><link rel="icon" href="/brand/hodos-favicon.svg"><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/hodos.css"></head><body><a class="skip-link" href="#notFoundMain">Skip to content</a>${notFoundHeader}<main id="notFoundMain" class="prose"><h1>Page not found.</h1><p><a href="/">Return to the anatomy coursebook</a></p></main>${notFoundFooter}</body></html>\n`);
+  add('404.html',`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found · Hodos</title><meta name="theme-color" content="#E4E6E3"><link rel="icon" href="/brand/hodos-favicon.svg"><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/hodos.css"><link rel="stylesheet" href="/lightbox.css"></head><body><a class="skip-link" href="#notFoundMain">Skip to content</a>${notFoundHeader}<main id="notFoundMain" class="prose"><h1>Page not found.</h1><p><a href="/">Return to the anatomy coursebook</a></p></main>${notFoundFooter}</body></html>\n`);
   // Sitemap and robots.txt are generated from the exported files, never hand-maintained: lesson
   // ids come from the landing page's own lesson links (the same list residents see), and lastmod
   // comes from the shipped content version.

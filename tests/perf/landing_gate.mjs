@@ -72,7 +72,6 @@ async function audit(page, width) {
       if (heroImg && !heroImg.closest('picture')) fails.push('hero img not inside <picture>');
       if (heroImg && (heroImg.getAttribute('fetchpriority') || '').toLowerCase() !== 'high') fails.push('hero img missing fetchpriority=high');
       if (heroImg && (!heroImg.hasAttribute('width') || !heroImg.hasAttribute('height'))) fails.push('hero img missing width/height');
-      if (!q('[data-hero-scrim]', hero)) fails.push('missing [data-hero-scrim]');
       const h1 = q('h1', hero);
       if (!h1) fails.push('missing [data-hero] h1');
       else {
@@ -84,13 +83,11 @@ async function audit(page, width) {
       const n = qa('a.cta.cta-primary', hero).length;
       if (n !== 1) fails.push(`[data-hero] a.cta.cta-primary count ${n} != 1`);
     }
-    const fam = q('[data-families]');
-    if (!fam) fails.push('missing [data-families]');
-    else {
-      const kids = [...fam.children];
-      if (kids.length !== 4) fails.push(`[data-families] children ${kids.length} != 4`);
-      kids.forEach((k, i) => { const n = qa('img', k).length; if (n !== 1) fails.push(`[data-families] child ${i} img count ${n} != 1`); });
-    }
+    const acts = qa('[data-act]').map(e => e.dataset.act).join();
+    if (acts !== 'hero,colour,insula,tissue,index') fails.push(`story acts: ${acts}`);
+    if (q('[data-story]')?.dataset.storyState === 'loading') fails.push('story never settled into live or still');
+    const tractLinks = new Set(qa('#tractIndex a').map(a => a.getAttribute('href')));
+    if (tractLinks.size !== 46) fails.push(`tract index links ${tractLinks.size} != 46`);
     const lessonsRoot = q('[data-lessons]');
     if (!lessonsRoot) fails.push('missing [data-lessons]');
     else {
@@ -118,21 +115,6 @@ async function audit(page, width) {
     else if (qa('img', cas).length !== 1) fails.push(`[data-case] img count ${qa('img', cas).length} != 1`);
     if (!q('footer.source-footer')) fails.push('missing footer.source-footer');
     if (!q('header .brand')) fails.push('missing header .brand');
-    const scrim = hero ? q('[data-hero-scrim]', hero) : null;
-    const scrimReport = {exists: !!scrim};
-    if (scrim && hero) {
-      const a = scrim.getBoundingClientRect(), b = hero.getBoundingClientRect();
-      const spans = Math.abs(a.top - b.top) <= 2 && Math.abs(a.left - b.left) <= 2 && Math.abs(a.right - b.right) <= 2 && Math.abs(a.bottom - b.bottom) <= 2;
-      const cs = getComputedStyle(scrim);
-      const bg = cs.backgroundImage || '', color = cs.backgroundColor || '';
-      const m = color.match(/rgba?\(([^)]+)\)/);
-      let alpha = 1;
-      if (m) { const p = m[1].split(',').map(x => parseFloat(x)); alpha = p.length >= 4 ? p[3] : 1; }
-      const overlay = /linear-gradient/i.test(bg) || alpha > 0;
-      Object.assign(scrimReport, {spansHero: spans, backgroundImage: bg.slice(0, 160), backgroundColor: color, alpha, overlay});
-      if (!spans) fails.push('scrim does not span [data-hero] within 2px');
-      if (!overlay) fails.push('scrim has no linear-gradient or alpha>0 background-color');
-    }
     for (const img of qa('img')) {
       if (img.matches('[data-preview-image]') && img.closest('dialog:not([open])')) continue;
       img.scrollIntoView({block: 'nearest'});
@@ -160,7 +142,7 @@ async function audit(page, width) {
     if (high !== 1) fails.push(`fetchpriority=high count ${high} != 1`);
     if (cls > 0.05) fails.push(`CLS ${cls} > 0.05`);
     if (width >= 768 && !lcp?.inHero) fails.push(`LCP not in [data-hero]: ${JSON.stringify(lcp)}`);
-    return {fails, overflow, cls, lcp, scrim: scrimReport};
+    return {fails, overflow, cls, lcp};
   }, {LESSONS, width});
 }
 
@@ -170,7 +152,7 @@ try {
   browser = await chromium.launch({headless: true});
   for (const width of WIDTHS) {
     const height = width <= 414 ? 844 : 900;
-    const row = {width, height, fails: [], bytes: 0, bytesByType: {}, consoleErrors: [], pageErrors: [], overflow: null, cls: null, lcp: null, scrim: null, reducedMotion: null};
+    const row = {width, height, fails: [], bytes: 0, bytesByType: {}, consoleErrors: [], pageErrors: [], overflow: null, cls: null, lcp: null, reducedMotion: null};
     const context = await browser.newContext({viewport: {width, height}, deviceScaleFactor: 1});
     const page = await context.newPage();
     page.setDefaultTimeout(25000);
@@ -182,7 +164,8 @@ try {
       page.on('response', r => {
         if (!counting) return;
         pending.push(transferSize(r).then(n => {
-          const t = r.request().resourceType();
+          // Fibres arrive after first paint, over the poster, and have their own budget.
+          const t = r.url().includes('/fibres-') ? 'fibres' : r.request().resourceType();
           row.bytesByType[t] = (row.bytesByType[t] || 0) + n;
           row.bytes += n;
         }).catch(() => {}));
@@ -195,7 +178,9 @@ try {
       await Promise.all(pending);
       // The hero loop is progressive media fetched after first paint; it has its own budget.
       const mediaBytes = row.bytesByType.media || 0;
-      const pageBytes = row.bytes - mediaBytes;
+      const fibreBytes = row.bytesByType.fibres || 0;
+      const pageBytes = row.bytes - mediaBytes - fibreBytes;
+      if (fibreBytes > (width <= 760 ? .75 : 1.9) * 1024 * 1024) row.fails.push(`fibre bytes ${fibreBytes} over budget at ${width}`);
       row.pageBytes = pageBytes; row.mediaBytes = mediaBytes;
       if (width === 375 && pageBytes > 1.1 * 1024 * 1024) row.fails.push(`page bytes ${pageBytes} exceed 1.1 MB at 375`);
       if (width === 1440 && pageBytes > 2 * 1024 * 1024) row.fails.push(`page bytes ${pageBytes} exceed 2.0 MB at 1440`);
@@ -207,7 +192,6 @@ try {
       row.overflow = got.overflow;
       row.cls = got.cls;
       row.lcp = got.lcp;
-      row.scrim = got.scrim;
       await page.screenshot({path: `${out}/${width}-full.png`, fullPage: true});
       await page.emulateMedia({reducedMotion: 'reduce'});
       try { await page.reload({waitUntil: 'networkidle'}); }

@@ -40,7 +40,7 @@ test('projection keeps authored statements, broad family subjects and protocol l
   assert(byId('OR').lesions.some(note => note.quote === lesion[2] && note.pmids.includes(lesion[4][0])));
 });
 
-test('tract export has clean routes, anatomical plates, no executable scripts and valid atlas actions', () => {
+test('tract export has clean routes, anatomical plates, one live opening and valid atlas actions', () => {
   const plateManifest = JSON.parse(read('media/tracts/manifest.json'));
   const plates = plateManifest.plates || {};
   assert.equal(Object.keys(plates).length, tracts.length, 'every tract family has a rendered anatomical plate');
@@ -59,9 +59,12 @@ test('tract export has clean routes, anatomical plates, no executable scripts an
     assert(page.includes(`/media/tracts/${plate.file}?v=${plate.sha}`), `tract sheet includes anatomical plate for ${tract.slug}`);
     assert(page.includes('rel="canonical" href="https://hodosatlas.com' + route + '"'));
     assert.match(page, /Educational draft, not a clinical tool\. Group HCP1065 reference anatomy, not patient-specific localization\./);
-    assert.match(page, /<footer class="source-footer">/);
+    assert.match(page, /<footer class="source-footer" data-surface="dark">/);
     assert.match(page, /<header class="studio-header">/);
-    assert.doesNotMatch(page, /\bstyle\s*=|<style[\s>]|<script(?! type="application\/ld\+json")/i);
+    const live = '<script type="module" src="/tract_stage.bundle.js"></script>';
+    assert.equal(page.split(live).length, 2, 'the live opening is the only script, once');
+    assert.doesNotMatch(page.replace(live, ''), /\bstyle\s*=|<style[\s>]|<script(?! type="application\/ld\+json")/i);
+    assert(page.includes(`data-tracts="${tract.slug}"`));
     const ld = JSON.parse(page.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
     assert.equal(ld.author.name, 'Dr. Erion de Andrade');
     const link = page.match(/href="([^"]+)"[^>]*>Open in 3D Atlas/)[1];

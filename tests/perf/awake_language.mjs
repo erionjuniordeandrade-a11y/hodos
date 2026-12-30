@@ -71,7 +71,7 @@ async function checkCase(spec) {
       cue: spec === frontal ? /counts smoothly/ : /This is a cat\./i });
     await trial(spec);
     await trial(spec);
-    assert.match(await page.locator('#calibrationStatus').innerText(), /Confirmed/);
+    assert.match(await page.locator('#calibrationStatus').innerText(), /Exercise setting locked/);
     if (spec === posterior) {
       await page.locator('#activeTaskSelect').selectOption(repeat.task);
       await trial(repeat);

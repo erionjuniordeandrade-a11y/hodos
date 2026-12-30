@@ -1,12 +1,12 @@
   <section id="quickSurgicalLookup" class="quick-lookup" aria-labelledby="quickLookupLabel">
     <div class="quick-lookup-head">
-      <label id="quickLookupLabel" for="quickLookupInput">Quick surgical lookup</label>
+      <h2><label id="quickLookupLabel" for="quickLookupInput">What are you operating on next?</label></h2>
       <a href="./tracts.html">All tract sheets</a>
     </div>
     <input id="quickLookupInput" type="search" placeholder="Search a tract, deficit, parcel, or lesson"
       aria-controls="quickSearchResults" autocomplete="off">
     <div class="quick-examples" role="group" aria-label="Example searches">
-      <a class="study-link" href="./practice#left-insular-glioma">Left insular glioma →</a>
+      <a class="study-link" href="./practice#left-insular-glioma">Left insular glioma</a>
       <button type="button" data-quick-query="abulia">abulia</button>
       <button type="button" data-quick-query="semantic paraphasia">semantic paraphasia</button>
       <button type="button" data-quick-query="Meyer's loop">Meyer's loop</button>
@@ -14,65 +14,4 @@
     </div>
     <p id="quickSearchStatus" class="quick-search-status" role="status" hidden></p>
     <div id="quickSearchResults" class="quick-results" aria-label="Quick surgical results" hidden></div>
-  </section>
-
-<dl class="facts" aria-label="Hodos at a glance">
-    <div><dt>20</dt><dd>lessons for neurosurgical residents</dd></div>
-    <div><dt>126</dt><dd>relationships, each with a question and its sources</dd></div>
-    <div><dt>4</dt><dd>published reference datasets, credited</dd></div>
-    <div><dt>Free</dt><dd>in the browser, no registration. Educational reference, not navigation.</dd></div>
-  </dl>
-
-  <section id="interactiveAtlas" class="atlas-workbench" aria-labelledby="interactiveAtlasTitle">
-    <header class="atlas-workbench-head">
-      <h2 id="interactiveAtlasTitle">Peel the cortex. Map a pathway.</h2>
-      <p class="atlas-workbench-lede">Orbit the HCP S1200 group brain in 3D, peel cortex away to expose 14 HCP1065 bundles and select a pathway to read a published study.</p>
-    </header>
-    <div class="atlas-stage">
-      <div class="atlas-stage-viewport" data-surface="dark">
-        <div id="heroAtlasPoster" class="atlas-stage-poster">
-          <img src="./media/landing/hero-cortex-strip-start-1080-20261107.jpg" alt="Reference cortex at 0% peel, ready to orbit, peel, or map in 3D." width="1080" height="1228" loading="lazy" decoding="async">
-          <button type="button" id="heroAtlasLaunch" class="atlas-stage-launch">Load interactive 3D brain</button>
-        </div>
-        <div class="hero-atlas" id="heroAtlasWrap" data-hero-atlas hidden>
-          <div id="heroAtlasCanvas" class="hero-atlas-canvas" role="img" aria-label="Interactive 3D reference brain. Drag to orbit, peel the cortex, or select a tract to see a study."></div>
-        </div>
-      </div>
-      <div class="hero-atlas-ui" id="heroAtlasUi">
-        <div class="hero-atlas-bar" role="group" aria-label="Interactive brain controls">
-          <div id="heroAtlasControls" class="hero-atlas-controls">
-            <div class="hero-seg" role="group" aria-label="Interaction mode"><button type="button" id="heroModeExplore" aria-pressed="true">Explore</button><button type="button" id="heroModeMap" aria-pressed="false">Study evidence</button></div>
-            <label class="hero-peel" for="heroPeelRange"><span>Peel cortex</span><input id="heroPeelRange" type="range" min="0" max="100" step="1" value="0"><output id="heroPeelValue" for="heroPeelRange">0%</output></label>
-          </div>
-          <p id="heroAtlasHint" class="hero-hint">Choose Explore or Study evidence to load the HCP group-reference atlas. Educational draft, not a clinical tool.</p>
-        </div>
-        <aside id="heroProbeReadout" class="hero-readout" role="status" aria-live="polite" hidden>
-          <p id="heroReadoutKicker" class="hero-readout-kicker"></p>
-          <h3 id="heroReadoutTitle" class="hero-readout-title"></h3>
-          <p id="heroReadoutBody" class="hero-readout-body"></p>
-          <p id="heroReadoutMeta" class="hero-readout-meta"></p>
-          <div id="heroReadoutLinks" class="hero-readout-links"></div>
-        </aside>
-        <p id="heroAtlasCaption" class="atlas-workbench-caption">HCP S1200 group cortex with sampled HCP1065 tracts. Group anatomy for education, not individual localization or clinical guidance.</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="anatomy" aria-labelledby="anatomyTitle">
-    <header class="anatomy-head">
-      <h2 id="anatomyTitle">Four views of pathways and networks.</h2>
-      <div class="dec-key" role="note" aria-label="Tractography direction code">
-        <p class="dec-row dec-c"><span class="dec-axis" aria-hidden="true"></span><span><strong>Red</strong> left to right</span></p>
-        <p class="dec-row dec-a"><span class="dec-axis" aria-hidden="true"></span><span><strong>Green</strong> front to back</span></p>
-        <p class="dec-row dec-p"><span class="dec-axis" aria-hidden="true"></span><span><strong>Blue</strong> up and down</span></p>
-        <p class="dec-note">The colour key describes local fibre direction. The previews use separate colours to distinguish bundles. <a href="./atlas-sources.html">Atlas sources</a></p>
-        <button id="familiesToggle" class="motion-toggle" type="button" aria-pressed="false" hidden>Pause the loops</button>
-      </div>
-    </header>
-    <div class="families" data-families>
-      <a class="family family-lead" data-dec="association" href="./atlas.html"><span class="family-media"><img src="./media/landing/family-association-loop-20260926.jpg" alt="Association pathways revealed as the cortex fades, left hemisphere of the reference brain." width="1200" height="800" loading="lazy" decoding="async"><video class="family-loop" muted loop playsinline preload="none" width="1200" height="800" aria-hidden="true" poster="./media/landing/family-association-loop-20260926.jpg" data-src="./media/landing/family-association-loop-20260926.mp4"></video></span><span class="family-copy"><span class="family-dir">Front to back</span><h3>Association</h3><span class="family-list">Arcuate, SLF, IFOF, ILF, uncinate, frontal aslant.</span></span></a>
-      <a class="family" data-dec="projection" href="./atlas.html"><span class="family-media"><img src="./media/landing/family-projection-loop-20260926.jpg" alt="Projection fibres fanning from the brainstem to the cortex in the reference atlas." width="900" height="600" loading="lazy" decoding="async"><video class="family-loop" muted loop playsinline preload="none" width="900" height="600" aria-hidden="true" poster="./media/landing/family-projection-loop-20260926.jpg" data-src="./media/landing/family-projection-loop-20260926.mp4"></video></span><span class="family-copy"><span class="family-dir">Mostly up and down</span><h3>Projection &amp; limbic</h3><span class="family-list">Corticospinal, thalamic radiations, cingulum, fornix.</span></span></a>
-      <a class="family" data-dec="association" href="./atlas.html?lesson=language-networks"><span class="family-media"><img src="./media/landing/family-language-loop-20260926.jpg" alt="Left hemisphere reference view of dorsal and ventral language pathways." width="900" height="600" loading="lazy" decoding="async"><video class="family-loop" muted loop playsinline preload="none" width="900" height="600" aria-hidden="true" poster="./media/landing/family-language-loop-20260926.jpg" data-src="./media/landing/family-language-loop-20260926.mp4"></video></span><span class="family-copy"><span class="family-dir">Front to back</span><h3>Language</h3><span class="family-list">Dorsal and ventral streams on the left hemisphere.</span></span></a>
-      <a class="family" href="./atlas.html?lesson=default-mode-network"><span class="family-media"><img src="./media/landing/family-networks-loop-20260926.jpg" alt="Default mode network highlighted on the reference cortex." width="900" height="600" loading="lazy" decoding="async"><video class="family-loop" muted loop playsinline preload="none" width="900" height="600" aria-hidden="true" poster="./media/landing/family-networks-loop-20260926.jpg" data-src="./media/landing/family-networks-loop-20260926.mp4"></video></span><span class="family-copy"><span class="family-dir">Cortex, no fibre direction</span><h3>Networks</h3><span class="family-list">Yeo-7 networks on the cortex, one at a time.</span></span></a>
-    </div>
   </section>

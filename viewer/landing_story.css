@@ -1,0 +1,132 @@
+/* The landing story: one sticky WebGL stage behind five acts, then the brain laid out as an index.
+ * The stage is the only spectacle on the page. Type sits still while the anatomy moves. */
+.landing-page{background:var(--color-plate)}
+.landing-page>.studio-header{position:fixed;inset:0 0 auto;width:100%;background:none;border:0;mix-blend-mode:difference;color-scheme:dark;--color-ink:#E4E6E3;--color-muted:#B2B9C0;--color-focus:#E4E6E3;--color-rule:#3A424B;--color-rule-2:#5C6671}
+.landing-page:not(.is-reading)>.studio-header .brand-mark path{stroke:#E4E6E3}
+.landing-page>.studio-header .draft-badge{border-color:var(--color-rule-2)}
+.is-reading>.studio-header{mix-blend-mode:normal;background:#E4E6E3;color-scheme:light;--color-paper:#E4E6E3;--color-ink:#14181C;--color-muted:#434B53;--color-focus:#14181C;--color-rule:#BFC4C3;--color-rule-2:#7C858B}
+.is-reading .brand-mark path{stroke:#14181C}
+.story{position:relative;background:var(--color-plate)}
+/* The track ends with the story, so the fibres leave the screen together with their rows. */
+.stage-track{position:absolute;inset:0 0 calc(100svh - 100lvh)}
+.stage{position:sticky;top:0;height:100vh;height:100lvh;overflow:hidden;visibility:hidden}
+.is-live .stage{visibility:visible}
+.stage canvas{display:block;width:100%;height:100%}
+.act{position:relative}
+.act-pin{position:sticky;top:0;box-sizing:border-box;height:100vh;height:100svh;padding:calc(var(--site-header-h) + var(--space-md)) var(--page-gutter) var(--space-xl)}
+.act-hero{height:125vh;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.act-hero.is-turning{cursor:grabbing}
+.act-colour{height:260vh}
+.act-insula,.act-tissue{height:190vh}
+.act-index{height:330vh}
+
+/* Opening screen: the brain owns the frame, the sentence stands under it. */
+.poster{position:absolute;inset:0 0 auto;height:100svh}
+.poster img{width:100%;height:100%;max-width:none;object-fit:cover}
+.is-live .poster{visibility:hidden}
+.act-hero .act-pin{display:grid;grid-template-columns:minmax(0,1fr) 23rem;align-items:end;gap:var(--space-2xl)}
+.act-hero .act-pin::before{content:"";position:absolute;inset:45% 0 0;z-index:-1;pointer-events:none}
+.landing .act-hero h1{max-width:13ch;font-size:clamp(2.75rem,6.1vw,7rem);font-weight:560;line-height:.94;letter-spacing:-.045em;font-variation-settings:"wdth" 108;text-wrap:balance}
+.hero-side{display:flex;flex-direction:column;gap:var(--space-lg);padding-bottom:.35rem}
+.landing .lede{font-size:1.125rem;line-height:1.45;color:var(--color-ink)}
+.hero-side #resumeTitle{color:var(--color-ink);font-weight:600}
+.hero-actions{display:flex;flex-wrap:wrap;gap:var(--space-sm)}
+
+.act-copy{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:var(--space-lg);height:100%;max-width:31rem}
+.landing .act h2{font-size:clamp(2.1rem,3.9vw,4.25rem);font-weight:560;line-height:1;letter-spacing:-.038em;font-variation-settings:"wdth" 104}
+.act-copy p{font-size:1.125rem;line-height:1.5;max-width:27rem}
+.act .fine{font-size:var(--text-sm);line-height:1.5;color:var(--color-faint)}
+.axes{display:flex;flex-direction:column;width:100%}
+.axes button{--dec:var(--color-dec-commissural);all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:baseline;gap:.4em;min-height:3.5rem;padding:.55rem 0;color:var(--color-faint);font:400 clamp(1.3rem,1.7vw,1.75rem)/1.4 var(--font-display);letter-spacing:-.02em;transition:color var(--dur-short) var(--ease-out)}
+.axes button[data-axis=association]{--dec:var(--color-dec-association)}
+.axes button[data-axis=projection]{--dec:var(--color-dec-projection)}
+.axes button strong{min-width:4.2em;font-weight:600;color:var(--dec)}
+.axes button:hover,.axes button[aria-pressed=true]{color:var(--color-ink)}
+.landing .axes button[aria-pressed=true]{font-variation-settings:"wdth" 108}
+.story button:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+
+.leaders{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.leaders path{fill:none;stroke:var(--color-ink);stroke-width:1;opacity:0}
+.leader-labels{position:absolute;inset:0;pointer-events:none}
+.leader-labels a{position:absolute;left:0;top:0;visibility:hidden;pointer-events:auto;white-space:nowrap;text-decoration:none}
+.is-live .stage .leader-labels a{margin:-1.4rem 0 0 -.1rem;padding:.7rem .75rem;font:600 var(--text-sm)/1 var(--font-body);background:var(--color-ink);color:var(--color-paper);border-radius:var(--radius)}
+.is-live .stage .leader-labels a:hover{background:var(--color-accent-strong)}
+.act-insula .act-pin,.act-insula,.act-colour,.act-tissue,.act-index{pointer-events:none}
+.act :is(a,button,li){pointer-events:auto}
+
+.tissue-photo{position:absolute;right:0;top:0;width:50%;height:70%;margin:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.tissue-photo img{width:100%;height:100%;object-fit:contain;object-position:center 60%}
+.act-tissue .act-copy{position:relative;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,4fr) minmax(0,3fr);align-items:end;align-content:end;gap:var(--space-xl);max-width:none}
+.act-tissue .act-copy>div{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-md)}
+.act-tissue .act-copy>div p{font-size:1rem;max-width:32rem}
+
+/* The index: ordinary links in a grid; the fibres are drawn into the empty end of every row. */
+.act-index .act-pin{display:flex;flex-direction:column;gap:var(--space-md);padding-bottom:var(--space-md)}
+.index-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:end;gap:var(--space-xs) var(--space-2xl);padding-top:var(--space-sm)}
+.landing .index-head h2{font-size:clamp(1.9rem,3.2vw,3.25rem);max-width:12ch}
+.index-head p{max-width:38ch;font-size:var(--text-sm);line-height:1.5}
+.sorts{display:flex}
+.sorts button{min-height:var(--control-height);padding:0 var(--space-md);border:1px solid var(--color-ink);border-radius:0;background:transparent;color:var(--color-ink);font:600 var(--text-sm)/1 var(--font-body);cursor:pointer}
+.sorts button+button{border-left:0}
+.sorts button[aria-pressed=true]{background:var(--color-ink);color:var(--color-ink-on-ink)}
+.tract-index{flex:1;min-height:0;list-style:none;margin:0;padding:0;display:grid;grid-auto-flow:column;grid-template-rows:repeat(23,minmax(0,1fr));grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--space-2xl)}
+.tract-index li{min-width:0;transition:opacity var(--dur-short) var(--ease-out)}
+.landing .tract-index a{height:100%;display:grid;grid-template-columns:3.7rem 13.5rem 4rem minmax(0,1fr);align-items:center;text-decoration:none;font-size:clamp(.74rem,1.55vh,.9rem);line-height:1.1;white-space:nowrap}
+.tract-index .code{font-weight:700}
+.tract-index .name{overflow:hidden;text-overflow:ellipsis;color:var(--color-muted)}
+.tract-index .mm{padding-right:.9rem;text-align:right;font-variant-numeric:tabular-nums;color:var(--color-muted)}
+.tract-index .run{height:100%}
+.is-live :is(.tract-index,.index-head p,.sorts){opacity:var(--laid,0)}
+.is-choosing .index-head p{opacity:0}
+.is-choosing .tract-index li:not(.is-active){opacity:.2}
+.is-active :is(.name,.mm){color:var(--color-ink)}
+.landing .is-active a{background:linear-gradient(90deg,var(--color-ink) 0 3.4rem,transparent 3.4rem)}
+.is-active .code{color:var(--color-ink-on-ink);padding-left:.4rem}
+.landing .tract-index a:focus-visible{outline:2px solid var(--color-focus);outline-offset:-1px}
+.index-note{font-size:var(--text-xs);color:var(--color-faint)!important}
+
+/* Without the live view the acts are ordinary sections and the index is an ordinary list. */
+.story:not(.is-live) .act{height:auto}
+.story:not(.is-live) .act-pin{position:relative;height:auto;min-height:70svh}
+.story:not(.is-live) .act-hero .act-pin{height:100svh}
+.story:not(.is-live) .act-tissue{background:#000}
+.story:not(.is-live) .act-tissue .act-pin{min-height:100svh}
+.story:not(.is-live) .tissue-photo{right:auto;left:var(--page-gutter);width:calc(100% - 2*var(--page-gutter));height:62%}
+.story:not(.is-live) .act-tissue .act-copy{padding-top:62svh;height:auto}
+.story:not(.is-live) .act-index{background:var(--color-paper)}
+.story:not(.is-live) .tract-index{grid-template-rows:repeat(23,minmax(2.75rem,auto))}
+
+@media (max-width:1100px) and (min-width:761px){
+  .act-hero .act-pin{grid-template-columns:minmax(0,1fr) 19rem;gap:var(--space-xl)}
+  .act-copy{max-width:22rem}
+  .landing .tract-index a{grid-template-columns:3.6rem 3.2rem minmax(0,1fr)}
+  .tract-index .name{position:absolute;width:1px;height:1px;clip-path:inset(50%)}
+}
+@media (max-width:760px){
+  .act-pin{padding-bottom:var(--space-lg)}
+  .act-hero .act-pin{grid-template-columns:minmax(0,1fr);align-content:end;gap:var(--space-md)}
+  .landing .act-hero h1{font-size:clamp(2.4rem,11.6vw,3.4rem)}
+  .landing .lede,.act-copy p{font-size:1rem}
+  .hero-side{gap:var(--space-md);padding:0}
+  .act-copy{justify-content:flex-end;gap:var(--space-md);max-width:none}
+  .landing .act h2{font-size:clamp(1.9rem,8.6vw,2.6rem)}
+  .axes button{min-height:2.75rem;font-size:1.2rem;padding:.35rem 0}
+  .is-live .stage .leader-labels a{padding:.5rem .55rem;font-size:.75rem;margin-top:-.9rem}
+  .leader-labels a[data-leader=IFOF_L]{font-size:0!important}
+  .leader-labels a[data-leader=IFOF_L]::after{content:"IFOF";font-size:.75rem}
+  .tissue-photo{width:100%;top:29%;height:32%}
+  .act-tissue .act-copy{grid-template-columns:minmax(0,1fr);gap:var(--space-sm)}
+  .act-tissue .act-copy>div p{font-size:.9rem;line-height:1.4}
+  .act-tissue .fine{font-size:.72rem;line-height:1.35}
+  .act-index .act-pin{gap:var(--space-xs);padding-bottom:var(--space-sm)}
+  .index-head{grid-template-columns:minmax(0,1fr) auto;gap:var(--space-xs) var(--space-md)}
+  .landing .index-head h2{font-size:1.65rem;max-width:11ch}
+  .index-head p{grid-column:1/-1;grid-row:2;font-size:.8rem;line-height:1.35;max-width:none}
+  .sorts button{padding:0 .6rem;font-size:.75rem}
+  .tract-index{column-gap:var(--space-md)}
+  .landing .tract-index a{grid-template-columns:3.3rem 2rem minmax(0,1fr);font-size:.74rem}
+  .tract-index .name,.tract-index .unit{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .tract-index .mm{padding-right:.5rem}
+  .landing .is-active a{background:linear-gradient(90deg,var(--color-ink) 0 3rem,transparent 3rem)}
+}
+@media (prefers-reduced-motion:reduce){.axes button,.tract-index li{transition:none}}
