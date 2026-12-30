@@ -5,7 +5,7 @@ const freeze = (state) => Object.freeze(state);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 export function createHeroState() {
-  return freeze({status: 'poster', requestedMode: 'explore', peelPercent: 0, amplitudeMa: 3.5, probeResult: null, error: ''});
+  return freeze({status: 'poster', requestedMode: 'explore', peelPercent: 0, probeResult: null, error: ''});
 }
 
 export function heroTransition(state, event) {
@@ -26,10 +26,6 @@ export function heroTransition(state, event) {
     case 'SET_PEEL': {
       const value = Number(event.value);
       return Number.isFinite(value) ? freeze({...state, peelPercent: clamp(Math.round(value), 0, 100)}) : state;
-    }
-    case 'SET_AMPLITUDE': {
-      const value = Number(event.value);
-      return Number.isFinite(value) ? freeze({...state, amplitudeMa: clamp(value, 0.5, 15)}) : state;
     }
     case 'PROBE':
       return ['explore', 'map'].includes(state.status) ? freeze({...state, probeResult: event.result ?? null}) : state;

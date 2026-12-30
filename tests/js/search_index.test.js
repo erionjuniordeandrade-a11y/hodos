@@ -97,3 +97,14 @@ test('ranking prefers an exact title, then a prefix, then keywords, then a subst
   assert.deepEqual(hits.slice(0, 2).map(hit => hit.id), ['exact', 'prefix']);
   assert.deepEqual(matchQuickSearch(index.slice(0, 4), 'arcuate').map(hit => hit.id), ['exact', 'prefix', 'keyword', 'substring']);
 });
+
+test('surgical lookup resolves clinical scenarios, monitoring terms and a single typo',()=>{
+  for(const [query, url] of [
+    ['left insular glioma','/practice#left-insular-glioma'],['insular glioma','/practice#left-insular-glioma'],
+    ['temporal lobectomy','/lessons/optic-radiation'],['PLIC','/lessons/internal-capsule'],
+    ['lenticulostriate','/lessons/insular-floor'],['trato corticoespinal','/tracts/cst'],
+    ['corticospnal','/tracts/cst'],['BAEP','/testing?q=BAEP#lookupSection'],
+    ['D-wave','/testing?q=D-wave#lookupSection'],
+  ])assert.equal(search(query)[0]?.u,url,query);
+  for(const query of ['area 4','BA44','STN','red nucleus','substantia nigra','corona radiata','anterior choroidal','facial colliculus','afterdischarge']) assert.ok(search(query).length,query);
+});

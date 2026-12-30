@@ -1,3 +1,4 @@
+import { verifyPuzzleFeedback } from './drills_feedback_checks.js';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -63,16 +64,18 @@ try {
   await page.waitForFunction(() => !document.querySelector('#heroProbeReadout').hidden);
   const probeState = await page.evaluate(() => window.__heroAtlasTest.state());
   const mapResult = probeState.probeResult;
-  assert.equal(mapResult?.outcome, 'positive', 'Canvas DES click did not produce a positive functional readout');
+  assert.equal(mapResult?.outcome, 'study', 'Canvas click did not retrieve a study');
   assert.equal(mapResult.tractId, 'SLF3_L', `Expected the clicked HCP1065 bundle, got ${mapResult?.tractId}`);
-  assert(heroState.tractIds.includes(mapResult.tractId), 'DES result did not resolve to an indexed HCP1065 bundle');
+  assert(heroState.tractIds.includes(mapResult.tractId), 'Study result did not resolve to an indexed HCP1065 bundle');
   const readout = await page.locator('#heroProbeReadout').innerText();
-  assert.match(readout, /Map It.*DES.*HCP1065/i);
-  assert.match(readout, /Speech Arrest/i);
-  assert(mapResult.tract?.name && readout.includes(mapResult.tract.name), 'DES readout does not name the mapped HCP1065 tract');
+  assert.match(readout, /Study evidence.*HCP1065/i);
+  assert.match(readout, /PMID \d+/);
+  assert.equal(await page.locator('#heroProbeReadout a').first().getAttribute('href'), `https://pubmed.ncbi.nlm.nih.gov/${mapResult.tract.pmid}/`);
+  assert.doesNotMatch(readout, /Speech Arrest|\bmA\b/i);
+  assert(mapResult.tract?.name && readout.includes(mapResult.tract.name), 'Study readout does not name the mapped HCP1065 tract');
   await page.screenshot({ path: path.join(out, 'home-explore-map.png') });
   report.screenshots.push(path.join(out, 'home-explore-map.png'));
-  report.checks.push(`Homepage 3D canvas rendered ${heroState.tractCount} tracts. Peel changed ${peelDiff} pixels. A canvas click produced an SLF3_L Speech Arrest readout from the live HCP1065 index.`);
+  report.checks.push(`Homepage 3D canvas rendered ${heroState.tractCount} tracts. Peel changed ${peelDiff} pixels. A canvas click produced a linked SLF3_L study from the live HCP1065 index.`);
 
   await page.goto(`${base}/labs/drills`, { waitUntil: 'networkidle' });
   await page.waitForFunction(() => window.__drillsTest?.ready === true, null, { timeout: 120000 });
@@ -121,15 +124,13 @@ try {
 
   await page.keyboard.press('1');
   await page.waitForFunction(() => document.querySelector('#revealPanel')?.hidden === false);
-  assert.match(await outputValue(page, '#scoreYou'), /^\d\.\d{2}$/);
-  assert.equal(await outputValue(page, '#scoreOracle'), '1.00');
+  assert.equal(await page.locator('#scoreYou,#scoreOracle,#scoreAtlas,#day7Text,#month6Text').count(),0);
+  assert.match(await page.locator('#studyEvidence').innerText(), /semantic processing/);
   const completedPracticePuzzles = await page.locator('#puzzleSwitch [data-done]').evaluateAll((buttons) => buttons.map((button) => button.dataset.puzzle));
   assert.deepEqual(completedPracticePuzzles, ['1'], 'Practice choice must mark only puzzle 1 complete');
-  assert((await page.locator('#day7Text').innerText()).trim().length > 0, 'Day 7 outcome is missing');
-  assert((await page.locator('#month6Text').innerText()).trim().length > 0, 'Month 6 outcome is missing');
-  assert.equal(await page.locator('#day7Text').evaluate((element) => element.parentElement.querySelector('h4')?.textContent.trim()), 'Day 7');
-  assert.equal(await page.locator('#month6Text').evaluate((element) => element.parentElement.querySelector('h4')?.textContent.trim()), 'Month 6');
-  assert.match(await page.locator('#outcomeProb').innerText(), /\d+%.*\d+%/s, 'Reveal is missing synthetic outcome probabilities');
+  assert.doesNotMatch(await page.locator('#revealPanel').innerText(), /\d+%/, 'Never present synthetic outcome probabilities as case feedback');
+  assert.match(await page.locator('#evidenceLink').getAttribute('href'), /^https:\/\/pubmed\.ncbi\.nlm\.nih\.gov\/\d+\/$/);
+  assert.equal(await page.locator('#tractLink').getAttribute('href'), '/tracts/ifof');
   const practiceChoiceOrder = await page.locator('.drills-choice').evaluateAll((buttons) => buttons.map((button) => ({
     id: button.dataset.choice,
     label: button.querySelector('.drills-choice-label')?.textContent.trim(),
@@ -139,33 +140,29 @@ try {
   assertNonBlank(revealed, 'Puzzle reveal viewport');
   const revealDebug = await page.evaluate(() => window.__drillsTest.viewportDebug());
   assert(revealDebug.revealed, 'The 3D viewport did not enter reveal mode');
-  assert(revealDebug.visiblePatientTracts?.length > 0, 'The reveal has no patient shifted tract');
-  assert(revealDebug.ghostVisible && revealDebug.patientVisible, 'The 3D reveal must show both group atlas and shifted patient tracts');
+  assert(revealDebug.visibleAtlasTracts?.length > 0, 'The reveal has no atlas tract');
+  assert(revealDebug.atlasVisible && !revealDebug.patientVisible, 'The 3D reveal should show only reference tracts');
   assert(revealDebug.glassMix > 0, 'The 3D viewport did not blend into the Fresnel glass reveal');
   await page.screenshot({ path: path.join(out, 'drills-puzzle1-reveal.png') });
   report.screenshots.push(path.join(out, 'drills-puzzle1-reveal.png'));
 
   const preSculpt = await canvasPng(page, '#drillsCanvas');
-  const priorRisk = await page.locator('#sculptRisk').innerText();
-  const priorDay7 = await page.locator('#sculptDay7').innerText();
-  const priorMonth6 = await page.locator('#sculptMonth6').innerText();
+  const priorEvidence = await page.locator('#studyEvidence').innerText();
+  assert.equal(await outputValue(page, '#sculptDepthValue'),'Initial');
   await page.locator('#sculptDepthRange').evaluate((input) => {
     input.value = '10';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new Event('change', { bubbles: true }));
   });
-  await page.waitForFunction(() => document.querySelector('#sculptDepthValue')?.textContent.includes('10'));
+  await page.waitForFunction(() => document.querySelector('#sculptDepthValue')?.textContent.includes('Larger'));
   const postSculpt = await canvasPng(page, '#drillsCanvas');
   const cavityDiff = changedPixels(preSculpt, postSculpt);
   assert(cavityDiff > 100, `Sculptor changed only ${cavityDiff} cavity pixels`);
-  assert.notEqual(await page.locator('#sculptRisk').innerText(), priorRisk, 'Sculptor did not update risk');
-  const nextDay7 = await page.locator('#sculptDay7').innerText();
-  const nextMonth6 = await page.locator('#sculptMonth6').innerText();
-  assert.match(nextDay7, /%/);
-  assert.match(nextMonth6, /%/);
-  assert.notEqual(nextDay7, priorDay7, 'Sculptor did not update Day-7 risk');
-  assert.notEqual(nextMonth6, priorMonth6, 'Sculptor did not update Month-6 risk');
-  report.checks.push(`Puzzle 1 keyboard choice revealed oracle score and outcomes. Sculptor changed ${cavityDiff} pixels and updated live risk.`);
+  assert.equal(await page.locator('#studyEvidence').innerText(), priorEvidence);
+  assert.equal(await outputValue(page, '#sculptDepthValue'),'Larger');
+  assert.doesNotMatch(await page.locator('#geometryPanel').innerText(), /\d+%/, 'Geometry must not predict deficits');
+  assert.doesNotMatch(await page.locator('#geometryPanel').innerText(), /\d+ mm|prognosis|risk level/i);
+  report.checks.push(`Puzzle 1 revealed feedback and cited findings. Moving the radius changed ${cavityDiff} pixels and the geometric readout without inventing clinical risks.`);
 
   await page.locator('#openQrBtn').click();
   await page.locator('#qrDialog[open]').waitFor({ state: 'visible' });
@@ -186,6 +183,8 @@ try {
   await page.locator('#closeQrBtn').click();
   await page.locator('#qrDialog[open]').waitFor({ state: 'hidden' });
 
+  await verifyPuzzleFeedback(page, report);
+
   await page.locator('#trainingLevelSelect').selectOption('senior-resident');
   await page.locator('#benchmarkModeBtn').click();
   for (let puzzle = 1; puzzle <= 6; puzzle++) {
@@ -205,11 +204,13 @@ try {
     }
   }
   await page.locator('#benchmarkPanel:not([hidden])').waitFor({ state: 'visible', timeout: 30000 });
-  assert.match(await outputValue(page, '#benchYou'), /^\d\.\d{2}$/);
-  assert.equal(await outputValue(page, '#benchOracle'), '1.00');
-  assert.equal(await outputValue(page, '#benchInfo'), '0.76');
-  assert.equal(await outputValue(page, '#benchAtlas'), '0.00');
+  assert.equal(await page.locator('#benchYou,#benchOracle,#benchInfo,#benchAtlas').count(),0);
+  assert.match(await page.locator('#benchmarkMean').innerText(), /Fictional cases/);
   assert.equal(await page.locator('#benchmarkRows li').count(), 6);
+  const miss = page.locator('#benchmarkRows details').filter({ hasText: 'Preferred response' }).first();
+  await miss.locator('summary').click();
+  assert.match(await miss.innerText(), /Your choice/);
+  assert.match(await miss.locator('a[href*="mode=practice"]').getAttribute('href'), /mode=practice/);
   const downloadPromise = page.waitForEvent('download');
   await page.locator('#exportBenchmarkBtn').click();
   const download = await downloadPromise;
@@ -218,10 +219,9 @@ try {
   const exported = JSON.parse(await readFile(benchmarkPath, 'utf8'));
   assert.equal(exported.trainingLevel, 'senior-resident', 'Benchmark export lost the selected training level');
   assert(Array.isArray(exported.perPuzzle) && exported.perPuzzle.length === 6, 'Benchmark export lacks six puzzle rows');
-  assert(exported.perPuzzle.every((row) => row.answered && Number.isFinite(row.normalizedScore)), 'Benchmark export has a missing decision or invalid score');
-  const exportedMean = exported.perPuzzle.reduce((sum, row) => sum + row.normalizedScore, 0) / 6;
-  assert(Math.abs(exported.meanNormalizedScore - exportedMean) < 0.001, 'Benchmark export score does not match its per-puzzle rows');
-  report.checks.push('Hodos-Bench completed six blind choices, displayed all reference scores, and exported valid six-row JSON.');
+  assert(exported.perPuzzle.every(row => row.answered && row.reason && row.discussion && row.evidence.length));
+  assert.doesNotMatch(JSON.stringify(exported), /score|probability|oracle|regret/i);
+  report.checks.push('Hodos-Bench completed six blind choices, displayed evidence for each decision, and exported valid six-row JSON.');
 
   const publicPage = await context.newPage();
   watch(publicPage, report);
@@ -246,7 +246,7 @@ try {
   })));
   assert.deepEqual(publicChoiceOrder, practiceChoiceOrder, 'Conference link changed the seeded choice order');
   const publicTitle = await publicPage.locator('#promptTitle').innerText();
-  assert.match(publicTitle, /Silent Negative Map/, 'Conference URL did not restore Puzzle 1');
+  assert.match(publicTitle, /Counting at the limen insulae/, 'Conference URL did not restore Puzzle 1');
   await publicPage.locator('.drills-choice').nth(0).click();
   await publicPage.locator('#revealPanel:not([hidden])').waitFor({ state: 'visible' });
   report.checks.push('Both localhost-only hooks are absent on the public hostname. The canonical QR link restored Puzzle 1 conference mode, preserved ordered choices, and accepted a choice.');

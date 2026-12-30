@@ -1,4 +1,4 @@
-// Connections page: a node-link reading of the white matter teaching notes. Every link opens its quotes.
+// Connections page: a node-link reading of the published studies. Each link opens its source.
 import {CONNECTION_ROWS} from './connections_data.js';
 import {NODE_TYPES,VERBS,VIEWS,buildGraph,around,findNode} from './connections_graph.js';
 import {routeFromHash,hashFor,routeContent} from './connections_route.js';
@@ -101,15 +101,15 @@ function draw(links,focus){
 const nodeButton=n=>`<button type="button" class="node-link" data-node="${esc(n)}">${esc(n)}</button>`;
 const typeTag=n=>`<span class="type-tag t-${typeKey(n)}">${esc(NODE_TYPES[typeKey(n)].label)}</span>`;
 function factHTML(l){
-  const quotes=l.evidence.map(v=>`<blockquote><p>${esc(v.quote)}</p><cite>Teaching notes · ${esc(v.section)}</cite></blockquote>`).join('');
-  return `<article class="fact"><p class="fact-rel">${nodeButton(l.subj)} <span class="verb">${VERBS[l.rel]}</span> ${nodeButton(l.obj)}</p>${l.contested?'<p class="contested">Contested in the notes</p>':''}${quotes}</article>`;
+  const quotes=l.evidence.map(v=>`<div class="study-summary"><p>${esc(v.quote)}</p><cite>${esc(v.section)} · <a href="https://pubmed.ncbi.nlm.nih.gov/${v.pmid}/" target="_blank" rel="noopener noreferrer">PMID ${v.pmid}</a></cite></div>`).join('');
+  return `<article class="fact"><p class="fact-rel">${nodeButton(l.subj)} <span class="verb">${VERBS[l.rel]}</span> ${nodeButton(l.obj)}</p>${l.contested?'<p class="contested">Proposed model</p>':''}${quotes}</article>`;
 }
 function wire(){inspector.querySelectorAll('button[data-node]').forEach(b=>b.addEventListener('click',()=>focusNode(b.dataset.node)));}
 
 function showIntro(){
   const names=[...new Set(currentLinks.flatMap(l=>[l.subj,l.obj]))].sort((a,b)=>a.localeCompare(b));
   inspector.innerHTML=`<h2>${esc(current.title)}</h2><p>${esc(current.intro)}</p>
-    <p class="how">Colour gives the structure type. Arrows run from the subject to the object of each quoted sentence. A thicker link is stated in more than one section; a dashed link is contested.</p>
+    <p class="how">Colour gives the structure type. Arrows run from the subject to the object of each finding. Dashed links indicate hypotheses or models.</p>
     ${names.length<=80?`<h3>Structures in this view</h3><ul class="node-list">${names.map(n=>`<li>${nodeButton(n)}</li>`).join('')}</ul>`:''}`;
   wire();
 }
@@ -149,7 +149,7 @@ $('viewList').innerHTML=VIEWS.map(v=>`<li><button type="button" data-view="${v.i
 $('viewList').addEventListener('click',e=>{const b=e.target.closest('button[data-view]');if(b)selectView(VIEWS.find(v=>v.id===b.dataset.view));});
 $('typeKey').innerHTML=Object.entries(NODE_TYPES).map(([k,t])=>`<li class="t-${k}">${esc(t.label)}</li>`).join('');
 $('nodeNames').innerHTML=[...graph.nodeType.keys()].sort((a,b)=>a.localeCompare(b)).map(n=>`<option value="${esc(n)}">`).join('');
-$('graphStats').textContent=`${graph.nodeType.size} structures, ${graph.links.length} links and ${graph.quotes} quotes`;
+$('graphStats').textContent=`${graph.nodeType.size} structures, ${graph.links.length} links and ${graph.quotes} study summaries`;
 $('findForm').addEventListener('submit',e=>{e.preventDefault();const hit=findNode(graph,$('findInput').value);$('findStatus').textContent=hit?'':'No structure matches that name.';if(hit)openNeighbourhood(hit);});
 
 if(!window.vis?.Network){status.textContent='The graph library did not load. Reload the page to try again.';}

@@ -109,12 +109,12 @@ export function createEmgScope(canvas, modeLabel, readouts) {
 
   function updateReadouts() {
     const triggered = active || holdSec > 0;
-    modeLabel.textContent = active ? 'Triggered · t = 0 ms' : triggered ? 'Last trigger · t = 0 ms' : 'Free run';
+    modeLabel.textContent = active ? 'Triggered' : triggered ? 'Last trigger' : 'Free run';
     EMG_CHANNELS.forEach(({ id, latencyMs }, index) => {
       const signal = triggered ? recruitment[id] : null;
       readouts[index].textContent = signal
-        ? `${(signal.latencyMs ?? latencyMs).toFixed(1)} ms · ${Math.round(signal.amplitudeUv)} µV`
-        : '– ms · 0 µV';
+        ? `Response`
+        : 'Quiet';
     });
   }
 

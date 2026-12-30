@@ -61,7 +61,8 @@ describe('Wave 4 — Adversarial Audit Engine, Clinical & Scoring Fixes', () => 
   test('HF monopolar low epileptogenicity, gradedSummary hides exact distance, pulse width modulates charge, and 60 Hz CST never says MEP', () => {
     assert.ok(DEFICIT_TYPES.includes('anomia'));
     assert.ok(DEFICIT_TYPES.includes('sensory_paresthesia'));
-    assert.equal(DEFICIT_TYPES.length, 11);
+    assert.ok(DEFICIT_TYPES.includes('reading_error'));
+    assert.equal(DEFICIT_TYPES.length, 12);
 
     const scenario = makeScenario();
     let s = createInitialState(scenario, { seed: 22, mode: 'graded' });
@@ -228,6 +229,10 @@ describe('Wave 4 — Adversarial Audit Engine, Clinical & Scoring Fixes', () => 
     const gradeA = computeDebriefScore(safeBoundaryState);
     assert.ok(gradeA.oncoFunctionalBalance.score >= 95);
     assert.equal(gradeA.grade, 'A');
+    const overlap = computeDebriefScore({ ...safeBoundaryState, tractDamage: { CST_L: { fraction: 0.001 } } });
+    assert.equal(overlap.overall, 79);
+    assert.equal(overlap.grade, 'C');
+    assert.match(overlap.summaryBullets.join(' '), /Critical overlap limits this exercise score to 79/);
 
     // Skipping Call the Deficit when positive trials occurred -> diagnosticAccuracy.score = 0 & lowers overall!
     const skippedDiag = computeDebriefScore({ ...safeBoundaryState, classifications: [] });

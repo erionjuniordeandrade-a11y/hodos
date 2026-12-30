@@ -18,6 +18,7 @@ const VALID_DEFICIT_TYPES = Object.freeze([
   'visual_miss',
   'mep_twitch',
   'anomia',
+  'reading_error',
   'sensory_paresthesia',
   'hesitation',
 ]);
@@ -233,7 +234,7 @@ export function validateScenario(scenario) {
         errors.push(`Invalid thresholdMa for ${tractId}: ${cfg.thresholdMa}`);
       }
       if (!Array.isArray(cfg.validTasks) || cfg.validTasks.length === 0) {
-        errors.push(`validTasks must be non-empty for ${tractId}`);
+        errors.push(`Invalid task coverage for ${tractId}`);
       }
       if (!VALID_DEFICIT_TYPES.includes(cfg.deficitType)) {
         errors.push(`Invalid deficitType for ${tractId}: ${cfg.deficitType}`);
@@ -280,7 +281,7 @@ export function validateScenario(scenario) {
     errors.push('Missing patient_profile');
   } else {
     if (typeof pp.name !== 'string' || !pp.name) errors.push('patient_profile.name required');
-    if (!(typeof pp.age === 'number' && pp.age > 0)) errors.push('patient_profile.age must be > 0');
+    if ('age' in pp) errors.push('Omit invented patient age');
     if (!['right', 'left', 'ambidextrous'].includes(pp.handedness)) errors.push('Invalid patient_profile.handedness');
     if (!(typeof pp.baselineLatencyMs === 'number' && pp.baselineLatencyMs > 0)) {
       errors.push('patient_profile.baselineLatencyMs must be > 0');

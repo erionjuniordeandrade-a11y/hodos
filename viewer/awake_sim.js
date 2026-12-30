@@ -9,7 +9,7 @@ import { SCENARIOS, getScenarioById } from './sim/sim_scenarios.js';
 import { applyCaseVariant } from './sim/sim_case_variants.js';
 import { DULIP_TASKS, createSimAudio } from './sim/sim_dulip.js';
 import { mountSurgicalViewport } from './sim/sim_viewport.js';
-import { BATTERY_TASK_COSTS, createPreopController } from './sim/sim_ui_preop.js';
+import { createPreopController } from './sim/sim_ui_preop.js';
 import { createConsoleController } from './sim/sim_ui_console.js';
 import { createPatientController } from './sim/sim_ui_patient.js';
 import { createDebriefController } from './sim/sim_ui_debrief.js';
@@ -39,7 +39,7 @@ let state = createInitialState(initialScenario, {
   ...(explicitSeed !== undefined ? { seed: explicitSeed } : {}),
   mode: initialMode,
   selectedTaskIds: [],
-  batteryTaskCosts: BATTERY_TASK_COSTS,
+  openEndedPractice: true,
 });
 
 let spatialIndex = null;
@@ -53,11 +53,6 @@ let rafHandle = 0;
 let tutorialUi = null;
 
 const simAudio = createSimAudio({ muted: true, speechEnabled: false });
-
-function formatClock(sec) {
-  const clamped = Math.max(0, Math.floor(Number(sec) || 0));
-  return `${String(Math.floor(clamped / 60)).padStart(2, '0')}:${String(clamped % 60).padStart(2, '0')}`;
-}
 
 function formatCoords(pt) {
   if (!Array.isArray(pt) || pt.length < 3) return 'MNI —';
@@ -76,15 +71,13 @@ function getEffectiveSurface(hitInfo) {
 
 const preopUi = createPreopController({
   scenarios: SCENARIOS,
-  formatClock,
-  onStartMapping: (taskIds, taskCosts) => dispatch({ type: 'SELECT_BATTERY', taskIds, taskCosts }),
+  onStartMapping: (taskIds) => dispatch({ type: 'SELECT_BATTERY', taskIds }),
   onGuidanceChange: () => tutorialUi?.update(),
   onVariantChange: (variant) => loadCase(state.scenario.id, { variant }),
 });
 
 const consoleUi = createConsoleController({
   dispatch: (action) => dispatch(action),
-  formatClock,
   onScenarioChange: (scenarioId) => loadCase(scenarioId),
   onResetView: () => viewport?.resetCamera?.(),
   onReview: kind => rehearsalUi.review(kind),
@@ -94,22 +87,19 @@ const consoleUi = createConsoleController({
 const patientUi = createPatientController({
   dispatch: (action) => dispatch(action),
   simAudio,
-  formatClock,
   formatCoords,
   onSuggestTagLabel: (label) => consoleUi.setSuggestedTagLabel(label),
   seed: state.seed,
 });
 
 const rehearsalUi = createRehearsalController({
-  getState: () => state, dispatch, preopUi, consoleUi, formatClock, simAudio,
+  getState: () => state, dispatch, preopUi, consoleUi, simAudio,
   isReady: () => viewportReady,
   isGuided: () => tutorialUi?.getTutorialState().status === 'active',
 });
 
 function getSessionLog() {
-  const log = exportSessionLog(state);
-  const rehearsal = rehearsalUi.record();
-  return rehearsal ? { ...log, rehearsal } : log;
+  return exportSessionLog(state, rehearsalUi.record());
 }
 
 const debriefUi = createDebriefController({
@@ -175,6 +165,7 @@ function dispatch(action) {
   const { state: nextState, event } = simTransition(prevState, action, spatialIndex);
   state = nextState;
   if (event.type === 'MODE_SWITCH_RESET') tickAccumSec = 0;
+  if (prevState.stage !== state.stage) lastTickMs = performance.now();
   if (prevState.hemostasis !== state.hemostasis) viewport?.setHemostasis(state.hemostasis);
   if (activeDelivery && state.simState !== 'STIMULATING') {
     activeDelivery = null;
@@ -183,6 +174,10 @@ function dispatch(action) {
   if (!event.ok) handleRejectedEvent(event);
   else handleAcceptedEvent(prevState, nextState, event);
   renderAll(event);
+  if (event.type === 'BATTERY_SELECTED' && window.matchMedia('(max-width: 860px)').matches
+    && !rehearsalUi.paused() && tutorialUi?.getTutorialState().status !== 'active') {
+    simViewportEl.parentElement.scrollIntoView({ block: 'start' });
+  }
   return { state, event };
 }
 
@@ -204,7 +199,7 @@ function loadCase(scenarioId, { mode = state.mode, seed = explicitSeed, variant 
     ...(seed !== undefined ? { seed } : {}),
     mode,
     selectedTaskIds: [],
-    batteryTaskCosts: BATTERY_TASK_COSTS,
+    openEndedPractice: true,
   });
   preopUi.reset(sc);
   patientUi.reset(state.seed);
@@ -244,7 +239,7 @@ async function initViewport() {
           return;
         }
         if (hitInfo.surface === 'bleeder') {
-          consoleUi.setHoverReadout('Bleeding vessel · Click to apply Bipolar Cautery');
+          consoleUi.setHoverReadout('Simulated bleed · Review the field alert');
           return;
         }
         const surfaceName = hitInfo.surface === 'tumor' ? 'Lesion' : hitInfo.surface === 'subcortical' ? 'Subcortical bed' : 'Exposed cortex';
@@ -255,7 +250,7 @@ async function initViewport() {
         let extra = '';
         if (spatialIndex) {
           const nearest = spatialIndex.queryAllDistances(hitInfo.point3, 12)[0];
-          if (nearest) extra = ` · Nearest: ${nearest.tractId} (${nearest.minDistanceMm.toFixed(1)} mm)`;
+          if (nearest) extra = ` · Nearest: ${nearest.tractId}`;
         }
         const siteLabel = hitInfo.siteLabel || hitInfo.gyrusLabel || '';
         const siteText = siteLabel && !/^g_-?\d+/.test(siteLabel) ? ` · ${siteLabel}` : '';
@@ -267,6 +262,7 @@ async function initViewport() {
         const durationSec = mode === 'hold' ? 0.5 : consoleUi.getPresetDuration();
         const { event } = dispatch({
           type: 'START_STIMULATION',
+          readingIndex: patientUi.getReadingIndex(),
           point3: hitInfo.point3,
           durationSec,
           surface: getEffectiveSurface(hitInfo),
@@ -325,7 +321,7 @@ async function initViewport() {
       },
       onTagClick(tag) {
         const showConf = state.mode === 'practice' || state.stage === 'DEBRIEF';
-        consoleUi.showAlert(`Tag #${tag.number}: ${tag.label}${showConf && tag.confirmed ? ' (Confirmed 2/3)' : ''}`, 'info', 3000);
+        consoleUi.showAlert(`Tag #${tag.number}: ${tag.label}${showConf && tag.confirmed ? ' (Repeated response)' : ''}`, 'info', 3000);
       },
       onReady({ tractsJson, tractsBinBuffer, controller }) {
         viewport = controller;
@@ -358,11 +354,17 @@ async function initViewport() {
   }
 }
 
+document.addEventListener('visibilitychange', () => { lastTickMs = performance.now(); });
+
 function startAnimationLoop() {
   lastTickMs = performance.now();
   function frame(now) {
-    const dt = Math.min(0.1, Math.max(0.004, (now - lastTickMs) / 1000));
-    lastTickMs = now;
+    // Cap animation steps for the trace and sound. The case clock must
+    // count visible time even when WebGL paints fewer than ten frames/s.
+    // Bound catch-up after a system sleep and never charge a hidden tab.
+    const visibleSec = document.hidden ? 0 : Math.min(5, Math.max(0, (now - lastTickMs) / 1000));
+    const dt = Math.min(0.1, Math.max(0.004, visibleSec));
+    lastTickMs = Math.max(now, lastTickMs);
     if (activeDelivery && state.simState === 'STIMULATING') {
       const elapsedSec = (now - activeDelivery.startedAtMs) / 1000;
       if (activeDelivery.mode === 'hold') consoleUi.setHoldTimer(true, elapsedSec);
@@ -380,8 +382,8 @@ function startAnimationLoop() {
     simAudio.tickStimMonitor(dt);
 
     if (state.stage === 'CORTICAL_MAPPING' || state.stage === 'SUBCORTICAL_RESECTION') {
-      patientUi.tickPacing(dt);
-      tickAccumSec += dt;
+      patientUi.tickPacing(visibleSec);
+      tickAccumSec += visibleSec;
       if (tickAccumSec >= 1.0) {
         const wholeSec = Math.floor(tickAccumSec);
         tickAccumSec -= wholeSec;

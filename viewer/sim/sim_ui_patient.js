@@ -1,6 +1,8 @@
+import { mountPatientPanel } from './sim_ui_patient_panel.js';
 import { createSeededRng } from './sim_neurophys.js';
 import {
   DULIP_TASKS,
+  tasksForScenario,
   getDulipTaskById,
   createTrialPrompt,
   generatePatientResponse,
@@ -18,23 +20,11 @@ const $ = (id) => document.getElementById(id);
 export function createPatientController({
   dispatch,
   simAudio,
-  formatClock,
   formatCoords,
   onSuggestTagLabel,
   seed = 1337,
 }) {
-  const patientPanel = $('patientPanel');
-  if (patientPanel && !patientPanel.firstElementChild) {
-    patientPanel.innerHTML =
-      '<section class="sim-card sim-patient-card">' +
-      '<header class="sim-card-head"><h2 class="sim-card-title">Patient &amp; Neuropsychologist</h2><button type="button" id="audioToggle" class="sim-audio-btn" aria-pressed="false" title="Toggle patient speech and OR monitor audio">Audio: Off</button></header>' +
-      '<div class="sim-control-block"><div class="sim-control-head"><label for="activeTaskSelect">Active Mapping Task</label><span id="taskScopeNote" class="hud-sub">Selected battery</span></div><select id="activeTaskSelect" class="sim-select" aria-label="Active intraoperative mapping task"></select></div>' +
-      '<div id="stimulusCard" class="sim-stimulus-card" aria-live="polite"><div class="sim-stimulus-head"><span id="stimulusTaskName" class="sim-stimulus-task">Pre-Op Battery Pending</span><button type="button" id="nextTrialBtn" class="sim-btn-tiny">Next Item <kbd>Space</kbd></button></div><div id="stimulusVisual" class="sim-stimulus-visual"><p class="sim-help">Confirm your pre-operative mapping battery to begin live patient presentation.</p></div><div class="sim-pacing-wrap"><div class="sim-pacing-head"><span class="hud-sub">4-Second DES Pacing Metronome</span><output id="pacingLabel" class="hud-mono">0.0 / 4.0 s</output></div><progress id="pacingBarFill" class="sim-pacing-fill" max="100" value="0" aria-label="Four-second stimulation pacing"></progress></div></div>' +
-      '<div class="sim-feed-section"><div class="sim-feed-head"><h3 class="sim-subhead">Patient response</h3><span id="lastResponseBadge" class="sim-resp-badge" data-status="normal">Ready</span></div><p id="livePatientUtterance" class="sim-live-utterance" aria-label="Live patient utterance" aria-live="off" hidden></p><ol id="responseFeed" class="sim-response-feed" aria-live="polite" aria-label="Simulated patient responses"></ol></div>' +
-      '<div id="deficitClassifier" class="sim-classifier-box" hidden><div class="sim-feed-head"><h3 class="sim-subhead">Call the Deficit</h3><span id="classifierPromptNote" class="hud-sub">Classify patient response</span></div><div id="deficitClassifierChips" class="sim-classifier-chips" role="group" aria-label="Classify observed intraoperative deficit"></div><p id="classifierFeedback" class="sim-help" role="status" aria-live="polite" hidden></p></div>' +
-      '<details class="sim-tags-section"><summary>Sterile tags <span id="tagsHint"></span></summary><ul id="tagsList" class="sim-tags-list" aria-label="Sterile surgical tags placed on cortex"><li class="sim-tags-empty">No sterile tags placed yet.</li></ul></details>' +
-      '</section>';
-  }
+  const patientPanel = mountPatientPanel();
   const audioToggleBtn = $('audioToggle');
   const activeTaskSelect = $('activeTaskSelect');
   const taskScopeNote = $('taskScopeNote');
@@ -79,7 +69,7 @@ export function createPatientController({
   function appendFeedEntry(state, { kind = 'normal', meta, text, statusLabel, statusKind, patient = false }) {
     const entry = {
       id: feedEntries.length + 1,
-      clock: formatClock(state.awakeTimeRemainingSec),
+      clock: 'Trial ' + state.stimHistory.length,
       kind,
       meta,
       text,
@@ -118,6 +108,7 @@ export function createPatientController({
   function makeTrial(state, taskId, idx) {
     return createTrialPrompt(taskId, idx, {
       targetQuadrant: state?.scenario?.visual_field_target_quadrant,
+      caseSeed: state?.seed,
     });
   }
 
@@ -208,21 +199,14 @@ export function createPatientController({
     if (speech && simAudio.isSpeechEnabled()) simAudio.speak(speech);
 
     const modeTag = res.mode === 'taniguchi_hf' ? 'HF To5' : '60 Hz';
-    const mepDist = res.mepReadout?.minDistanceMm ?? res.mepReadout?.estimatedDistanceMm;
-    const mepDistText = Number.isFinite(Number(mepDist)) ? `${Number(mepDist).toFixed(1)} mm` : `≤${res.amplitudeMa.toFixed(1)} mm`;
-    const gradedMep = mep?.blindSummary
-      ? ` · ${mep.blindSummary}`
-      : (res.mepReadout ? ` · ${mepPos ? `MEP + at ${res.amplitudeMa.toFixed(1)} mA (est. ≤${res.amplitudeMa.toFixed(1)} mm)` : `No MEP at ${res.amplitudeMa.toFixed(1)} mA`}` : '');
-    const practiceMep = timeLockedMep
-      ? ` · ${mep.gradedSummary ?? mep.blindSummary} · Probe to CST ${mepDistText}`
-      : (mep ? ` · CST ${mepPos ? `MEP + (${mepDistText})` : 'no MEP'}` : '');
-    const taskLatency = timeLockedMep ? '' : ` · ${resp.latencyMs} ms`;
+    const gradedMep = mep ? (mepPos ? ' · MEP + · ' + (mep.muscle || 'response') : ' · No MEP') : '';
+    const practiceMep = gradedMep;
 
     if (nextState.mode === 'graded') {
       appendFeedEntry(nextState, {
         patient: true,
         kind: 'event',
-        meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA${taskLatency}${res.mode === 'taniguchi_hf' ? gradedMep : ''}`,
+        meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA${res.mode === 'taniguchi_hf' ? gradedMep : ''}`,
         text: observation,
         statusLabel: 'Observe & Call',
         statusKind: 'pending',
@@ -237,7 +221,7 @@ export function createPatientController({
         appendFeedEntry(nextState, {
           patient: true,
           kind: isMep ? 'mep' : 'deficit',
-          meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA${taskLatency}${practiceMep}${trialBadge}`,
+          meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA${practiceMep}${trialBadge}`,
           text: practiceObservation,
           statusLabel: isMep ? 'MEP +' : res.deficitType.replaceAll('_', ' '),
           statusKind: isMep ? 'mep' : 'deficit',
@@ -246,7 +230,7 @@ export function createPatientController({
         appendFeedEntry(nextState, {
           patient: true,
           kind: 'normal',
-          meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA${taskLatency}${practiceMep}`,
+          meta: `${modeTag} ${res.amplitudeMa.toFixed(1)} mA${practiceMep}`,
           text: practiceObservation,
           statusLabel: res.baselineError ? 'Baseline error' : resp.status === 'hesitation' ? 'Hesitation' : 'Normal',
           statusKind: resp.status === 'hesitation' ? 'hesitation' : 'normal',
@@ -296,9 +280,10 @@ export function createPatientController({
   }
 
   function syncActiveTaskOptions(state) {
+    const tasks = tasksForScenario(state.scenario);
     const allowedTasks = state.mode === 'practice' || state.selectedTaskIds.length === 0
-      ? DULIP_TASKS
-      : DULIP_TASKS.filter((t) => state.selectedTaskIds.includes(t.id));
+      ? tasks
+      : tasks.filter((t) => state.selectedTaskIds.includes(t.id));
     const sig = `${state.mode}:${allowedTasks.map((t) => t.id).join(',')}`;
     if (activeTaskSelect.dataset.sig !== sig) {
       activeTaskSelect.dataset.sig = sig;
@@ -341,16 +326,16 @@ export function createPatientController({
   }
 
   function tickPacing(dt) {
-    const prevPacing = pacingSec;
     pacingSec += dt;
+    const newCycle = pacingSec >= 4.0;
     motorBeatPhase += dt * (currentTrial?.cadenceBpm || 84) / 60;
-    if (pacingSec >= 4.0) {
-      pacingSec -= 4.0;
+    if (newCycle) {
+      pacingSec %= 4.0;
       if (!simAudio.isMuted()) simAudio.playPacingTick(true);
     }
     if (!pendingAdvance && currentTrial && !(trialFeedback?.trial === currentTrial && trialFeedback.invalid)
       && !['SEIZURE', 'RECOVERY'].includes(latestState?.simState)) {
-      liveSpeech.frame(currentTrial, pacingSec, pacingSec < prevPacing);
+      liveSpeech.frame(currentTrial, pacingSec, newCycle);
     }
     pacingBarFill.value = Math.min(100, (pacingSec / 4.0) * 100);
     pacingBarFill.setAttribute('aria-valuenow', String(Math.round(pacingBarFill.value)));
@@ -426,6 +411,8 @@ export function createPatientController({
       if (classifierFeedback) classifierFeedback.hidden = true;
       loadCurrentTrial(state);
     },
+    // Starting another stimulation without a call advances the held item.
+    getReadingIndex: () => currentTrialIndex + (pendingAdvance ? 1 : 0),
     getFeed: () => feedEntries,
     getLastClassifiedId: () => latestState?.lastStimulation?.classifiedDeficit ?? null,
   };

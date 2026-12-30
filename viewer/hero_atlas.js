@@ -1,4 +1,4 @@
-// Front-page explore and live DES mapping brain: real HCP S1200 cortex plus HCP1065 bundles.
+// Front-page explore and study selection brain: real HCP S1200 cortex plus HCP1065 bundles.
 // Page-scroll safe: plain wheel never zooms; Ctrl or Cmd plus wheel does. Educational draft only.
 import * as THREE from 'three';
 import CameraControls from 'camera-controls';
@@ -6,7 +6,6 @@ import {acceleratedRaycast, computeBoundsTree, disposeBoundsTree} from 'three-me
 import {ATLAS_VIEWS} from './atlas_data.js';
 import {buildTractSpatialIndex} from './sim/sim_spatial.js';
 import {loadCortexGeometries} from './sim/sim_viewport_cortex.js';
-import {createSurgicalProbes} from './sim/sim_probes.js';
 import {HERO_TRACT_IDS, probeHeroBrain} from './hero_map_probe.js';
 import {createHeroCortex, lightHeroStudio, loadInferiorContext, makePulse, buildHeroTractMeshes, styleHeroTracts} from './hero_atlas_layers.js';
 
@@ -33,7 +32,7 @@ export async function mountHeroAtlas(container, options = {}) {
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.domElement.setAttribute('aria-label', 'Interactive 3D brain: drag to orbit, click to explore, toggle Map It to stimulate');
+  renderer.domElement.setAttribute('aria-label', 'Interactive 3D brain: drag to orbit, click to explore, select a pathway to read published observations');
   renderer.domElement.tabIndex = 0;
   container.appendChild(renderer.domElement);
 
@@ -53,8 +52,6 @@ export async function mountHeroAtlas(container, options = {}) {
   const brain = new THREE.Group();
   const tractGroup = new THREE.Group();
   scene.add(brain, tractGroup);
-  const probes = createSurgicalProbes();
-  scene.add(probes.group);
   const pulse = makePulse();
   scene.add(pulse.group);
 
@@ -65,8 +62,6 @@ export async function mountHeroAtlas(container, options = {}) {
   let tractsJson = null;
   let tractsBinBuffer = null;
   let mode = 'explore';
-  let probeMode = 'bipolar';
-  let amplitudeMa = 3.5;
   let peel = 0;
   let peelTarget = 0;
   let highlighted = null;
@@ -79,9 +74,7 @@ export async function mountHeroAtlas(container, options = {}) {
   let frames = 0;
   let rafId = 0;
   let lastMs = 0;
-  let lastHover = 0;
   let down = null;
-  let hoverFrame = 0;
   let framedByUser = false;
 
   const dir = new THREE.Vector3(...ATLAS_VIEWS.oblique).normalize();
@@ -119,7 +112,6 @@ export async function mountHeroAtlas(container, options = {}) {
   controls.addEventListener('controlstart', () => {
     orbitPausedAt = performance.now();
     framedByUser = true;
-    probes.setVisible(false);
     emit({type: 'orbit-pause'});
   });
   controls.addEventListener('controlend', () => { orbitPausedAt = performance.now(); needsRender = true; });
@@ -197,9 +189,9 @@ export async function mountHeroAtlas(container, options = {}) {
 
   function runProbe(point3, preferTractId = null) {
     if (!spatialIndex) return null;
-    const result = probeHeroBrain(point3, {mode, amplitudeMa, probeMode, spatialIndex, preferTractId});
+    const result = probeHeroBrain(point3, {mode, spatialIndex, preferTractId});
     lastProbe = result;
-    if (mode === 'explore') highlightTract(result.hit ? result.tractId : null);
+    highlightTract(result.hit ? result.tractId : null);
     try { onProbeResult?.(result); } catch (error) { console.error(error); }
     return result;
   }
@@ -219,10 +211,7 @@ export async function mountHeroAtlas(container, options = {}) {
     const point3 = [hit.point.x, hit.point.y, hit.point.z];
     const result = runProbe(point3, hit.tractId);
     if (mode === 'map' && result) {
-      probes.setPose(point3, [hit.normal.x, hit.normal.y, hit.normal.z], camera.position);
-      probes.setActive(true, 'STIMULATING');
-      setTimeout(() => probes.setActive(false, 'IDLE'), 650);
-      firePulse(hit.point, hit.normal, result.positive);
+      firePulse(hit.point, hit.normal, result.hit);
     }
     emit({type: 'click', kind: hit.kind, mode});
   }
@@ -231,8 +220,7 @@ export async function mountHeroAtlas(container, options = {}) {
     const result = runProbe(point3, null);
     if (mode === 'map' && result) {
       const n = p.clone().sub(centre).normalize();
-      probes.setPose(point3, [n.x, n.y, n.z], camera.position);
-      firePulse(p, n, result.positive);
+      firePulse(p, n, result.hit);
     }
     return result;
   }
@@ -245,53 +233,25 @@ export async function mountHeroAtlas(container, options = {}) {
     down = null;
     if (moved <= 5 && quick) pointerClick(e);
   };
-  const onPointerMove = (e) => {
-    if (mode !== 'map' || e.buttons || e.pointerType === 'touch') return;
-    cancelAnimationFrame(hoverFrame);
-    hoverFrame = requestAnimationFrame(() => {
-      hoverFrame = 0;
-      const hit = pickAt(e.clientX, e.clientY);
-      if (hit) probes.setPose([hit.point.x, hit.point.y, hit.point.z], [hit.normal.x, hit.normal.y, hit.normal.z], camera.position);
-      else probes.setVisible(false);
-      lastHover = performance.now();
-      needsRender = true;
-    });
-  };
-  const onPointerLeave = () => { probes.setVisible(false); needsRender = true; };
   const el = renderer.domElement;
   el.addEventListener('pointerdown', onPointerDown);
   el.addEventListener('pointerup', onPointerUp);
-  el.addEventListener('pointermove', onPointerMove);
-  el.addEventListener('pointerleave', onPointerLeave);
 
   // ---- controller ------------------------------------------------------------------------------
   function setMode(next) {
     mode = next === 'map' ? 'map' : 'explore';
-    probes.setVisible(false);
-    if (mode === 'map') probes.setTool(probeMode);
     emit({type: 'mode', mode});
-    needsRender = true;
-  }
-  function setAmplitudeMa(ma) {
-    const v = Number(ma);
-    if (!Number.isFinite(v)) return;
-    amplitudeMa = clamp(v, 0.5, 15);
-    probes.setAmplitudeMa(amplitudeMa);
-  }
-  function setProbeMode(next) {
-    probeMode = next === 'monopolar' ? 'monopolar' : 'bipolar';
-    probes.setTool(probeMode);
     needsRender = true;
   }
   function resetCamera() { framedByUser = false; orbitPausedAt = performance.now(); frame(true); }
   function getDebugState() {
     return {
-      ready, mode, probeMode, amplitudeMa, peel: Math.round(peel * 1000) / 1000, peelTarget,
+      ready, mode, peel: Math.round(peel * 1000) / 1000, peelTarget,
       highlightedTract: highlighted, tractCount: tractMeshes.size, tractIds: [...tractMeshes.keys()],
       vertexCounts: cortexLayer?.shells.map(m => m.geometry.attributes.position.count) ?? [], spatialIndexReady: Boolean(spatialIndex),
       orbiting: mode === 'explore' && !reduced.matches && performance.now() - orbitPausedAt > ORBIT_RESUME_MS,
       cameraPos: camera.position.toArray().map((n) => Math.round(n * 10) / 10), frames,
-      lastProbe: lastProbe && {outcome: lastProbe.outcome, tractId: lastProbe.tractId, deficit: lastProbe.deficit ?? null, mode: lastProbe.mode},
+      lastProbe: lastProbe && {outcome: lastProbe.outcome, tractId: lastProbe.tractId, pmid: lastProbe.tract?.pmid ?? null, mode: lastProbe.mode},
     };
   }
 
@@ -321,7 +281,6 @@ export async function mountHeroAtlas(container, options = {}) {
       }
       animating = true;
     }
-    probes.update(now / 1000);
     const moved = controls.update(dt);
     if (moved || animating || needsRender) {
       renderer.render(scene, camera);
@@ -335,7 +294,6 @@ export async function mountHeroAtlas(container, options = {}) {
     if (disposed) return;
     disposed = true;
     cancelAnimationFrame(rafId);
-    cancelAnimationFrame(hoverFrame);
     rafId = 0;
     resizeObserver.disconnect();
     visibilityObserver?.disconnect();
@@ -343,14 +301,11 @@ export async function mountHeroAtlas(container, options = {}) {
     el.removeEventListener('wheel', onWheel);
     el.removeEventListener('pointerdown', onPointerDown);
     el.removeEventListener('pointerup', onPointerUp);
-    el.removeEventListener('pointermove', onPointerMove);
-    el.removeEventListener('pointerleave', onPointerLeave);
     for (const entry of tractMeshes.values()) { entry.mesh.geometry.disposeBoundsTree?.(); entry.mesh.geometry.dispose(); entry.material.dispose(); }
     tractMeshes.clear();
     cortexLayer?.dispose();
     inferiorContext?.dispose();
     shadow.dispose();
-    probes.dispose();
     pulse.group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
     controls.dispose();
     renderer.dispose();
@@ -358,7 +313,7 @@ export async function mountHeroAtlas(container, options = {}) {
   }
 
   const controller = {
-    setMode, setPeel, setAmplitudeMa, setProbeMode, highlightTract, resetCamera, probeAtWorldPoint,
+    setMode, setPeel, highlightTract, resetCamera, probeAtWorldPoint,
     getDebugState, getTractData: () => ({tractsJson, tractsBinBuffer}), dispose,
   };
 

@@ -54,6 +54,9 @@ export function buildTestingSheetData({
   const interrogated = [];
   const errorSignatures = [];
   const sourceById = new Map();
+  for (const task of [...mapTasks, ...monitorTasks]) {
+    for (const sid of TASK_BY_ID[task.id].sourceIds) sourceById.set(sid, TESTING_SOURCES[sid]);
+  }
 
   for (const p of list) {
     const badge = MODE_BY_ID[p.mode]?.badge ?? p.mode;
@@ -91,6 +94,15 @@ export function buildTestingSheetData({
     }
   }
 
+  // Numbers refer to the ordered bibliography, including on printed copies.
+  const sources = [...sourceById.values()];
+  const numbers = new Map(sources.map((src, index) => [src.id, index + 1]));
+  const protocolById = new Map(list.map(p => [p.id, p]));
+  for (const row of [...mapTasks, ...monitorTasks, ...blindSpots, ...untestable, ...errorSignatures]) {
+    const item = TASK_BY_ID[row.id] ?? protocolById.get(row.id);
+    row.citations = (item.sourceIds ?? []).map(id => numbers.get(id)).filter(Boolean);
+  }
+
   return {
     title: String(title || 'Intraoperative testing sheet'),
     subtitle: String(subtitle || ''),
@@ -105,6 +117,6 @@ export function buildTestingSheetData({
     interrogated,
     uncurated: [...new Set(unmatchedCutIds)],
     errorSignatures,
-    sources: [...sourceById.values()],
+    sources,
   };
 }

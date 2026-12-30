@@ -47,14 +47,14 @@ function choice(label, action, value, primary = false) {
   return btn;
 }
 
-const metrics = s => `dMEP ${s.mepPct}% · Speech ${s.speech} · ${s.calls} classified · ${s.tags} tagged · ${s.eor}% removed`;
+const metrics = s => `dMEP ${s.mepStatus} · Speech ${s.speech} · ${s.calls} classified · ${s.tags} tagged`;
 
 function monitoringReview(flow, sim) {
   const s = flow.observation;
   const activeSample = flow.samples.find(item => item.taskId === sim.activeTaskId);
-  $('orCaption').textContent = `Reference ${flow.reference}%  /  Current ${s.mepPct}% · ${s.mepStatus}`;
+  $('orCaption').textContent = `Compare the solid trace with the dashed reference`;
   const call = s.lastCall ? ` Last call was ${s.lastCall.replaceAll('_', ' ')}.` : '';
-  say('IOM', `${s.calls} classified · ${s.tags} tagged · ${s.eor}% removed.${call}`);
+  say('IOM', `${s.calls} classified · ${s.tags} tagged.${call}`);
   if (!flow.compared) {
     say(`Baseline · ${short(sim.activeTaskId)}`, activeSample?.response || 'No awake reference for this task.');
     say('Surgeon', 'Read back the motor amplitude against our reference.');
@@ -70,7 +70,7 @@ function monitoringReview(flow, sim) {
     choice('Speech changed', 'SPEECH', 'changed');
     return;
   }
-  say('Team readback', `Motor response at ${s.mepPct}% of reference. Continuous speech is ${s.speech}.`);
+  say('Team readback', `Motor response ${s.mepPct === flow.reference ? 'unchanged' : s.mepPct < flow.reference ? 'lower' : 'higher'}. Continuous speech is ${s.speech}.`);
   if (flow.phase === 'signout') {
     const label = element('label', 'What led you to stop?', $('orChoices'));
     label.htmlFor = 'orReason';
@@ -85,7 +85,7 @@ function monitoringReview(flow, sim) {
     choice('Confirm closure', 'CLOSE', null, true).disabled = !flow.reason;
   } else if (flow.phase === 'handoff') {
     if (gradedMappingBlock(sim)) {
-      say('Assistant', 'Graded cases require a recorded threshold and at least one confirmed or tagged site.');
+      say('Assistant', 'Blind cases require a recorded threshold and at least one confirmed or tagged site.');
       choice('Return to mapping', 'BACK', null, true);
     } else if (!s.calls || needsCall(sim)) {
       say('Neuropsychology', 'Return to the field and classify a cortical response before the handoff.');
@@ -100,7 +100,7 @@ function monitoringReview(flow, sim) {
   }
 }
 
-export function showExchange(flow, sim, formatClock, ready) {
+export function showExchange(flow, sim, ready) {
   const { phase } = flow;
   const [number, title] = steps[phase];
   const review = sim.stage !== 'PREOP_BATTERY';
@@ -111,8 +111,8 @@ export function showExchange(flow, sim, formatClock, ready) {
   $('orTraces').hidden = !(review || phase === 'reference');
   $('orBack').textContent = review ? 'Back to field' : 'Back to plan';
   $('orClock').textContent = review
-    ? `Rehearsal paused · ${formatClock(sim.awakeTimeRemainingSec)} remaining`
-    : 'Fictional case · Clock starts with mapping';
+    ? `Fictional case · Rehearsal paused`
+    : 'Fictional case · OR rehearsal';
   $('orLocation').textContent = `OR rehearsal · ${number ? 'Step ' + number + ' / 07' : 'Intraoperative'}`;
   $('orCase').textContent = caseInfo.title;
   $('orTitle').textContent = title;
@@ -151,7 +151,7 @@ export function showExchange(flow, sim, formatClock, ready) {
       choice('Record baseline', 'ACCEPT', null, true);
     }
   } else if (phase === 'reference') {
-    $('orCaption').textContent = `ECoG · dMEP reference ${flow.reference}%`;
+    $('orCaption').textContent = `ECoG · dMEP reference`;
     say('Neuropsychology', `Unstimulated samples recorded for ${flow.samples.map(s => short(s.taskId)).join(', ')}.`);
     say('IOM', 'Here is our starting strip. We’ll compare later motor responses with this trace.');
     say('Surgeon', `Start on ${short(flow.taskIds[0])}. Call out any change in the patient or the recording.`);
@@ -159,7 +159,7 @@ export function showExchange(flow, sim, formatClock, ready) {
   }
 }
 
-export function showTeamRecord(flow, formatClock) {
+export function showTeamRecord(flow) {
   $('orRecord')?.remove();
   if (flow.phase !== 'debrief') return;
   const record = document.createElement('section');
@@ -167,7 +167,7 @@ export function showTeamRecord(flow, formatClock) {
   $('debriefReplayBar').after(record);
   element('h3', 'OR rehearsal · Team record', record).className = 'sim-subhead';
   const stopped = flow.expired ? 'Awake window expired before sign-out.' : `Reason for stopping · ${flow.reason}.`;
-  element('p', `${stopped} Initial dMEP ${flow.reference}%.`, record);
+  element('p', `${stopped}`, record);
   const details = element('details', '', record);
   const count = (items, name) => `${items.length} ${name}${items.length === 1 ? '' : 's'}`;
   element('summary', `${count(flow.samples, 'baseline task')} · ${count(flow.notes, 'team readback')}`, details);
@@ -175,6 +175,6 @@ export function showTeamRecord(flow, formatClock) {
     element('p', `${short(item.taskId)} · Attempt ${item.attempts} · ${item.response}`, details);
   }
   for (const note of flow.notes) {
-    element('p', `+${formatClock(note.timeSec)} · ${steps[note.phase][1]} · ${metrics(note)}`, details);
+    element('p', `${steps[note.phase][1]} · ${metrics(note)}`, details);
   }
 }

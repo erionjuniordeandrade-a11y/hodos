@@ -53,17 +53,17 @@ try {
     const link = page.getByRole('link', {name: /Continue lesson 02.*tractogram is incomplete/i});
     assert.equal(await link.getAttribute('href'), './atlas?lesson=sampling-support&step=1&phase=compare');
     await fits(page, '#open');
-    assert(await page.locator('.hero-copy').getByText(/tractogram is incomplete/i).isVisible(), 'show the lesson title on touch screens');
+    assert(await page.locator('.act-hero #resumeTitle').getByText(/tractogram is incomplete/i).isVisible(), 'show the lesson title on touch screens');
     await link.click();
     await page.locator('#lessonPanel[data-step="1"][data-phase="compare"]').waitFor();
   });
   for (const width of [320, 390, 400, 420, 960, 961]) {
-    await check('/tracts', width, page => fits(page, '.tract-masthead > *, .tract-stats > div'));
+    await check('/tracts', width, page => fits(page, '.tract-masthead > *, .tract-cat-nav > a'));
   }
   await check('/tracts/ifof', 768, async page => {
-    const stacked = await page.locator('.tract-rail').evaluate(rail =>
-      rail.nextElementSibling.getBoundingClientRect().top >= rail.getBoundingClientRect().bottom);
-    assert(stacked, 'the tract sheet must stack below the rail on tablets');
+    const stacked = await page.locator('.tract-content > .tract-section > h2').first().evaluate(head =>
+      head.nextElementSibling.getBoundingClientRect().top >= head.getBoundingClientRect().bottom);
+    assert(stacked, 'the tract sheet must stack below its heading on tablets');
   });
   await check('/connections', 320, page => fits(page, '.fact-rel .node-link'));
   for (const width of [320, 861, 1024]) await check('/labs/awake-sim', width, async page => {

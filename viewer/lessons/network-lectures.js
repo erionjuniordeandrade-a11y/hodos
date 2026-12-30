@@ -3,6 +3,7 @@
  */
 const source=(id,title,pmid,evidenceClass,scope)=>({id,title,url:`https://pubmed.ncbi.nlm.nih.gov/${pmid}/`,evidenceClass,scope});
 export const NETWORK_SOURCES={
+  N16:source('N16','Roux et al., 2011 · stimulation mapping of spatial neglect','22067336','functional_measurement','Right-hemisphere stimulation produced both leftward and rightward bisection shifts. The direction could differ between sites in the same participant.'),
   N1:source('N1','Yeo et al., 2011 · intrinsic cortical network organization','21653723','atlas','Resting-state fMRI in 1,000 adults. Source of the installed seven-network cortical partition; no individual task activation or subcortical network map is supplied.'),
   N2:source('N2','Corbetta et al., 2000 · voluntary orienting and target detection','10700263','functional_measurement','Event-related fMRI distinguished preparatory intraparietal activity from right temporoparietal target responses. Functional task regions are not identical to HCP parcel boundaries.'),
   N3:source('N3','Thiebaut de Schotten et al., 2011 · lateralized visuospatial attention network','21926985','association','Human tractography and visuospatial task associations. Hemispheric asymmetry in that sample does not make attention exclusively right-sided or identify an individual surgical boundary.'),
@@ -78,18 +79,18 @@ const attention=lecture('attention-networks','Attention networks · orienting, r
   },
   {
     title:'Read a spatial bias as a measured behaviour',
-    text:'A rightward error on line bisection is an observation about spatial judgement. Its direction and task conditions matter more than calling the result simply abnormal.',
+    text:'Line bisection can shift in either direction. Roux and colleagues observed rightward and leftward errors during right-hemisphere stimulation, sometimes at different sites in the same person.',
     observe:'Compare right PF/PFm and TPOJ1 around the supramarginal and temporoparietal region, then follow the parietal-frontal samples. These are orientation pointers, not registered stimulation sites.',
-    anatomy:['The cited study reported shifts with right inferior-parietal and caudal superior-temporal stimulation, with larger shifts at a subcortical site. These anatomical territories are broader than the selected HCP parcels.','The paper’s historical tract terminology is not used to certify any one modern atlas SLF branch as the stimulated pathway.'],
+    anatomy:['Thiebaut de Schotten and colleagues reported rightward shifts with right inferior-parietal and caudal superior-temporal stimulation, with larger shifts at a subcortical site. These anatomical territories are broader than the selected HCP parcels.','The paper’s historical tract terminology is not used to certify any one modern atlas SLF branch as the stimulated pathway.'],
     surgical:'Task-specific spatial observations can contribute to a mapping discussion. Distinguish them from a visual-field defect or an isolated motor limitation; the atlas does not supply the individual examination or a mapping protocol.',
     question:'What must accompany the statement “stimulation disturbed spatial awareness” for another surgeon to interpret it?',
     answer:'The task, direction and reproducibility of the error, stimulation conditions and localized site. A rightward bisection shift is more informative than “the test failed”; it still does not by itself establish the complete syndrome or a universal tract boundary.',
-    sources:['N14','N4'],evidenceClass:'functional_measurement',scene:{side:'R',regions:cortex(148,149,139),bundles:['SLF2'],ghost:['SLF3'],surface:.2,camera:{view:'right',tweenMs:650}},
+    sources:['N14','N4','N16'],evidenceClass:'functional_measurement',scene:{side:'R',regions:cortex(148,149,139),bundles:['SLF2'],ghost:['SLF3'],surface:.2,camera:{view:'right',tweenMs:650}},
     targets:[parcel(148,'PF · supramarginal'),parcel(149,'PFm · parietal transition'),parcel(139,'TPOJ1 · temporoparietal'),tract('SLF2','SLF II')],
   },
   {
     title:'Present a right frontoparietal case as a network problem',
-    text:'Teaching vignette: after a right frontoparietal procedure, a person repeatedly omits items on the left during visual search despite useful strength in the left hand. Build the account from the behaviour outward.',
+    text:'Fictional example — after a right frontoparietal procedure, a person repeatedly omits items on the left during visual search despite useful strength in the left hand. Build the account from the behaviour outward.',
     observe:'Relate the intraparietal and frontal eye-field references to SLF II. Then identify what individual evidence would distinguish a local cortical lesion from a disconnection or wider network disturbance.',
     anatomy:['Useful hand strength does not describe spatial selection or awareness.','Stroke connectivity observations show that dysfunction can extend beyond the structural lesion; their outcomes cannot be transferred directly to a tumour resection.'],
     surgical:'A resident presentation should specify the spatial bias, relevant sensory/motor findings, time course and lesion anatomy. Network reasoning adds a mechanism to investigate without replacing those observations.',
@@ -123,8 +124,8 @@ const language=lecture('language-networks','Language networks · dorsal, ventral
     anatomy:['Saur’s repetition task and tractography motivated a dorsal temporofrontal route through arcuate/superior-longitudinal territory.','A functional stream is an explanatory grouping. AF and SLF III remain separate atlas objects rather than two names for one rendered bundle.'],
     surgical:'For a perisylvian or deep frontal lesion, distinguish phonological sequencing and repetition findings from impaired comprehension or a primary speech-motor limitation.',
     question:'Repetition is disproportionately impaired while understanding a simple instruction is relatively preserved. Which pathway question does that pattern raise?',
-    answer:'It raises a question about dorsal speech-sound and articulatory integration. Characterize the errors and compare auditory, language and motor-speech performance; the dissociation does not prove that one named fascicle is injured.',
-    sources:['N5','D2'],evidenceClass:'functional_measurement',scene:languageScene({regions:cortex(129,74),bundles:['AF'],ghost:['SLF3']}),
+    answer:'With fluent output, poor repetition and relatively preserved comprehension suggest a conduction aphasia profile. Examine phonological errors and motor speech, then consider dorsal auditory–articulatory connections. The syndrome does not identify one fascicle.',
+    sources:['N5','D2','R21'],evidenceClass:'functional_measurement',scene:languageScene({regions:cortex(129,74),bundles:['AF'],ghost:['SLF3']}),
     targets:[tract('AF','Arcuate fasciculus'),tract('SLF3','SLF III'),parcel(129,'STSdp · posterior superior temporal'),parcel(74,'44 · inferior frontal')],
   },
   {
@@ -175,13 +176,13 @@ const language=lecture('language-networks','Language networks · dorsal, ventral
   },
   {
     title:'Build a task-by-pathway case explanation',
-    text:'Teaching vignette: after a dominant frontotemporal procedure, speech remains fluent but contains meaning-related substitutions, with repetition better preserved than comprehension. State the pattern before selecting a tract.',
+    text:'Fictional example — after a dominant frontotemporal procedure, speech remains fluent but contains meaning-related substitutions, with repetition better preserved than comprehension. State the pattern before selecting a tract.',
     observe:'Compare IFOF/EMC with AF and FAT. Use their different courses to formulate a ventral-network hypothesis and one alternative explanation requiring further assessment.',
     anatomy:['A task profile can favour one pathway question while leaving several cortical and subcortical mechanisms possible.','A structural lesion, altered network physiology and task-performance confounds are not interchangeable explanations.'],
     surgical:'The presentation should connect the error type, task dissociation and actual operative/postoperative anatomy. This atlas supplies the comparison of routes, not the lesion or its mechanism.',
     question:'Meaning-related substitutions occur while repetition is relatively preserved. Which observations would strengthen or weaken a ventral-pathway explanation?',
-    answer:'Check baseline performance, picture recognition, comprehension and reproducibility of the error. Relate the pattern to the individual lesion and the task actually performed. A reproducible dissociation may strengthen a ventral-processing hypothesis; impaired visual recognition or inconsistent performance changes the question. Neither a semantic error nor the atlas image uniquely identifies IFOF injury.',
-    sources:['N5','N6','R7'],evidenceClass:'schematic',scene:languageScene({regions:cortex(75,129),bundles:['IFOF','EMC'],ghost:['AF','FAT'],surface:.12}),
+    answer:'Fluent speech, impaired comprehension and relatively spared repetition fit a transcortical sensory aphasia profile. Compare picture recognition, comprehension and reproducibility with baseline. Consistent semantic substitutions support a ventral processing hypothesis, while visual recognition errors suggest an alternative.',
+    sources:['N5','N6','R7','R21'],evidenceClass:'schematic',scene:languageScene({regions:cortex(75,129),bundles:['IFOF','EMC'],ghost:['AF','FAT'],surface:.12}),
     targets:[tract('IFOF','IFOF'),tract('EMC','Extreme capsule'),tract('AF','Arcuate'),tract('FAT','Frontal aslant')],
   },
 ]);
@@ -245,7 +246,7 @@ const dmn=lecture('default-mode-network','Default mode network · hubs, subsyste
   },
   {
     title:'Present a posterior medial case with a testable cognitive question',
-    text:'Teaching vignette: after a posterior medial procedure, conversation and limb strength seem preserved, but the person reports a new difficulty reconstructing familiar events. Build an account that goes beyond a normal motor examination.',
+    text:'Fictional example — after a posterior medial procedure, conversation and limb strength seem preserved, but the person reports a new difficulty reconstructing familiar events. Build an account that goes beyond a normal motor examination.',
     observe:'Relate posterior medial 31pv to the cingulum and hippocampal reference. Identify the local cortical, connection and broader cognitive questions that require individual evidence.',
     anatomy:['The posterior medial region participates in distributed cognitive relationships, including memory-related systems.','Preserved motor performance and a subjective cognitive complaint are different observations; neither defines the structural mechanism of the other.'],
     surgical:'Characterize the complaint against baseline and formal cognitive findings, then relate it to the actual lesion and connected anatomy. The atlas provides a hypothesis to examine, not a DMN-specific postoperative diagnosis.',
@@ -317,7 +318,7 @@ const salience=lecture('salience-network','Salience network · insula, cingulate
   },
   {
     title:'Present a behavioural change before naming its network',
-    text:'Teaching vignette: after a right frontoinsular procedure, a person struggles to redirect behaviour when a relevant event occurs. The report says “salience network damaged,” but gives no task description.',
+    text:'Fictional example — after a right frontoinsular procedure, a person struggles to redirect behaviour when a relevant event occurs. The report says “salience network damaged,” but gives no task description.',
     observe:'Use the insular and cingulate references to propose one network question. Then name the observations needed to distinguish reorienting, sustained control, arousal and language-related task failure.',
     anatomy:['Anterior insular anatomy overlaps several functional accounts, so a region name does not uniquely identify a cognitive mechanism.','A task can fail because its relevant information was not detected, its rule was not maintained, or the required response was not produced.'],
     surgical:'A useful presentation records what changed, the conditions revealing it, its time course and the individual structural findings. Preserve alternative local and network explanations until the evidence discriminates them.',

@@ -1,7 +1,6 @@
-// Stage 4 Post-Case Debrief Overlay UI module: 3D Timeline Replay Scrubber,
-// 4+1 Scorecard (with Diagnostic Accuracy), False Negatives, HCP1065 Tract Integrity Audit,
-// Timeline Audit, JSON Telemetry Export, and Print / Save Audit PDF.
-
+// Learner-facing debrief and printable practice record.
+import { appendEvidence, notice } from './sim_evidence.js';
+import { practiceSummary, describeEvent } from './sim_practice_record.js';
 import { buildReplayFrames, exportSessionLog } from './sim_fsm.js';
 import { DEFICIT_OPTION_BY_ID } from './sim_ui_classifier.js';
 
@@ -19,16 +18,16 @@ export function createDebriefController({
   if (debriefOverlay && !debriefOverlay.firstElementChild) {
     debriefOverlay.innerHTML =
       '<div class="sim-debrief-panel">' +
-      '<header class="sim-debrief-head"><div><p class="sim-kicker">Post-case debrief · HCP1065</p><h2 id="debriefTitle">Resection &amp; Mapping Audit</h2></div><div class="sim-debrief-head-actions"><button type="button" id="toggleDebriefCompact" class="sim-btn-ghost" aria-pressed="false">Inspect 3D X-Ray</button></div></header>' +
+      '<header class="sim-debrief-head"><div><p class="sim-kicker">Fictional practice case · HCP1065</p><h2 id="debriefTitle">Mapping review</h2></div><div class="sim-debrief-head-actions"><button type="button" id="toggleDebriefCompact" class="sim-btn-ghost" aria-pressed="false">Inspect 3D X-Ray</button></div></header>' +
       '<div id="debriefBody" class="sim-debrief-body">' +
       '<p class="sim-print-watermark">Hodos Awake Mapping Simulator · Educational draft, not a clinical tool · Group HCP1065 reference (not patient navigation)</p>' +
       '<div id="debriefReplayBar" class="sim-replay-bar" aria-label="3D debrief timeline replay"><div class="sim-replay-controls"><button type="button" id="debriefPlayBtn" class="sim-btn-tiny" aria-pressed="false">Play Replay</button><input id="debriefScrubber" type="range" min="0" max="0" step="1" value="0" aria-label="Scrub 3D timeline replay"><output id="debriefReplayStep" class="hud-mono sim-replay-step">0 / 0</output></div><p id="debriefReplayCaption" class="sim-replay-caption">Scrub or press Play to step through 3D stimulation, resection, and ECoG events.</p></div>' +
-      '<div class="sim-debrief-hero"><div class="sim-composite-score"><span class="hud-label">Composite Score</span><output id="debriefComposite" class="hud-mono sim-composite-val">0</output><span class="hud-sub">/ 100</span></div><p id="debriefSummary" class="sim-debrief-summary"></p></div>' +
+      '<p id="debriefScope" class="sim-help"></p><p id="debriefSummary" class="sim-debrief-summary"></p><div id="debriefEvidence"></div>' +
       '<p id="debriefFinalResponse" class="sim-feed-text" hidden></p>' +
-      '<div id="debriefScorecard" class="sim-score-grid" aria-label="Clinical scorecard"></div>' +
+      '<div id="debriefScorecard" class="sim-score-grid" aria-label="Practice observations"></div>' +
       '<div id="debriefDiagnosticScore" class="sim-diag-card" hidden></div>' +
-      '<div id="debriefFalseNegatives" class="sim-fn-box" hidden><h3 class="sim-subhead">False-Negative Mapping Calls</h3><p class="sim-help">The selected task or mode could miss a response at a simulated cortical site or tract.</p><ul id="debriefFnList" class="sim-fn-list"></ul></div>' +
-      '<div class="sim-debrief-section"><h3 class="sim-subhead">HCP1065 Tract Integrity (X-Ray Ground Truth)</h3><ul id="debriefTracts" class="sim-tract-audit-list"></ul></div>' +
+      '<div id="debriefFalseNegatives" class="sim-fn-box" hidden><h3 class="sim-subhead">Unobserved scripted responses</h3><p class="sim-help">The selected task or mode could miss a response at a simulated cortical site or tract.</p><ul id="debriefFnList" class="sim-fn-list"></ul></div>' +
+      '<div class="sim-debrief-section"><h3 class="sim-subhead">HCP1065 streamline overlap</h3><p class="sim-help">Contact describes sampled atlas streamlines touched by the virtual aspirator. Neither contact nor its absence establishes function.</p><ul id="debriefTracts" class="sim-tract-audit-list"></ul></div>' +
       '<details class="sim-debrief-details" open><summary>Session Timeline Audit (<span id="debriefEventCount">0</span> events)</summary><ol id="debriefTimeline" class="sim-timeline-list"></ol></details>' +
       '<footer class="sim-debrief-actions"><button type="button" id="exportJsonBtn" class="sim-btn-primary">Export Session JSON</button><button type="button" id="printAuditBtn" class="sim-btn-secondary">Print / Save Audit PDF</button><button type="button" id="retryCaseBtn" class="sim-btn-secondary">Retry Case</button><button type="button" id="nextCaseBtn" class="sim-btn-secondary">Next Case</button></footer>' +
       '</div></div>';
@@ -41,7 +40,7 @@ export function createDebriefController({
   const debriefScrubber = $('debriefScrubber');
   const debriefReplayStep = $('debriefReplayStep');
   const debriefReplayCaption = $('debriefReplayCaption');
-  const debriefComposite = $('debriefComposite');
+  $('debriefScope').textContent = notice;
   const debriefSummary = $('debriefSummary');
   const debriefScorecard = $('debriefScorecard');
   const debriefDiagnosticScore = $('debriefDiagnosticScore');
@@ -90,7 +89,7 @@ export function createDebriefController({
     else if (f.isAd) flags.push('AD');
     if (f.isFalseNegative) flags.push('FALSE NEGATIVE');
     const flagStr = flags.length ? ` [${flags.join(' · ')}]` : '';
-    debriefReplayCaption.textContent = `[+${Math.round(f.timeSec)}s · ${f.stage}] ${f.summary}${flagStr}`;
+    debriefReplayCaption.textContent = describeEvent(getState().timeline[activeIdx]) + flagStr;
   }
 
   function scrubReplay(index) {
@@ -149,113 +148,72 @@ export function createDebriefController({
     debriefOverlay.hidden = !inDebrief;
     if (!inDebrief) return;
 
-    const d = state.debrief;
-    debriefTitle.textContent = `${state.scenario.title} · Grade\u00a0${d.grade}`;
-    debriefComposite.textContent = String(d.overall);
-    debriefSummary.textContent = (d.summaryBullets || []).join(' ');
-
+    debriefTitle.textContent = state.scenario.title + ' · Review';
+    debriefSummary.textContent = practiceSummary(state);
+    const evidence = $('debriefEvidence');
+    if(evidence.dataset.case !== state.scenario.id) {
+      evidence.dataset.case = state.scenario.id;
+      appendEvidence(evidence,state.scenario.id);
+    }
     renderReplayBar();
 
-    const complications = d.complicationManagement.breakdown;
-    const { bleedsTriggered, bleedsControlled, perforatorCauterized } = complications;
-    const hemostasis = bleedsTriggered > 0
-      ? ` · Bleeds ${bleedsControlled}/${bleedsTriggered} controlled · Deep perforator cautery ${perforatorCauterized}`
-      : '';
     const dimensions = [
-      {
-        name: 'Onco-Functional Balance',
-        score: d.oncoFunctionalBalance.score,
-        detail: `EoR ${d.oncoFunctionalBalance.breakdown.eorPercent}% (${d.oncoFunctionalBalance.breakdown.resectedVoxels}/${d.oncoFunctionalBalance.breakdown.totalVoxels} voxels) · ${d.oncoFunctionalBalance.breakdown.criticalBreaches.length} critical tract breach${d.oncoFunctionalBalance.breakdown.criticalBreaches.length === 1 ? '' : 'es'}`,
-      },
-      {
-        name: 'Mapping Efficiency',
-        score: d.mappingEfficiency.score,
-        detail: `${d.mappingEfficiency.breakdown.confirmedSites} confirmed site${d.mappingEfficiency.breakdown.confirmedSites === 1 ? '' : 's'} · ${d.mappingEfficiency.breakdown.tagsPlaced} tag${d.mappingEfficiency.breakdown.tagsPlaced === 1 ? '' : 's'} · ${d.mappingEfficiency.breakdown.totalStimulations} total stims`,
-      },
-      {
-        name: 'Task Appropriateness',
-        score: d.taskAppropriateness.score,
-        detail: `Battery coverage ${d.taskAppropriateness.breakdown.batteryCoveragePct}% · ${d.taskAppropriateness.breakdown.falseNegativeCount} false negative${d.taskAppropriateness.breakdown.falseNegativeCount === 1 ? '' : 's'}`,
-      },
-      {
-        name: 'Complication Management',
-        score: d.complicationManagement.score,
-        detail: `${d.complicationManagement.breakdown.afterdischargeCount} AD${d.complicationManagement.breakdown.afterdischargeCount === 1 ? '' : 's'} · ${d.complicationManagement.breakdown.irrigationCount} irrigation${d.complicationManagement.breakdown.irrigationCount === 1 ? '' : 's'} · ${d.complicationManagement.breakdown.seizureCount} seizure${d.complicationManagement.breakdown.seizureCount === 1 ? '' : 's'}${hemostasis}`,
-      },
+      ['Exploration', state.resectedVoxelIds.length ? 'You used the aspirator. Inspect the highlighted streamlines.' : 'Mapping only. No aspiration recorded.'],
+      ['Mapping', state.stimHistory.length+' trials · '+state.tags.length+' tags'],
+      ['Tasks', state.selectedTaskIds.map(id=>id.replaceAll('_',' ')).join(', ') || 'No task selected'],
+      ['Monitoring', state.complications.afterdischarges.length+' afterdischarges · '+state.complications.seizures.length+' seizures in this exercise'],
     ];
-
     debriefScorecard.replaceChildren();
-    for (const dim of dimensions) {
-      const card = document.createElement('div');
-      card.className = 'sim-score-card';
-      const head = document.createElement('div');
-      head.className = 'sim-score-head';
-      const name = document.createElement('span');
-      name.className = 'sim-score-name';
-      name.textContent = dim.name;
-      const num = document.createElement('span');
-      num.className = 'sim-score-num';
-      num.textContent = `${dim.score}/100`;
-      num.dataset.tier = dim.score >= 80 ? 'good' : dim.score >= 60 ? 'warn' : 'bad';
-      head.append(name, num);
-      const detail = document.createElement('p');
-      detail.className = 'sim-score-detail';
-      detail.textContent = dim.detail;
-      card.append(head, detail);
-      debriefScorecard.appendChild(card);
+    for(const [name,text] of dimensions) {
+      const card=document.createElement('div');
+      card.className='sim-score-card';
+      const head=document.createElement('div');
+      head.className='sim-score-head';
+      const label=document.createElement('span');
+      label.className='sim-score-name';
+      label.textContent=name;
+      head.append(label);
+      const detail=document.createElement('p');
+      detail.className='sim-score-detail';
+      detail.textContent=text;
+      card.append(head,detail);
+      debriefScorecard.append(card);
     }
-
-    const diag = d.diagnosticAccuracy || { score: 100, correct: 0, total: 0, mistakes: [] };
-    debriefDiagnosticScore.hidden = false;
-    debriefDiagnosticScore.replaceChildren();
-    const diagHead = document.createElement('div');
-    diagHead.className = 'sim-score-head';
-    const diagName = document.createElement('span');
-    diagName.className = 'sim-score-name';
-    diagName.textContent = 'Diagnostic Accuracy ("Call the Deficit")';
-    const diagNum = document.createElement('span');
-    diagNum.className = 'sim-score-num';
-    diagNum.textContent = diag.total > 0 ? `${diag.score}/100` : 'N/A';
-    diagNum.dataset.tier = diag.total === 0 ? 'warn' : diag.score >= 80 ? 'good' : diag.score >= 60 ? 'warn' : 'bad';
-    diagHead.append(diagName, diagNum);
-    const diagDetail = document.createElement('p');
-    diagDetail.className = 'sim-score-detail';
-    diagDetail.textContent = diag.total > 0
-      ? `${diag.correct} of ${diag.total} blind bedside deficit classifications matched ground truth.`
-      : 'No bedside deficit classifications were logged during mapping.';
-    debriefDiagnosticScore.append(diagHead, diagDetail);
-    if (diag.mistakes?.length > 0) {
-      const ul = document.createElement('ul');
-      ul.className = 'sim-diag-mistakes';
-      for (const m of diag.mistakes) {
-        const li = document.createElement('li');
-        const expLbl = DEFICIT_OPTION_BY_ID[m.expected]?.label ?? m.expected;
-        const callLbl = DEFICIT_OPTION_BY_ID[m.called]?.label ?? m.called;
-        li.textContent = `[+${Math.round(m.timeSec)}s] Called "${callLbl}" — ground truth: "${expLbl}"${m.tractId ? ` (${m.tractId})` : ''}.`;
-        ul.appendChild(li);
-      }
-      debriefDiagnosticScore.appendChild(ul);
+    debriefDiagnosticScore.hidden=false;
+    const header=document.createElement('div');
+    header.className='sim-score-head';
+    const title=document.createElement('span');
+    title.textContent='Your calls and the scripted responses';
+    header.append(title);
+    debriefDiagnosticScore.replaceChildren(header);
+    const list=document.createElement('ul');
+    list.className='sim-diag-mistakes';
+    for(const c of state.classifications) {
+      const li=document.createElement('li');
+      const trial=state.stimHistory[c.stimIndex];
+      const response=trial?.baselineError ? 'baseline error' : DEFICIT_OPTION_BY_ID[c.trueDeficit]?.label ?? c.trueDeficit;
+      li.textContent=(trial?.activeTaskId || 'No task').replaceAll('_',' ')+' · You called “'+
+        (DEFICIT_OPTION_BY_ID[c.classifiedDeficit]?.label ?? c.classifiedDeficit)+'”. Scripted response — '+response+'.';
+      list.append(li);
     }
-
-    const fns = d.taskAppropriateness.breakdown.falseNegatives || [];
-    debriefFalseNegatives.hidden = fns.length === 0;
+    debriefDiagnosticScore.append(list.childElementCount ? list : 'No calls recorded.');
+    debriefFalseNegatives.hidden=!state.falseNegatives.length;
     debriefFnList.replaceChildren();
-    for (const fn of fns) {
-      const li = document.createElement('li');
-      li.textContent = fn.clinicalNote ?? fn.reason;
-      debriefFnList.appendChild(li);
+    for(const fn of state.falseNegatives) {
+      const li=document.createElement('li');
+      const tasks=(fn.validTasks||[]).map(id=>id.replaceAll('_',' '));
+      li.textContent='The selected task or mode did not elicit a scripted response.'+
+        (tasks.length ? ' Compare with '+tasks.join(' or ')+'.' : '');
+      debriefFnList.append(li);
     }
 
     debriefTracts.replaceChildren();
     const thresholds = state.scenario.tract_thresholds || {};
-    const rawDmg = d.oncoFunctionalBalance.breakdown.tractDamage || {};
-    const dmgById = Array.isArray(rawDmg)
-      ? new Map(rawDmg.map((t) => [t.tractId, t]))
-      : new Map(Object.entries(rawDmg));
-    for (const [tractId, cfg] of Object.entries(thresholds)) {
-      const entry = dmgById.get(tractId);
-      const pct = entry ? entry.percent : 0;
-      const status = pct >= 20 ? 'transected' : pct > 5 ? 'risk' : 'preserved';
+    const ids = new Set([...Object.keys(thresholds),...Object.keys(state.tractDamage || {})]);
+    for (const tractId of ids) {
+      const cfg=thresholds[tractId] ?? state.tractDamage[tractId];
+      const contact=(state.tractDamage?.[tractId]?.fraction || 0)>0;
+      const status = contact ? 'risk' : 'clear';
       const row = document.createElement('li');
       row.className = 'sim-tract-audit-row';
       const left = document.createElement('span');
@@ -263,11 +221,7 @@ export function createDebriefController({
       const right = document.createElement('span');
       right.className = 'sim-tract-status';
       right.dataset.status = status;
-      right.textContent = status === 'transected'
-        ? `Transected ${pct}%`
-        : status === 'risk'
-          ? `Margin ${pct}%`
-          : `Preserved (${pct}%)`;
+      right.textContent = contact ? 'Recorded overlap' : 'No recorded overlap';
       row.append(left, right);
       debriefTracts.appendChild(row);
     }
@@ -276,7 +230,7 @@ export function createDebriefController({
     debriefTimeline.replaceChildren();
     for (const ev of state.timeline) {
       const li = document.createElement('li');
-      li.textContent = `[+${Math.round(ev.timeSec)}s · ${ev.stage}] ${ev.summary}`;
+      li.textContent = describeEvent(ev);
       debriefTimeline.appendChild(li);
     }
   }
@@ -340,9 +294,21 @@ export function createDebriefController({
     a.click();
     a.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    announce('Exported session JSON telemetry log.');
+    announce('Exported fictional practice record.');
   });
 
+  // Native Print (including keyboard shortcuts) snapshots collapsed details.
+  // Restore the reader's previous state once the dialog has closed.
+  let expandedForPrint = null;
+  window.addEventListener('beforeprint', () => {
+    if (debriefOverlay.hidden || expandedForPrint) return;
+    expandedForPrint = debriefOverlay.querySelector('details.sim-evidence:not([open])');
+    if (expandedForPrint) expandedForPrint.open = true;
+  });
+  window.addEventListener('afterprint', () => {
+    if (expandedForPrint) expandedForPrint.open = false;
+    expandedForPrint = null;
+  });
   printAuditBtn.addEventListener('click', () => window.print());
   retryCaseBtn.addEventListener('click', onRetryCase);
   nextCaseBtn.addEventListener('click', onNextCase);

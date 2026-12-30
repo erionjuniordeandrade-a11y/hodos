@@ -99,6 +99,12 @@ test('buildTestingSheetData builds deduplicated 3-column sheet with watermark an
   assert.deepEqual(sheet.untestable.map(u => u.id), ['fornix-bilateral']);
   assert.deepEqual(sheet.uncurated, ['EMC_L']);
   assert(sheet.sources.length >= 3 && sheet.sources.every(s => s.url));
+  for (const row of [...sheet.mapTasks, ...sheet.monitorTasks, ...sheet.blindSpots, ...sheet.untestable, ...sheet.errorSignatures]) {
+    assert(row.citations.length > 0);
+    assert(row.citations.every(number => sheet.sources[number - 1]?.url));
+  }
+  const naming = sheet.mapTasks.find(t => t.id === 'dulip-object-naming');
+  assert(naming.citations.some(number => sheet.sources[number - 1].id === 'lubrano2014'));
   const keys = Object.keys(sheet);
   for (const phi of ['patient', 'mrn', 'dob', 'age', 'surgeon', 'hospital', 'date']) {
     assert(!keys.includes(phi), `Unexpected PHI field ${phi}`);

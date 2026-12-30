@@ -63,3 +63,33 @@ test('every case carries a fictional lesion marker that resolves inside the inst
  // Lessons never place a marker; a step that says nothing leaves any marker alone.
  assert.equal(resolveScene({scene:DEFAULT_SCENE},'L').lesion,null);
 });
+test('prior answers stay attributed to their original wording and cannot bypass a revised decision',()=>{
+ const storage=memory(),id='insular';
+ storage.setItem(CASE_KEY,JSON.stringify({version:'2026-09-12.1',records:{[id]:{
+   stages:7,stage:6,maxStage:6,response:'Keep my draft',decision:{optionId:'unresolved-request',at:'2026-09-25'}
+ }}}));
+ const store=createCaseStore(storage);
+ const old=store.get(id);
+ assert.equal(old.response,'Keep my draft');
+ assert.equal(old.decision,null);
+ assert.equal(old.previousDecision.optionId,'unresolved-request');
+ assert.equal(old.stage,4);
+ store.move(id,6,{reach:true});assert.equal(store.get(id).stage,4);
+ store.move(id,'review');assert.equal(store.get(id).reviewOnly,true);
+ store.move(id,4);store.decide(id,'gap-is-margin');store.move(id,5,{reach:true});
+ const restored=createCaseStore(storage).get(id);
+ assert.equal(restored.stage,5);assert.equal(restored.response,'Keep my draft');
+ assert.equal(restored.decision.optionId,'gap-is-margin');
+ assert.equal(restored.previousDecision.optionId,'unresolved-request');
+});
+
+test('case conference separates fictional observations from sourced discussion',()=>{
+ for(const c of CASES){
+  const clinical=[c.vignette,...c.known,c.finding.text,c.decision.question].join(' ');
+  assert.doesNotMatch(clinical,/\d+-year-old|\d+\s*(?:hours|days|mL|mm)\b|day \d|grade \d|one millilitre|\d+%/i,c.id);
+  for(const block of [...c.debrief,...c.decision.options]){
+   assert.ok(block.sourceIds.length,c.id+' '+(block.id || block.title));
+   for(const id of block.sourceIds)assert.ok(c.sources.some(s=>s.id===id && s.scope),id);
+  }
+ }
+});

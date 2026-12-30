@@ -98,7 +98,7 @@ test('the shared footer lists the same destinations on every page, in one order'
   assert.equal(FOOTER_DESTINATIONS.length,4+PRACTICE_TOOLS.length);
   for(const name of PAGES.filter(name=>name!=='practice.html'||pages[name].includes('source-footer'))){
     const html=pages[name];
-    const footers=html.match(/<footer class="source-footer">[\s\S]*?<\/footer>/g)||[];
+    const footers=html.match(/<footer class="source-footer"[^>]*>[\s\S]*?<\/footer>/g)||[];
     assert(footers.length>=1,`${name} has the shared footer`);
     for(const footer of footers)assert(footer.replace(/>\s+</g,'><').includes(block),`${name} footer lists the canonical destinations`);
   }
@@ -107,7 +107,7 @@ test('the shared footer lists the same destinations on every page, in one order'
 
 test('one start: every start-a-lesson entry opens lesson 01 as "Start lesson 01"',()=>{
   const home=pages['index.html'];
-  const hero=home.match(/<section class="hero"[\s\S]*?<\/section>/)[0];
+  const hero=home.match(/<section class="act act-hero"[\s\S]*?<\/section>/)[0];
   assert.match(hero,/<a id="open" class="cta cta-primary" href="\.\/atlas\.html\?lesson=evidence-classes">Start lesson 01<\/a>/);
   assert.match(hero,/<a class="cta cta-secondary" href="\.\/atlas\.html">Open the atlas<\/a>/);
   assert.equal((hero.match(/class="cta /g)||[]).length,2,'one filled primary and one outline secondary');
@@ -115,8 +115,8 @@ test('one start: every start-a-lesson entry opens lesson 01 as "Start lesson 01"
   assert.doesNotMatch(home,/Start a lesson|lesson=motor-cst">Start/);
   const closing=home.match(/<section class="closing"[\s\S]*?<\/section>/)[0];
   assert.match(closing,/href="\.\/atlas\.html\?lesson=evidence-classes">Start lesson 01<\/a>/);
-  const featured=home.match(/<ol class="lesson-featured"[\s\S]*?<\/ol>/)[0];
-  assert.match(featured.match(/<li[^>]*>[\s\S]*?href="([^"]+)"/)[0],/lesson=evidence-classes/,'the featured order opens with lesson 01');
+  const featured=home.match(/<ol class="lesson-list"[\s\S]*?<\/ol>/)[0];
+  assert.match(featured.match(/<li[^>]*>[\s\S]*?href="([^"]+)"/)[0],/lesson=evidence-classes/,'the lesson list opens with lesson 01');
 });
 
 test('lesson 01 is the evidence-classes lesson everywhere a start is offered',async()=>{

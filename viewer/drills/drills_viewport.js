@@ -1,6 +1,5 @@
 // Full-canvas 3D surgical puzzle viewport for /labs/drills. Reuses the Awake Sim cortex shader,
 // HCP S1200 cortex, and HCP1065 streamlines. Prompt view: pial cortex + mid-OR cavity + probe.
-// Revealed view: Fresnel glass shell + ghosted group prior vs luminous patient-shifted tracts.
 import * as THREE from '../vendor/three.module.js';
 import CameraControls from '../vendor/camera-controls.js';
 import { acceleratedRaycast, computeBoundsTree, disposeBoundsTree } from '../vendor/three-mesh-bvh.js';
@@ -14,8 +13,6 @@ import {
 import { loadTractAssets } from '../sim/sim_viewport_tracts.js';
 import {
   createPuzzleTractLayer,
-  normalizeShifts,
-  threatenedIdList,
   toVec,
 } from './drills_viewport_tracts.js';
 import { createCavityMesh, createProbeMarker, clearTags, syncTagSprites } from './drills_viewport_props.js';
@@ -87,16 +84,14 @@ export async function mountDrillsViewport(container, options = {}) {
 
   const cortexUniforms = createCortexUniforms();
   const brainGroup = new THREE.Group();
-  const ghostGroup = new THREE.Group();
-  const patientGroup = new THREE.Group();
+  const atlasGroup = new THREE.Group();
   const tagGroup = new THREE.Group();
   const cavityMesh = createCavityMesh();
   const marker = createProbeMarker();
   cavityMesh.visible = false;
-  ghostGroup.visible = false;
-  patientGroup.visible = false;
-  scene.add(brainGroup, ghostGroup, patientGroup, cavityMesh, tagGroup, marker.group);
-  const tractLayer = createPuzzleTractLayer({ ghostGroup, patientGroup });
+  atlasGroup.visible = false;
+  scene.add(brainGroup, atlasGroup, cavityMesh, tagGroup, marker.group);
+  const tractLayer = createPuzzleTractLayer({ atlasGroup });
 
   const hemis = {};
   let tractsJson = null;
@@ -111,20 +106,16 @@ export async function mountDrillsViewport(container, options = {}) {
   let puzzle = null;
   let hemisphere = 'L';
   let revealed = false;
-  let revealInfo = null;
   let sculptDepthMm = 0;
-  let sculptTouched = false;
   let cavityRadius = 8;
   let normal = new THREE.Vector3(-0.9, 0.1, 0.4).normalize();
-  let shifts = new Map();
   let probeAd = false;
 
-  const tractIdSet = () => new Set([...(puzzle?.keyTracts || []).map(String), ...shifts.keys()]);
+  const tractIdSet = () => new Set(puzzle.keyTracts);
 
   function restyleTracts() {
     if (!puzzle) return [];
-    const forced = sculptTouched ? [] : threatenedIdList(revealInfo?.threatenedTracts);
-    return tractLayer.refreshStyles(toVec(puzzle.cavityCenter), cavityRadius, forced);
+    return tractLayer.refreshStyles(toVec(puzzle.cavityCenter), cavityRadius);
   }
 
   function applyCavity() {
@@ -144,8 +135,7 @@ export async function mountDrillsViewport(container, options = {}) {
     applyCortexOpacityMode({
       hemis, cortexUniforms, activeHemisphere: hemisphere, xrayVisible: false, debriefReveal: revealed, craniotomyRing: null,
     });
-    ghostGroup.visible = revealed;
-    patientGroup.visible = revealed;
+    atlasGroup.visible = revealed;
     marker.group.visible = Boolean(puzzle && !revealed);
     cortexUniforms.uFeedbackMode.value = revealed || !puzzle ? 0 : probeAd ? 2 : 1;
     marker.material.color.setHex(probeAd ? 0xf59e0b : 0x38e8ff);
@@ -176,10 +166,7 @@ export async function mountDrillsViewport(container, options = {}) {
     puzzle = next;
     hemisphere = next.hemisphere === 'R' ? 'R' : 'L';
     revealed = false;
-    revealInfo = null;
     sculptDepthMm = 0;
-    sculptTouched = false;
-    shifts = normalizeShifts(next.tractShifts);
     probeAd = next.ecogState === 'AFTERDISCHARGE';
     cavityRadius = clamp(Number(next.cavityRadiusMm) || 8, 4, 60);
 
@@ -191,27 +178,20 @@ export async function mountDrillsViewport(container, options = {}) {
     cortexUniforms.uCranioCenter.value.copy(center);
     cortexUniforms.uCranioNormal.value.copy(normal);
     cortexUniforms.uCranioRadius.value = Math.max(30, cavityRadius + 22);
-    cortexUniforms.uResectionFraction.value = clamp((Number(next.eorStartPct) || 0) / 100, 0, 1);
+    cortexUniforms.uResectionFraction.value = 0;
     cortexUniforms.uFeedbackPoint.value.copy(toVec(next.probePoint));
 
-    tractLayer.sync(tractIdSet(), shifts, toVec(next.atlasShiftMm));
+    tractLayer.sync(tractIdSet());
     marker.place(next.probePoint, normal);
-    syncTagSprites(tagGroup, next.tags, next.cavityCenter, cavityRadius, normal);
+    syncTagSprites(tagGroup, [], next.cavityCenter, cavityRadius, normal);
     applyCavity();
     applyVisualMode();
     restyleTracts();
     frameCamera(false);
   }
 
-  function setRevealed(enabled, info = null) {
+  function setRevealed(enabled) {
     revealed = Boolean(enabled);
-    revealInfo = revealed ? info || {} : null;
-    if (revealed && info?.tractShifts) shifts = normalizeShifts(info.tractShifts);
-    if (puzzle) {
-      const ids = tractIdSet();
-      if (revealed) for (const id of threatenedIdList(info?.threatenedTracts)) ids.add(id);
-      tractLayer.sync(ids, shifts, toVec(puzzle.atlasShiftMm));
-    }
     applyVisualMode();
     const threatened = restyleTracts();
     frameCamera(true);
@@ -219,12 +199,11 @@ export async function mountDrillsViewport(container, options = {}) {
   }
 
   function setSculptDepthMm(mm) {
-    if (!puzzle) return { cavityRadiusMm: cavityRadius, threatenedTracts: [] };
+    if (!puzzle) return { cavityRadiusMm: cavityRadius, intersections: [] };
     sculptDepthMm = clamp(Number(mm) || 0, -5, 10);
-    sculptTouched = sculptTouched || sculptDepthMm !== 0;
     cavityRadius = Math.max(4, (Number(puzzle.cavityRadiusMm) || 8) + sculptDepthMm);
     applyCavity();
-    return { cavityRadiusMm: cavityRadius, threatenedTracts: restyleTracts().map((t) => ({ ...t })) };
+    return { cavityRadiusMm: cavityRadius, intersections: restyleTracts().map((t) => ({ ...t })) };
   }
 
   function resize() {
@@ -289,11 +268,10 @@ export async function mountDrillsViewport(container, options = {}) {
       sculptDepthMm,
       cavityRadiusMm: Math.round(cavityRadius * 100) / 100,
       probeState: probeAd ? 'AFTERDISCHARGE' : 'IDLE',
-      ghostVisible: ghostGroup.visible,
-      patientVisible: patientGroup.visible,
+      atlasVisible: atlasGroup.visible,
       glassMix: cortexUniforms.uDebriefReveal.value,
       tractIds: tractLayer.getVisibleIds(),
-      threatenedTracts: tractLayer.getThreatened(),
+      intersections: tractLayer.getIntersections(),
       tagCount: tagGroup.children.length,
       cameraPos: camera.position.toArray().map((n) => Math.round(n * 10) / 10),
       cameraTarget: target.toArray().map((n) => Math.round(n * 10) / 10),

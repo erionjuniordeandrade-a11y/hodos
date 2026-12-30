@@ -25,7 +25,7 @@ export const COMMISSURAL_MIN_FRACTION = 0.005;
 export const SEIZURE_TIME_PENALTY_SEC = 600; // 10 minutes of awake window lost
 export const SEIZURE_FATIGUE_JUMP = 25;
 export const CONFIRMATION_POSITIVE_TRIALS = 2; // 2/3 positive trials confirms a site
-export const CRITICAL_TRANSECTION_LIMIT = 0.20; // >20% eloquent tract transection penalty threshold
+export const CRITICAL_TRANSECTION_LIMIT = 0.20; // For backward-compatible log fields only.
 export const SITE_CLUSTER_RADIUS_MM = 5.5;
 export const REPEAT_HIT_RADIUS_MM = 8.0;
 export const REPEAT_HIT_WINDOW_SEC = 60;
@@ -37,6 +37,7 @@ export const DEFICIT_TYPES = Object.freeze([
   'phonological_paraphasia',
   'articulatory_slur',
   'anomia',
+  'reading_error',
   'sensory_paresthesia',
   'neglect_shift',
   'motor_arrest',
@@ -54,6 +55,7 @@ export const DEFAULT_TASK_TIME_COSTS = Object.freeze({
   double_task: 95,
   line_bisection: 60,
   visual_field_naming: 65,
+  reading_aloud: 65,
 });
 
 /**
@@ -262,7 +264,7 @@ const LANGUAGE_OR_COGNITIVE_TASKS = new Set(DULIP_TASKS
   .map(({ id }) => id));
 const LANGUAGE_OR_COGNITIVE_DEFICITS = new Set([
   'speech_arrest', 'semantic_paraphasia', 'phonological_paraphasia',
-  'articulatory_slur', 'anomia', 'neglect_shift',
+  'articulatory_slur', 'anomia', 'reading_error', 'neglect_shift',
 ]);
 
 export function queryHfMotor(spatialIndex, point3, scenario) {
@@ -286,14 +288,14 @@ export function queryHfMotor(spatialIndex, point3, scenario) {
   return { hit, elapsedMs };
 }
 
-export function recruitMep(point3, suprathresholdMa) {
+export function recruitMep(point3, suprathresholdMa, surface = 'cortical') {
   const [x, y, z] = point3;
   let muscle = 'APB / FDI (Hand)';
   let baselineMs = 21.4;
-  if (z < 36) {
+  if (surface === 'cortical' && z < 36) {
     muscle = 'Orbicularis oris / Face';
     baselineMs = 15.2;
-  } else if (z > 58) {
+  } else if (surface === 'cortical' && z > 58) {
     muscle = 'Tibialis anterior (Leg)';
     baselineMs = 38.6;
   }
@@ -316,7 +318,7 @@ export function buildHfMep(hit, cfg, { point3, surface, polarity, amplitudeMa, e
   const distanceMm = Number(hit.minDistanceMm.toFixed(2));
   const effectiveThresholdMa = Math.max(0.5, hit.minDistanceMm + polarityPenaltyMa);
   const mepTriggered = effectiveAmpMa >= effectiveThresholdMa;
-  const signal = mepTriggered ? recruitMep(point3, effectiveAmpMa - effectiveThresholdMa) : null;
+  const signal = mepTriggered ? recruitMep(point3, effectiveAmpMa - effectiveThresholdMa, surface) : null;
   const cathodalSubcortical = surface === 'subcortical' && polarity === 'cathodal';
   const distanceEstimate = cathodalSubcortical ? ` (est. ≤ ${effectiveAmpMa.toFixed(1)} mm to CST)` : '';
   const blindSummary = signal

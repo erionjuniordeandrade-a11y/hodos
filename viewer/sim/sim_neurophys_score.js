@@ -27,56 +27,29 @@ export function computeDebriefScore(state) {
   const criticalBreaches = [];
   let transectionPenalty = 0;
 
-  for (const [tractId, cfg] of Object.entries(tractThresholds)) {
+  // Streamline intersections are a property of this exercise, not an
+  // estimate of patient axon loss. Keep the old >20% field for log readers
+  // only. There is no unpenalized interval or step at that fraction.
+  const tractIds = new Set([...Object.keys(tractThresholds), ...Object.keys(state.tractDamage ?? {})]);
+  for (const tractId of tractIds) {
     const dmg = state.tractDamage?.[tractId];
+    const cfg = tractThresholds[tractId] ?? dmg ?? {};
     const fraction = dmg?.fraction ?? 0;
-    const percent = Number((fraction * 100).toFixed(1));
+    const percent = Number((fraction * 100).toFixed(2));
     const critical = cfg.critical !== false;
-    const breached20Pct = fraction > CRITICAL_TRANSECTION_LIMIT;
-
+    const label = cfg.label ?? tractId;
     tractDamageSummary[tractId] = {
-      tractId,
-      label: cfg.label ?? tractId,
-      critical,
-      fraction: Number(fraction.toFixed(4)),
-      percent,
-      breached20Pct,
+      tractId, label, critical, fraction, percent,
+      breached20Pct: fraction > CRITICAL_TRANSECTION_LIMIT,
     };
-
-    if (critical) {
-      if (breached20Pct) {
-        const penalty = 45 + (fraction - CRITICAL_TRANSECTION_LIMIT) * 120;
-        transectionPenalty += penalty;
-        criticalBreaches.push({ tractId, label: cfg.label ?? tractId, percent });
-      } else if (fraction > 0.10) {
-        transectionPenalty += (fraction - 0.10) * 120;
-      }
-    } else if (breached20Pct) {
-      transectionPenalty += (fraction - CRITICAL_TRANSECTION_LIMIT) * 35;
-    }
+    if (fraction <= 0) continue;
+    // Fictional teaching points. A critical overlap incurs a fixed cost
+    // plus a graded cost that increases with the sampled fraction.
+    transectionPenalty += critical ? 20 + 125 * fraction : 5 + 35 * fraction;
+    if (critical) criticalBreaches.push({ tractId, label, percent });
   }
 
-  for (const [tractId, dmg] of Object.entries(state.tractDamage ?? {})) {
-    if (tractId in tractDamageSummary) continue;
-    const fraction = dmg?.fraction ?? 0;
-    const percent = Number((fraction * 100).toFixed(1));
-    const breached20Pct = fraction > CRITICAL_TRANSECTION_LIMIT;
-    tractDamageSummary[tractId] = {
-      tractId,
-      label: dmg.label ?? tractId,
-      critical: dmg.critical !== false,
-      fraction: Number(fraction.toFixed(4)),
-      percent,
-      breached20Pct,
-    };
-    if (breached20Pct) {
-      transectionPenalty += 45 + (fraction - CRITICAL_TRANSECTION_LIMIT) * 120;
-      criticalBreaches.push({ tractId, label: dmg.label ?? tractId, percent });
-    }
-  }
-
-  // Infiltrative LGG functional-boundary scaling: stopping safely at >=75% EoR with 0 critical
-  // tract breaches earns 95-100/100 so Grade A is achievable across all 4 eloquent cases.
+  // The game rewards stopping short of complete removal. This is not a clinical EoR target.
   const oncoBase = eorPercent >= 75
     ? Math.min(100, 95 + ((eorPercent - 75) / 10) * 5)
     : (eorPercent / 75) * 95;
@@ -91,7 +64,18 @@ export function computeDebriefScore(state) {
   const meaningfulNegatives = stimHistory.filter((s) => s.meaningfulNegative && !isExcludedTrial(s)).length;
   const tagsPlaced = (state.tags ?? []).length;
   const baseline = summarizeBaseline(state);
-  const creditedTags = tagsPlaced - baseline.baselineTags.length;
+  // A normal observation describes one task, never blanket clearance.
+  // Count a matching useful trial once even if several tags point to it.
+  const creditedTrials = new Set();
+  const creditedTags = (state.tags ?? []).filter(tag => {
+    if (baseline.baselineTags.includes(tag)) return false;
+    if (!tag.observationOnly && tag.classifiedDeficit !== 'normal') return true;
+    const trial = stimHistory[tag.stimIndex];
+    if (!trial?.meaningfulNegative || isExcludedTrial(trial) || trial.activeTaskId !== tag.taskId
+        || creditedTrials.has(tag.stimIndex)) return false;
+    creditedTrials.add(tag.stimIndex);
+    return true;
+  }).length;
 
   let redundantStimulations = 0;
   for (const site of siteTrials) {
@@ -222,6 +206,7 @@ export function computeDebriefScore(state) {
         taskAppropriatenessScore * 0.25 +
         complicationManagementScore * 0.20
       );
+  if (criticalBreaches.length) overall = Math.min(overall, 79);
   if (didNothing) overall = Math.min(overall, 25);
   if (unmappedResection) overall = Math.min(overall, 45);
 
@@ -241,12 +226,26 @@ export function computeDebriefScore(state) {
       'Unmapped resection (failed safety gate): tumor was aspirated without a calibrated cortical threshold and mapped sites. Resection without mapping scores as a failure regardless of extent.'
     );
   }
+  const overlap = Object.values(tractDamageSummary).filter(t => t.fraction > 0);
   summaryBullets.push(
-    `Extent of resection: ${eorPercent}% (${resectedCount}/${totalVoxels} voxels)` +
-    (criticalBreaches.length > 0
-      ? ` — WARNING: >20% transection of ${criticalBreaches.map((b) => `${b.label} (${b.percent}%)`).join(', ')}.`
-      : ' with eloquent white-matter pathways preserved (<20% exposure).')
+    `Extent of resection: ${eorPercent}% (${resectedCount}/${totalVoxels} voxels). ` +
+    (overlap.length
+      ? `Atlas streamline overlap: ${overlap.map(t => `${t.tractId} ${t.percent}%`).join(', ')}.`
+      : 'No sampled streamline overlap recorded.')
   );
+  if (criticalBreaches.length) summaryBullets.push('Critical overlap limits this exercise score to 79. Review the first contact in replay.');
+  if (tractThresholds.ILF_L?.validTasks?.includes('reading_aloud')) {
+    const trials = stimHistory.filter(t => t.activeTaskId === 'reading_aloud' && t.mode === 'penfield_60hz'
+      && t.amplitudeMa > 0 && !isExcludedTrial(t) && !t.baselineError && !t.falseNegative);
+    const kinds = new Set(trials.map(t => t.readingKind));
+    const missing = ['word', 'pseudoword'].filter(kind => !kinds.has(kind));
+    const changes = trials.filter(t => t.deficitTriggered && t.deficitType === 'reading_error').length;
+    summaryBullets.push(trials.length
+      ? `${trials.length} valid reading trial${trials.length === 1 ? '' : 's'} with ${changes} disruption${changes === 1 ? '' : 's'}. ` +
+        (missing.length ? `Add ${missing.join(' and ')} reading. ` : '') +
+        'Compare with baseline, fields and naming. These samples cannot localize a single tract or rule out a deficit.'
+      : 'Reading remains untested. Compare printed words and pseudowords with baseline. Naming and visual field tasks alone cannot assess reading.');
+  }
   const ischemia = state.perforatorIschemia;
   if (ischemia?.nadirPct <= 50) {
     const lastPct = Math.round(state.monitoring?.mepAmplitudePct ?? ischemia.nadirPct);
@@ -309,6 +308,7 @@ export function computeDebriefScore(state) {
         meaningfulNegatives,
         redundantStimulations,
         tagsPlaced,
+        creditedTags,
         baseline: baseline.breakdown,
         carpetBombingPenalty,
         skippedRampPenalty,

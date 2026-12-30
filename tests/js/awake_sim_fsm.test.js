@@ -330,7 +330,7 @@ describe('sim_fsm.js — explicit state machine, determinism, calibration, class
     assert.equal(debrief.diagnosticAccuracy.mistakes[0].called, 'phonological_paraphasia');
   });
 
-  test('buildReplayFrames(state) builds deterministic 3D Debrief timeline keyframes matching live & exported logs', () => {
+  test('buildReplayFrames(state) builds deterministic 3D Debrief timeline keyframes matching an internal snapshot, separate from public logs', () => {
     const scenario = makeScenario();
     let s = createInitialState(scenario, { seed: 808, mode: 'graded' });
     s = simTransition(s, { type: 'SELECT_BATTERY', taskIds: ['pptt_semantic', 'counting'] }).state;
@@ -361,7 +361,8 @@ describe('sim_fsm.js — explicit state machine, determinism, calibration, class
     assert.ok(typeof last.mepPct === 'number');
 
     const exported = JSON.parse(JSON.stringify(exportSessionLog(s)));
-    const framesFromExport = buildReplayFrames(exported);
-    assert.deepEqual(framesFromExport, frames);
+    assert.deepEqual(exported.timeline.map(e => e.action), s.timeline.map(e => e.action));
+    assert.doesNotMatch(JSON.stringify(exported), /eorPercent|mepPct|timeSec|brainShiftMm|score/i);
+    assert.deepEqual(buildReplayFrames(JSON.parse(JSON.stringify(s))), frames);
   });
 });

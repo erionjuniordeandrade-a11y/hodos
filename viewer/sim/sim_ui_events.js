@@ -22,9 +22,9 @@ export function createEventHandlers({
     } else if (event.reason === 'budget_exceeded') {
       announce(preopUi.showBudgetError(event.totalCostSec, event.budgetSec));
     } else if (event.reason === 'locked_in_graded_mode' || event.reason === 'xray_locked_in_graded_mode') {
-      consoleUi.showAlert('X-Ray HCP1065 tracts are locked during active Graded stages. Switch to Practice Mode or complete Debrief.', 'info', 3500);
+      consoleUi.showAlert('X-Ray HCP1065 tracts are locked during active blind stages. Switch to Practice Mode or complete Debrief.', 'info', 3500);
     } else if (event.reason === 'patient_in_ictal_or_recovery_state' || event.reason === 'blocked_during_seizure' || event.reason === 'blocked_during_afterdischarge') {
-      consoleUi.showAlert(`Action blocked while patient is in ${event.simState || 'AD/Seizure'} state. Apply Cold Ringer's Irrigation first.`, 'warn', 3500);
+      consoleUi.showAlert(`Action blocked while patient is in ${event.simState || 'AD/Seizure'} state. Review the exercise controls.`, 'warn', 3500);
     } else if (event.reason === 'case_already_closed' || event.stage === 'DEBRIEF') {
       consoleUi.showAlert('Case closed in Debrief — start a new case or retry to map.', 'info', 3500);
     } else if (event.reason === 'resection_requires_stage_3' || event.reason === 'not_in_subcortical_resection' || event.stage === 'CORTICAL_MAPPING') {
@@ -36,7 +36,7 @@ export function createEventHandlers({
     } else if (event.reason === 'not_in_active_surgical_stage') {
       consoleUi.showAlert('Complete Pre-Op Battery selection before stimulating or resecting.', 'info', 3000);
     } else if (event.type === 'TAG_BLOCKED_AD' || event.reason === 'invalid_during_afterdischarge') {
-      const msg = event.message || 'Afterdischarges can spread beyond the stimulation site. This response cannot be logged as a sterile tag.';
+      const msg = event.message || 'The exercise excludes trials with afterdischarges. This response cannot be logged as a sterile tag.';
       consoleUi.showAlert(msg, 'warn', 5000);
       announce(msg);
     }
@@ -67,7 +67,7 @@ export function createEventHandlers({
         viewport?.setAmplitudeMa(nextState.stimulator.amplitudeMa, nextState.stimulator.pulseWidthUs);
         patientUi.appendFeedEntry(nextState, {
           kind: 'event',
-          meta: `Battery confirmed (${event.totalCostSec}s / ${event.budgetSec}s)`,
+          meta: `Tasks selected`,
           text: `Patient awake and comfortable. Starting Cortical Mapping at ${nextState.stimulator.amplitudeMa.toFixed(1)} mA with ${getDulipTaskById(nextState.activeTaskId)?.name ?? nextState.activeTaskId}.`,
           statusLabel: 'Awake',
           statusKind: 'normal',
@@ -80,9 +80,9 @@ export function createEventHandlers({
         patientUi.appendFeedEntry(nextState, {
           kind: 'event',
           meta: 'Threshold Calibration',
-          text: `Working cortical mapping threshold locked at ${nextState.calibration.workingThresholdMa.toFixed(1)} mA.`,
+          text: `Exercise setting locked.`,
         });
-        announce(`Working threshold locked at ${nextState.calibration.workingThresholdMa.toFixed(1)} milliamps.`);
+        announce(`Exercise setting locked.`);
         break;
 
       case 'RESPONSE_CLASSIFIED': {
@@ -97,7 +97,7 @@ export function createEventHandlers({
           patientUi.appendFeedEntry(nextState, {
             kind: 'event',
             meta: 'Stage 3 · Subcortical Resection',
-            text: 'Entering white-matter resection corridor. Watch for a dMEP drop to ≤50% of baseline and progressive Brain Shift while mapping subcortical limits.',
+            text: 'Entering white-matter resection corridor. Compare the dMEP strip with baseline and watch the cavity shift.',
             statusLabel: 'Resecting',
             statusKind: 'normal',
           });
@@ -111,11 +111,11 @@ export function createEventHandlers({
           patientUi.appendFeedEntry(nextState, {
             kind: 'event',
             meta: 'Stage 4 · Debrief',
-            text: `Cavity closed at ${nextState.eorPercent}% EoR. X-Ray HCP1065 tracts revealed for ground-truth audit.`,
-            statusLabel: `Grade ${nextState.debrief?.grade ?? '—'}`,
+            text: `Cavity closed. Inspect the resection against HCP1065 atlas streamlines.`,
+            statusLabel: `Review`,
             statusKind: 'normal',
           });
-          announce(`Case closed. Composite score ${nextState.debrief?.overall ?? 0} out of 100.`);
+          announce(`Case closed. Review your observations.`);
         }
         break;
 
@@ -138,7 +138,7 @@ export function createEventHandlers({
         viewport?.updateResectedVoxels([]);
         viewport?.syncTags([]);
         viewport?.setStimVisualState('IDLE');
-        consoleUi.showAlert('Switched to Graded Mode mid-case — restarted at Stage 1 with a fresh session.', 'info', 4000);
+        consoleUi.showAlert('Switched to blind mode mid-case — restarted at Stage 1 with a fresh session.', 'info', 4000);
         break;
 
       case 'TOOL_CHANGED':
@@ -173,25 +173,25 @@ export function createEventHandlers({
         if (res.seizureTriggered) {
           simAudio.playSeizureAlarm();
           consoleUi.flashSeizureDelta();
-          consoleUi.showAlert('FOCAL SEIZURE! Stimulated through active afterdischarges (−10:00 awake window).', 'seizure', 0);
+          consoleUi.showAlert('FOCAL SEIZURE! Stimulated through active afterdischarges.', 'seizure', 0);
           patientUi.appendFeedEntry(nextState, {
             kind: 'deficit',
             meta: `SEIZURE · ${res.amplitudeMa.toFixed(1)} mA`,
-            text: 'Focal motor/cortical seizure triggered! Awake window reduced by 10:00 and patient fatigue surged.',
+            text: 'Focal motor/cortical seizure triggered! This trial was excluded.',
             statusLabel: 'SEIZURE',
             statusKind: 'deficit',
           });
           patientUi.handleStimulationResult(res, nextState);
-          announce('Focal seizure triggered. Ten minutes lost from awake window.');
+          announce('Focal seizure triggered. This trial was excluded.');
           break;
         }
         if (res.afterdischargeTriggered) {
           simAudio.playAdAlarm();
-          consoleUi.showAlert('ECoG afterdischarge · 3 Hz spike-and-wave activity.', 'warn', 0);
+          consoleUi.showAlert('ECoG afterdischarge · scripted spike-and-wave activity.', 'warn', 0);
           patientUi.appendFeedEntry(nextState, {
             kind: 'event',
-            meta: `AD Alert · ${res.amplitudeMa.toFixed(1)} mA · ${res.durationSec.toFixed(1)}s`,
-            text: 'Rhythmic 3 Hz spike-and-wave afterdischarges propagating on ECoG.',
+            meta: `AD Alert · ${res.amplitudeMa.toFixed(1)} mA`,
+            text: 'Rhythmic scripted spike-and-wave afterdischarges propagating on ECoG.',
             statusLabel: 'AD Active',
             statusKind: 'hesitation',
           });
@@ -208,18 +208,17 @@ export function createEventHandlers({
         const hadAd = Boolean(event.hadActiveAd ?? event.clearedAfterdischarge);
         consoleUi.showAlert(
           hadAd
-            ? 'Cold Ringer\'s Irrigation applied — afterdischarges cleared, step down current by −0.5 mA.'
+            ? 'Cold Ringer\'s Irrigation applied — afterdischarges cleared in this exercise.'
             : 'Prophylactic cold irrigation applied (no active AD).',
           'info',
           3500,
         );
-        const irrVal = Math.round(event.corticalIrritability ?? nextState.corticalIrritability ?? 0);
         patientUi.appendFeedEntry(nextState, {
           kind: 'event',
           meta: 'Cold Ringer\'s Irrigation',
           text: hadAd
-            ? `Afterdischarges aborted (${event.adRecognitionSec?.toFixed(1) ?? '0.0'}s response). Cortical irritability reduced to ${irrVal}%.`
-            : `Prophylactic cold irrigation (no active AD). Cortical irritability ${irrVal}%.`,
+            ? `Afterdischarges cleared in this exercise.`
+            : `Prophylactic cold irrigation (no active AD).`,
           statusLabel: hadAd ? 'Cooling' : 'Prophylactic',
           statusKind: 'normal',
         });
@@ -232,7 +231,7 @@ export function createEventHandlers({
         patientUi.appendFeedEntry(nextState, {
           kind: 'event',
           meta: `Sterile Tag #${event.tag.number}`,
-          text: `Marked "${event.tag.label}"${(nextState.mode === 'practice' && event.tag.confirmed) ? ' (2/3 confirmed site)' : ''}.`,
+          text: `Marked "${event.tag.label}"${(nextState.mode === 'practice' && event.tag.confirmed) ? ' (repeated response)' : ''}.`,
         });
         announce(`Placed sterile tag ${event.tag.number}: ${event.tag.label}.`);
         break;
@@ -249,21 +248,21 @@ export function createEventHandlers({
         } else if (event.removedCount > 0) {
           const breach = event.criticalBreaches?.length
             ? nextState.mode === 'graded'
-              ? ' WARNING: Eloquent margin breached.'
-              : ` WARNING: ${event.criticalBreaches.map((b) => `${b.label} ${b.percent}%`).join(', ')} exposed.`
+              ? ' First contact with a simulated critical pathway.'
+              : ` WARNING: ${event.criticalBreaches.map((b) => `${b.label}`).join(', ')} atlas streamline overlap.`
             : '';
-          if (event.criticalBreaches?.length) {
+          if (nextState.monitoring?.ischemiaAlarm) {
+            consoleUi.showAlert(`Scripted dMEP drop. What else changed? Review the MAP control.${breach}`, 'seizure', 4500);
+          } else if (event.criticalBreaches?.length) {
             consoleUi.showAlert(breach.trim(), 'seizure', 4500);
-          } else if (nextState.monitoring?.ischemiaAlarm) {
-            consoleUi.showAlert(`Direct Cortical MEP (Strip) drop to ${Math.round(nextState.monitoring.mepAmplitudePct)}% (≤50% of baseline). Raise MAP and pause resection.`, 'seizure', 4500);
           } else if (nextState.monitoring?.mepStatus === 'warning') {
-            consoleUi.showAlert(`Direct Cortical MEP (Strip) warning (${Math.round(nextState.monitoring.mepAmplitudePct)}% of baseline).`, 'warn', 3500);
+            consoleUi.showAlert(`Direct Cortical MEP (Strip) warning. Compare with baseline.`, 'warn', 3500);
           }
           patientUi.appendFeedEntry(nextState, {
             kind: event.criticalBreaches?.length || nextState.monitoring?.mepStatus === 'critical' ? 'deficit' : 'normal',
-            meta: `Aspirator · EoR ${event.eorPercent}% · Shift ${(nextState.brainShift?.magnitudeMm ?? 0).toFixed(1)} mm`,
+            meta: `Aspirator · Virtual lesion`,
             text: `Resected ${event.removedCount} tumor voxel${event.removedCount === 1 ? '' : 's'} (${nextState.resectedVoxelIds.length}/${nextState.voxels.length}).${breach}`,
-            statusLabel: `EoR ${event.eorPercent}%`,
+            statusLabel: `Resection`,
             statusKind: event.criticalBreaches?.length ? 'deficit' : 'normal',
           });
         }
@@ -295,7 +294,7 @@ export function createEventHandlers({
           if (nextState.simState === 'SEIZURE') {
             simAudio.playSeizureAlarm();
             consoleUi.flashSeizureDelta();
-            consoleUi.showAlert('Un-irrigated afterdischarges evolved into a FOCAL SEIZURE (−10:00 awake window)!', 'seizure', 0);
+            consoleUi.showAlert('Un-irrigated afterdischarges evolved into a FOCAL SEIZURE!', 'seizure', 0);
           }
         }
         if (nextState.stage === 'DEBRIEF' && prevState.stage !== 'DEBRIEF') {
@@ -305,7 +304,7 @@ export function createEventHandlers({
           viewport?.setBrainShift(nextState.brainShift?.vectorMm || [0, 0, 0]);
           viewport?.setDebriefReveal(true, nextState.tractDamage);
           viewport?.setXrayVisible(true);
-          consoleUi.showAlert('Awake window expired — case automatically closed for Debrief.', 'warn', 5000);
+          consoleUi.showAlert('Exercise ended. Review your observations.', 'warn', 5000);
         }
         break;
 

@@ -12,14 +12,14 @@
     <button class="sim-btn-ghost" id="orBack" type="button">Back to plan</button>
   </header>
   <div class="or-body">
-    <section class="or-plate" aria-label="Case observations">
+    <section class="or-plate" data-surface="dark" aria-label="Case observations">
       <h3 id="orCase"></h3>
       <div class="or-images" id="orImages">
         <canvas width="300" height="300" id="orAxial" aria-label="Axial MRI with simulated target"></canvas>
         <canvas width="300" height="300" id="orCoronal" aria-label="Coronal MRI with simulated target"></canvas>
         <canvas width="300" height="300" id="orSagittal" aria-label="Sagittal MRI with simulated target"></canvas>
       </div>
-      <div class="sim-stimulus-visual" id="orStimulus" hidden></div>
+      <div class="sim-stimulus-visual" data-surface="dark" id="orStimulus" hidden></div>
       <div id="orTraces" hidden>
         <canvas id="orEcog" width="420" height="120" aria-label="Simulated four-channel ECoG"></canvas>
         <canvas id="orMep" width="420" height="104" aria-label="Reference and current direct cortical MEP"></canvas>

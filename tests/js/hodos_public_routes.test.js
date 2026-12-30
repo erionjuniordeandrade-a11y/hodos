@@ -20,7 +20,7 @@ test('the homepage and lab pages expand partials and link to the 90-Second Puzzl
     assert.doesNotMatch(pages[index],/hodos-include:/,`${name} has no unresolved partial marker`);
     assert.doesNotMatch(pages[index],/\sstyle=/,`${name} has no inline style`);
   }
-  assert.match(pages[0],/id="heroAtlasCanvas"/);
+  assert.match(pages[0],/id="storyCanvas"/);
   assert.match(pages[0],/href="\.\/labs\/drills"/);
   for(const page of pages.slice(1,4)){
     assert.match(page,/href="\.\/labs\/drills(?:\?|#|\")/);

@@ -6,7 +6,7 @@ import {resolveTeachingScene,focusTeachingTarget} from './anatomy_learning.js';
 import {TEACHING_GUIDES} from './lesson_briefings.js';
 import {resolveScene} from './lesson_scene.js';
 import {DEFAULT_SCENE} from './lesson_content.js';
-import {toggleBundle,MAX_BUNDLES,tintForIndex,tintCss,filterBundles,selectionCaption,cinematicEntryBundles} from './bundle_picker.js';
+import {toggleBundle,ensureBundle,MAX_BUNDLES,tintForIndex,tintCss,filterBundles,selectionCaption,cinematicEntryBundles} from './bundle_picker.js';
 import {YEO7,networkLabel,networkToSearchValue,networkSelection,rgbCss} from './atlas_networks.js';
 import {anatomyCatalog,searchAnatomy,pathwayFamilies} from './atlas_catalog.js';
 import {parcelDisplayName,parcelRegionGroup,PARCEL_GROUPS} from './atlas_parcel_names.js';
@@ -413,7 +413,24 @@ function candidateIds(group,side){
   return s?[`${fam}_${s}`]:[`${fam}_L`,`${fam}_R`];
 }
 /** Reflect the selection on the chips: pressed state, tint swatch in pick order, count, limit. */
+// The palette follows the actual on-screen order, including changes
+// triggered by inspecting one bundle. Direction colour has its own key.
+function syncLessonKey(){
+  const key=$('lessonBundleKey');
+  if(!key)return;
+  key.replaceChildren();
+  key.hidden=!currentLesson||!selectedBundles.length||cinematic||scene.state.cinematic.tractDirectionColor;
+  if(key.hidden)return;
+  selectedBundles.forEach((id,i)=>{
+    const item=document.createElement('span');
+    item.textContent=id.replace(/_([LR])$/,' · $1');
+    item.title=bundleLabel(id);
+    item.style.setProperty('--key-tint',tintCss(tintForIndex(i)));
+    key.append(item);
+  });
+}
 function syncPicker(){
+  syncLessonKey();
   const full=selectedBundles.length>=MAX_BUNDLES;
   for(const chip of document.querySelectorAll('#pathwayGroups .bundle-chip')){
     const i=selectedBundles.indexOf(chip.dataset.bundle),on=i>=0;
@@ -449,6 +466,16 @@ function togglePathway(id){
   applyBundles(next,currentGhosts.filter(g=>g!==id));
   if(next.includes(id))revealInterior();
 }
+/** A search result means "take me to it": show the tract if needed, then focus it. Never removes. */
+function goToPathway(id){
+  if(selectionPanel.mode==='isolated'&&!selectedBundles.includes(id)){
+    const prior=selectionPanel.preIsolateBundles;sendSelection({type:'RESTORE_ALL'});if(prior?.length)applyBundles(prior);
+  }
+  const next=ensureBundle(selectedBundles,id);
+  if(!next.includes(id))return;
+  if(next!==selectedBundles)applyBundles(next,currentGhosts.filter(g=>g!==id));
+  revealInterior();inspectTract(id);
+}
 function applyPathwayFilter(){
   const q=$('pathwayFilter').value;
   const focusedResult=$('anatomyResults').contains(document.activeElement)?document.activeElement.id:null;
@@ -480,7 +507,7 @@ function applyPathwayFilter(){
         else if(kind==='Deep structures')showDeep(scene.subMeta.structures.find(d=>d.id===entry.id));
         else if(kind==='Resting-state networks')applyWash(networkWash(networkSelection('focus',entry.id)));
         else if(kind==='Arterial territories')applyWash(arterialWash(arterialSelection('focus',entry.id,scene.arterialRows)));
-        else togglePathway(entry.id);
+        else goToPathway(entry.id);
         // The result is now on the atlas; the popover must not keep covering it.
         closeSearch({refocus:false});$('atlasCanvas').querySelector(':scope>canvas')?.focus({preventScroll:true});
       });section.append(b);}
@@ -510,14 +537,14 @@ function applySceneEffects(resolved,{authored=false,keepCamera=false}={}){
     else if(resolved.view)scene.setView(resolved.view==='top'?'superior':resolved.view);
   }
 }
-function applyStep(lesson,step,{authored=false}={}){
+function applyStep(lesson,step,{authored=false,phase=currentPhase}={}){
   if(lesson&&!currentLesson&&!exploration)exploration=exploreSnapshot();
   currentStep=step;currentLesson=lesson;if(!step){lastResolvedTrace=false;$('lessonSceneStatus').hidden=true;restoreExploration({retain:true});return;}
   $('explorationStatus').hidden=true;
-  const resolved=resolveTeachingScene(lesson,step);
+  const resolved=resolveTeachingScene(lesson,step,phase);
   const hemisphere=resolved.side??'both';$('atlasHemisphere').value=hemisphere;scene.setHemisphere(hemisphere);syncMedialLabel();
   applySceneEffects(resolved,{authored});
-  if(exploreWantsLit({optedOut:litOptOut,lessonId:lesson.id,dissecting:klingler.active}))setCinematic(true);
+  if(resolved.bundleIds.length && exploreWantsLit({optedOut:litOptOut,lessonId:lesson.id,dissecting:klingler.active}))setCinematic(true);
   if(!resolved.regions.length&&resolved.bundleIds.length&&resolved.network.mode==='off'){
     $('pickedClass').textContent='Pathway reference';
     $('pickedName').textContent=resolved.bundleIds.length===1?bundleLabel(resolved.bundleIds[0]):`${resolved.bundleIds.length} pathways in comparison`;
@@ -618,7 +645,7 @@ function renderCompareAndTouch(){
 }
 function inspectLessonTarget(target){
   if(!currentLesson||!currentStep)return;
-  const authored=resolveTeachingScene(currentLesson,currentStep);
+  const authored=resolveTeachingScene(currentLesson,currentStep,currentPhase);
   const focused=focusTeachingTarget(authored,target);
   $('explorationStatus').hidden=true;
   scene.setHemisphere(authored.side??'both');$('atlasHemisphere').value=authored.side??'both';syncMedialLabel();
@@ -660,6 +687,7 @@ function setCinematic(on){
   if(on&&slicePanel?.open)slicePanel.setOpen(false);
   // The Peel owns the cortex here, so the Layers surface level is neither changed nor used until exit.
   if(on)paintCortex();
+  syncLessonKey();
   scene.setCinematic(on);
   if(on){const ids=cinematicEntryBundles(selectedBundles,scene.tractMeta.bundles.map(b=>b.id));
     if(ids!==selectedBundles)applyBundles(ids,currentGhosts);}
@@ -678,7 +706,7 @@ let klingler=INITIAL_KLINGLER,klinglerReturn=null;
 function ensureKlinglerHud(){
   const hud=$('klinglerHud');
   if(!hud||hud.childElementCount)return hud;
-  hud.innerHTML='<div class="klingler-top"><span class="klingler-kicker">KLINGLER STEPWISE DISSECTION</span><div class="klingler-actions"><div class="klingler-hemi" role="group" aria-label="Dissection hemisphere"><button type="button" data-klingler-hemi="L" aria-pressed="true">L</button><button type="button" data-klingler-hemi="R" aria-pressed="false">R</button></div><button type="button" id="klinglerDec" aria-pressed="false">DEC</button><button type="button" id="klinglerMore" class="klingler-more" aria-expanded="false" aria-controls="klinglerSteps klinglerNote">Notes</button><button type="button" id="klinglerExit" aria-label="Exit Klingler dissection">Exit</button></div></div><div id="klinglerSteps" class="klingler-steps" role="tablist" aria-label="Dissection depth strata"></div><div class="klingler-body"><div class="klingler-copy"><p id="klinglerDepth" class="klingler-depth"></p><h3 id="klinglerTitle"></h3><p id="klinglerNote" class="klingler-note"></p></div><div class="klingler-nav"><button type="button" id="klinglerPrev">Shallower</button><button type="button" id="klinglerNext">Deeper</button></div></div>';
+  hud.innerHTML='<div class="klingler-top"><span class="klingler-kicker">Klingler stepwise dissection</span><div class="klingler-actions"><div class="klingler-hemi" role="group" aria-label="Dissection hemisphere"><button type="button" data-klingler-hemi="L" aria-pressed="true">L</button><button type="button" data-klingler-hemi="R" aria-pressed="false">R</button></div><button type="button" id="klinglerDec" aria-pressed="false">DEC</button><button type="button" id="klinglerMore" class="klingler-more" aria-expanded="false" aria-controls="klinglerSteps klinglerNote">Notes</button><button type="button" id="klinglerExit" aria-label="Exit Klingler dissection">Exit</button></div></div><div id="klinglerSteps" class="klingler-steps" role="tablist" aria-label="Dissection depth strata"></div><div class="klingler-body"><div class="klingler-copy"><p id="klinglerDepth" class="klingler-depth"></p><h3 id="klinglerTitle"></h3><p id="klinglerNote" class="klingler-note"></p></div><div class="klingler-nav"><button type="button" id="klinglerPrev">Shallower</button><button type="button" id="klinglerNext">Deeper</button></div></div>';
   $('klinglerPrev').addEventListener('click',()=>sendKlingler({type:'prev'}));
   $('klinglerNext').addEventListener('click',()=>sendKlingler({type:'next'}));
   $('klinglerDec').addEventListener('click',()=>sendKlingler({type:'dec'}));
@@ -696,7 +724,12 @@ function renderKlinglerUI(){
   const layer=klinglerLayer(klingler);
   $('klinglerDepth').textContent=`${layer.hemi==='L'?'Left':'Right'} hemisphere · ${layer.depth}`;
   $('klinglerTitle').textContent=layer.title;
-  $('klinglerNote').textContent=layer.note;
+  const publication=document.createElement('a');
+  publication.href=`https://pubmed.ncbi.nlm.nih.gov/${layer.pmid}/`;
+  publication.textContent=`PMID ${layer.pmid}`;
+  publication.target='_blank';
+  publication.rel='noopener noreferrer';
+  $('klinglerNote').replaceChildren(layer.note+' ',publication);
   $('klinglerPrev').disabled=klingler.step===0;
   $('klinglerNext').disabled=klingler.step===KLINGLER_STRATA.length-1;
   $('klinglerDec').setAttribute('aria-pressed',String(klingler.dec));
@@ -848,7 +881,7 @@ $('atlasCopyLink').addEventListener('click',async()=>{
 $('atlasFit').addEventListener('click',()=>{scene?.setView(scene.state.view);});
 $('atlasCinematic').addEventListener('click',()=>{litOptOut=cinematic;setCinematic(!cinematic);closeViews();});
 $('atlasKlingler')?.addEventListener('click',()=>{sendKlingler({type:klingler.active?'exit':'enter',step:klingler.active?klingler.step:1});closeViews();});
-$('atlasDirectionColor')?.addEventListener('click',()=>{if(!scene)return;const next=$('atlasDirectionColor').getAttribute('aria-pressed')!=='true';$('atlasDirectionColor').setAttribute('aria-pressed',String(next));scene.setTractDirectionColor(next);$('cinematicLegend').hidden=!(cinematic||next);closeViews();});
+$('atlasDirectionColor')?.addEventListener('click',()=>{if(!scene)return;const next=$('atlasDirectionColor').getAttribute('aria-pressed')!=='true';$('atlasDirectionColor').setAttribute('aria-pressed',String(next));scene.setTractDirectionColor(next);syncLessonKey();$('cinematicLegend').hidden=!(cinematic||next);closeViews();});
 // The level applies on every input, with no easing, so prefers-reduced-motion needs no separate path. Glass and Solid are written to the URL, the Peel percent is not.
 $('cinematicPeelRange').addEventListener('input',()=>sendCortex({type:'level',value:$('cinematicPeelRange').value}));
 for(const b of document.querySelectorAll('[data-cortex-mode]'))b.addEventListener('click',()=>sendCortex({type:'mode',mode:b.dataset.cortexMode}));

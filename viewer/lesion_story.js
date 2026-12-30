@@ -4,12 +4,9 @@
 // literal slice of TEMPLATES; the only free text on the page is a verbatim quote object from
 // lesion_model.js's evidenceFor/namedDeficits.
 //
-// Reviewer correction (2026-09-27), applied here instead of the original section 7 text:
-// DRTT_L and DRTT_R each have three applying claims, but every one carries a site or the
-// bilateral condition, so headlines() drops all three and namedDeficits() is empty for a
-// DRTT-only lesion. The old rules would then say "No quoted evidence for any bundle it cuts",
-// which is false: there IS quoted evidence, it just only holds for a named site or a bilateral
-// lesion. Sentence 4 is now the first match of named / qualified / otherSide / noneQuoted, and
+// A bilateral-only fornix claim or a site-specific optic radiation claim may apply to the
+// selected hemisphere while failing headlines(). Keep those quotes in the qualified branch.
+// Sentence 4 is the first match of named / qualified / otherSide / noneQuoted, and
 // topUnquoted is a conditional addendum right after it, not a fifth alternative.
 import {evidenceFor as defaultEvidenceFor, headlines} from './lesion_model.js';
 import {bundleLabel} from './atlas_glossary.js';
@@ -22,11 +19,11 @@ export const TEMPLATES=Object.freeze({
   top:'Most cut: {bundle1}, {c1} of {t1}.',
   next1:'Then {bundle2}.',
   next2:'Then {bundle2} and {bundle3}.',
-  named:'The quoted notes name {list} for the bundles it cuts.',
-  qualified:'The quoted notes for the bundles it cuts hold only for a named site or a bilateral lesion. They are listed under Quotes and sources.',
-  otherSide:'No quoted evidence for a {hemi} hemisphere lesion of the bundles it cuts.',
-  noneQuoted:'No quoted evidence for any bundle it cuts.',
-  topUnquoted:'{bundle1}: no quoted evidence.',
+  named:'Selected studies report {list} for these pathways. The sphere cannot predict a patient’s response.',
+  qualified:'These studies concern a specific site or bilateral damage. See Findings and sources.',
+  otherSide:'No study linked here for a {hemi} hemisphere lesion of the bundles it cuts.',
+  noneQuoted:'No study linked here for any bundle it cuts.',
+  topUnquoted:'{bundle1}: no study linked here.',
   margin:'The {m} mm margin reaches {k} more sampled streamlines.',
   marginSingular:'The {m} mm margin reaches {k} more sampled streamline.',
   marginNone:'The {m} mm margin reaches no further streamline.',

@@ -59,7 +59,7 @@ try{
   }
   await next();await page.locator('#revisedResponse').fill(`Reconsidered teaching answer ${id}`);await next();
   // Cases with a Decide stage lock a choice before the conference response; commit the first option, then continue.
-  if(await page.locator('.decision-options').count()){await page.locator('.decision-options input').first().check();await page.getByRole('button',{name:'Commit choice'}).click();await page.getByText('Choice committed.',{exact:false}).first().waitFor();report.checks.push(`${id}: decision committed`);await next();}
+  if(await page.locator('.decision-options').count()){assert(await page.locator('.stage-actions .primary').isDisabled(),'A case decision must be committed before progressing');await page.locator('.decision-options input').first().check();await page.getByRole('button',{name:'Commit choice'}).click();await page.getByText('Choice committed.',{exact:false}).first().waitFor();report.checks.push(`${id}: decision committed`);await next();}
   await page.locator('#finalResponse').fill(`Final teaching response ${id}`);
   await page.getByRole('button',{name:'Speak',exact:true}).click();
   if(index===0){

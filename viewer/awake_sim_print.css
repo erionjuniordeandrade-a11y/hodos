@@ -14,4 +14,6 @@
   .sim-debrief-hero,.sim-score-card,.sim-diag-card,.sim-fn-box,.sim-tract-audit-row{background:white;border-color:rgb(153 153 153);color:rgb(17 20 24);break-inside:avoid}
   .sim-composite-val,.sim-score-name,.sim-score-num,.sim-debrief-summary,.sim-fn-list,.sim-tract-audit-row,.sim-timeline-list{color:rgb(17 20 24)!important}
   .sim-timeline-list{max-height:none;overflow:visible}
+  .sim-evidence p{break-inside:avoid;color:#111}
+  .sim-evidence a,.sim-evidence summary,.sim-score-detail,.sim-diag-mistakes{color:#111!important}
 }

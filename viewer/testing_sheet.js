@@ -4,6 +4,9 @@ const el = (tag, props = {}, ...children) => {
   return node;
 };
 
+const cite = row => row.citations?.length
+  ? el('span', {className: 'sheet-meta', textContent: 'Refs. ' + row.citations.join(', ')}) : null;
+
 function taskColumnItems(tasks, emptyText) {
   if (!tasks.length) return el('p', {className: 'sheet-empty', textContent: emptyText});
   return el(
@@ -15,7 +18,7 @@ function taskColumnItems(tasks, emptyText) {
         {},
         el('strong', {textContent: t.name}),
         el('span', {className: 'sheet-meta', textContent: `${t.timing} (${t.targets.join(', ')})`}),
-        el('span', {className: 'sheet-caveat', textContent: t.caveat}),
+        el('span', {className: 'sheet-caveat', textContent: t.caveat}), cite(t),
       ),
     ),
   );
@@ -29,7 +32,7 @@ function trapColumnItems(sheet, formatBundle) {
         'li',
         {className: 'sheet-trap-item'},
         el('strong', {textContent: b.isBlindSpot ? `${b.name} (Blind spot)` : b.name}),
-        el('span', {className: 'sheet-caveat', textContent: b.blindSpot}),
+        el('span', {className: 'sheet-caveat', textContent: b.blindSpot}), cite(b),
       ),
     );
   }
@@ -39,7 +42,7 @@ function trapColumnItems(sheet, formatBundle) {
         'li',
         {className: 'sheet-untestable-item'},
         el('strong', {textContent: `${u.name} (Corridor only)`}),
-        el('span', {className: 'sheet-caveat', textContent: u.execution}),
+        el('span', {className: 'sheet-caveat', textContent: u.execution}), cite(u),
       ),
     );
   }
@@ -53,7 +56,7 @@ function trapColumnItems(sheet, formatBundle) {
       ),
     );
   }
-  if (!items.length) return el('p', {className: 'sheet-empty', textContent: 'No blind spots or untestable corridors in this selection.'});
+  if (!items.length) return el('p', {className: 'sheet-empty', textContent: 'No additional limitations listed for this selection.'});
   return el('ul', {className: 'sheet-list'}, ...items);
 }
 
@@ -100,8 +103,8 @@ export function renderTestingSheet(
         el(
           'tr',
           {},
-          el('th', {scope: 'col', textContent: 'Map ≤ 4 s DES / HF probe'}),
-          el('th', {scope: 'col', textContent: 'Monitor continuously'}),
+          el('th', {scope: 'col', textContent: 'Mapping tasks and motor probes'}),
+          el('th', {scope: 'col', textContent: 'Monitoring tasks'}),
           el('th', {scope: 'col', textContent: thirdColTitle}),
         ),
       ),
@@ -111,8 +114,8 @@ export function renderTestingSheet(
         el(
           'tr',
           {},
-          el('td', {}, taskColumnItems(sheet.mapTasks, 'No real-time focal mapping task.')),
-          el('td', {}, taskColumnItems(sheet.monitorTasks, 'No continuous monitoring surrogate.')),
+          el('td', {}, taskColumnItems(sheet.mapTasks, 'No focal mapping task listed.')),
+          el('td', {}, taskColumnItems(sheet.monitorTasks, 'No monitoring task listed.')),
           el('td', {}, trapColumnItems(sheet, formatBundle)),
         ),
       ),
@@ -135,7 +138,7 @@ export function renderTestingSheet(
               {},
               el('strong', {textContent: sig.name}),
               el('span', {className: 'sheet-meta', textContent: sig.errorSignature}),
-              el('span', {className: 'sheet-caveat', textContent: sig.execution}),
+              el('span', {className: 'sheet-caveat', textContent: sig.execution}), cite(sig),
             ),
           ),
         ),
@@ -148,7 +151,7 @@ export function renderTestingSheet(
       el(
         'section',
         {className: 'sheet-section'},
-        el('h3', {textContent: 'Verified PubMed / DOI sources'}),
+        el('h3', {textContent: 'References and scope'}),
         el(
           'ol',
           {className: 'sheet-sources'},

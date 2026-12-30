@@ -113,7 +113,7 @@ export function validateTestingRegistry(tractFamilies = null, parcelCodes = null
     }
   }
 
-  for (const mod of MODALITIES) {
+  for (const mod of [...MODALITIES, ...COMPARISON_ROWS]) {
     if (!mod.sourceIds.length || mod.sourceIds.some(id => !TESTING_SOURCES[id])) {
       throw new Error(`Unresolved source on modality ${mod.id}`);
     }
@@ -234,17 +234,27 @@ export function validateTestingRegistry(tractFamilies = null, parcelCodes = null
 
 validateTestingRegistry();
 
+const CLINICAL_QUERIES = {
+  'broca':['ctx-ifg-left'], 'brocas area':['ctx-ifg-left'], 'ba44':['ctx-ifg-left'],
+  'area 4':['ctx-precentral-left'], 'plic':['cst-bilateral'], 'corona radiata':['cst-bilateral'],
+  'temporal lobectomy':['or-bilateral','ilf-vof-left-reading','uf-left','ifof-left','ifof-right'],
+  'insular glioma':['ifof-left','ifof-right','uf-left','af-left','af-right','slf3-left','cst-bilateral'],
+};
 export function filterProtocols({kind = 'all', hemi = 'all', mode = 'all', query = ''} = {}) {
   const safeKind = VALID_KINDS.has(kind) ? kind : 'all';
   const safeHemi = VALID_HEMIS.has(hemi) ? hemi : 'all';
   const safeMode = mode === 'all' || modeOf(mode) ? mode : 'all';
   const q = String(query ?? '').trim().toLowerCase();
 
+  const topic = q.replace(/[’']/g,'').replace(/^(left|right) /,'');
+  const related = CLINICAL_QUERIES[topic === 'insula' ? 'insular glioma' : topic];
   return TARGET_PROTOCOLS.filter(p => {
     if (safeKind !== 'all' && p.kind !== safeKind) return false;
     if (safeHemi !== 'all' && p.hemi !== 'both' && p.hemi !== safeHemi) return false;
     if (safeMode !== 'all' && p.mode !== safeMode && !p.secondaryModes.includes(safeMode)) return false;
     if (!q) return true;
+    if (related) return related.includes(p.id) &&
+      !(q.startsWith('left ') && p.hemi==='R' || q.startsWith('right ') && p.hemi==='L');
     const taskText = [...p.mappingTasks, ...p.monitoringTasks]
       .map(id => taskOf(id)?.name ?? '')
       .join(' ');
@@ -338,6 +348,8 @@ export function evaluateDrill(drillId, optionId) {
     correct: option.correct,
     rationale: option.rationale,
     correctOptionId: correctOption.id,
+    correctLabel: correctOption.label,
+    correctRationale: correctOption.rationale,
     targetId: drill.targetId,
     sourceIds: drill.sourceIds,
   };

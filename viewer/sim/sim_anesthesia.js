@@ -33,9 +33,7 @@ export const HYPOTENSION_MAP_MMHG = 65;
 export const HYPERCAPNIA_ETCO2_MMHG = 50;
 export const BULGING_SWELLING_MM = 1.5;
 const HYPOTENSION_MEP_FLOOR_PCT = 55;
-// An aspiration step at least MOTOR_TRACT_RANGE_MM from the motor tracts reports at least this dMEP.
-const CLEAR_OF_TRACTS_MEP_PCT = 92;
-const MOTOR_TRACT_RANGE_MM = 8;
+
 const LOCAL_ANESTHETIC_SEC = 45;
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -177,14 +175,11 @@ export function afterResectionStep(state, step, bleedStarted) {
   const raw = traction + (bleedStarted ? 1.5 : 0);
   const painNrs = clamp(a.painNrs + raw * (a.localBlockSec > 0 ? 0.3 : 1), 0, 10);
   const bulging = swellingOf(a, state) >= BULGING_SWELLING_MM;
-  // During a low-pressure drop the step still says what the tracts allow. Within
-  // MOTOR_TRACT_RANGE_MM, or after new damage, that value stands; clear of the tracts
-  // the step only echoes the held amplitude, so the earlier value stands.
-  const allowed = step.nextMonitoring?.mepAmplitudePct;
-  const distMm = step.nextMonitoring?.nearestMotorDistMm;
-  const clear = allowed >= CLEAR_OF_TRACTS_MEP_PCT && (distMm == null || distMm >= MOTOR_TRACT_RANGE_MM);
-  const mepBeforeDropPct = !a.hypotensionMepDrop || allowed == null ? a.mepBeforeDropPct
-    : clear ? Math.max(allowed, a.mepBeforeDropPct ?? allowed) : allowed;
+  // An aspiration during hypotension can lower the structural ceiling.
+  // Distance alone must never change the target for recovery.
+  const mepBeforeDropPct = a.hypotensionMepDrop && a.mepBeforeDropPct != null
+    ? Math.min(a.mepBeforeDropPct, step.nextIschemia?.recoveryCeilingPct ?? 100)
+    : a.mepBeforeDropPct;
   return withPeaks({
     ...a,
     mepBeforeDropPct,
@@ -197,7 +192,7 @@ const REQUESTS = {
   local_anesthetic: (a) => ({
     next: { ...a, painNrs: Math.max(0, a.painNrs - 5), localBlockSec: 600 },
     costSec: LOCAL_ANESTHETIC_SEC,
-    message: `Local anesthetic to the dura and wound edge (${LOCAL_ANESTHETIC_SEC} s). Pain eases without added sedation.`,
+    message: `Local anesthetic requested. The patient reports less pain.`,
   }),
   opioid_bolus: (a) => ({
     next: { ...a, painNrs: Math.max(0, a.painNrs - 4), sedationPct: Math.min(100, a.sedationPct + 22) },
@@ -243,7 +238,7 @@ export const CONFOUND_MESSAGES = Object.freeze({
 /** Why an excluded trial cannot be used: the patient's state, else the afterdischarge. */
 export function excludedTrialMessage(trial, use) {
   return CONFOUND_MESSAGES[trial?.stateConfound]
-    ?? `Afterdischarges can spread beyond the stimulation site. This response cannot be ${use}.`;
+    ?? `The exercise excludes trials with afterdischarges. This response cannot be ${use}.`;
 }
 
 /** While low pressure holds the dMEP down, an aspiration step cannot raise it. */
@@ -346,23 +341,23 @@ export function vitalsAdvice(state) {
   const lighten = requestTarget('lighten_sedation');
   if (mapOf(a, state.perforatorIschemia?.mapBoostActive) < HYPOTENSION_MAP_MMHG) {
     return { id: 'raise_pressure', target: requestTarget('vasopressor'),
-      text: 'MAP is low. Right panel · Anesthesia → Vasopressor, then lighten sedation.' };
+      text: 'The simulated MAP is low. Review the anesthesia controls.' };
   }
   if (level === 'oversedated') {
     return { id: 'lighten_sedation', target: lighten,
-      text: 'The patient is oversedated and cannot follow tasks or breathing instructions. Right panel · Anesthesia → Lighten sedation.' };
+      text: 'The patient is oversedated and cannot follow tasks or breathing instructions. Review the sedation control.' };
   }
   if (swellingOf(a, state) >= BULGING_SWELLING_MM) {
     return { id: 'coach_breathing', target: requestTarget('coach_breathing'),
-      text: 'EtCO₂ is high and the brain is bulging. Right panel · Anesthesia → Coach breathing before aspirating.' };
+      text: 'EtCO₂ is high and the brain is bulging. Review the breathing control.' };
   }
   if (a.painNrs >= SEVERE_PAIN_NRS) {
     return { id: 'treat_pain', target: requestTarget('local_anesthetic'),
-      text: 'Severe pain: task trials are unreadable. Right panel · Anesthesia → Local anesthetic (costs awake time) or Opioid bolus (sedates).' };
+      text: 'Severe pain. The exercise excludes this trial. Review pain control.' };
   }
   if (level === 'drowsy') {
     return { id: 'lighten_sedation', target: lighten,
-      text: 'The patient is drowsy; slowed answers are not site-specific. Right panel · Anesthesia → Lighten sedation.' };
+      text: 'The patient is drowsy; slowed answers are not site-specific. Review the sedation control.' };
   }
   return null;
 }

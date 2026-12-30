@@ -18,12 +18,12 @@ export const SOURCES_LINK={key:'sources',label:'Sources',href:'./atlas-sources.h
 // One row per practice tool. `duration` is stated only where the tool itself states one.
 export const PRACTICE_TOOLS=Object.freeze([
   {key:'lesion-lab',name:'Lesion Lab',href:'./labs/lesion-lab.html',purpose:'Place a lesion sphere in group-average white matter and read which sampled bundles it cuts.',duration:null},
-  {key:'awake-sim',name:'Awake Mapping Simulator',href:'./labs/awake-sim.html',purpose:'Rehearse awake cortical mapping with simulated stimulation and live ECoG in four cases.',duration:null},
+  {key:'awake-sim',name:'Awake Mapping Simulator',href:'./labs/awake-sim.html',purpose:'Interpret fictional mapping responses across four anatomies, each with low-grade, high-grade and redo variants.',duration:null},
   {key:'testing',name:'Testing Guide',href:'./testing.html',purpose:'Match tracts and cortical territories to mapping tasks and continuous monitoring.',duration:null},
-  {key:'drills',name:'90-Second Puzzles',href:'./labs/drills.html',purpose:'Timed surgical anatomy puzzles on the reference brain.',duration:'90 seconds each'},
+  {key:'drills',name:'90-Second Puzzles',href:'./labs/drills.html',purpose:'Timed fictional scenarios on the reference brain.',duration:'90 seconds each'},
   {key:'case-conference',name:'Case Conference',href:'./case-conference.html',purpose:'Commit to an anatomical interpretation of a fictional glioma case, then compare it with the debrief.',duration:null},
   {key:'mips',name:'MIPS Corridors',href:'./mips.html',purpose:'Compare two illustrative access corridors to one fictional deep target.',duration:null},
-  {key:'connections',name:'Connections',href:'./connections.html',purpose:'Browse the authored relationships as a quoted graph.',duration:null},
+  {key:'connections',name:'Connections',href:'./connections.html',purpose:'Explore published anatomical and functional relationships and open each study.',duration:null},
 ]);
 
 // Every page and the header item that marks it. Pages not listed (the landing page, the 404) mark none.

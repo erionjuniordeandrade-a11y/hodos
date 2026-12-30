@@ -1,6 +1,7 @@
 import {openBuiltSite, routeBuiltSite, localAssetResponse} from './built_site.mjs';
 import assert from 'node:assert/strict';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
+import {PNG} from 'pngjs';
 import {createHash} from 'node:crypto';
 import {chromium,request} from 'playwright';
 import {LESSONS,CONTENT_VERSION} from '../../viewer/lesson_content.js';
@@ -225,7 +226,16 @@ try{
   assert.equal(await page.title(),'Central region & descending motor pathways · Hodos');
   assert.equal(await page.locator('h1').innerText(),'Central region & descending motor pathways');
   assert.equal(await page.locator('details.lesson-explanation[open]').count(),0);
-  await page.screenshot({path:`${out}/lesson-motor-cst.png`,fullPage:true});
+  // The full lesson can exceed the GPU's maximum texture height. Keep the
+  // complete page at native resolution by stitching non-overlapping clips.
+  const {width,height}=await page.evaluate(()=>({width:document.documentElement.scrollWidth,height:document.documentElement.scrollHeight}));
+  const lessonImage=new PNG({width,height});
+  for(let y=0;y<height;y+=4096){
+    const clip={x:0,y,width,height:Math.min(4096,height-y)};
+    const tile=PNG.sync.read(await page.screenshot({clip,fullPage:true}));
+    PNG.bitblt(tile,lessonImage,0,0,width,clip.height,0,y);
+  }
+  await writeFile(`${out}/lesson-motor-cst.png`,PNG.sync.write(lessonImage));
   await page.goto(new URL('/atlas-sources.html',base).href);
   assert.match(await page.locator('main .creator-credit').innerText(),/neurosurgeon based in Porto Alegre/);
   assert.equal(await page.getByRole('link',{name:'Professional website'}).getAttribute('href'),'https://www.dreriondeandrade.com.br/');
@@ -234,7 +244,7 @@ try{
   await page.screenshot({path:`${out}/sources.png`,fullPage:true});
   await page.goto(new URL('/testing',base).href);
   assert.equal(await page.title(),'Testing Guide · Hodos');
-  assert.equal(await page.locator('h1').innerText(),'How to test it. Monitoring or mapping.');
+  assert.equal(await page.locator('h1').innerText(),'Mapping or monitoring?');
   assert.equal(await page.locator('footer a[href="./labs/drills"]').first().getAttribute('href'),'./labs/drills');
   const drillsPage=await get('/labs/drills');
   assert.equal(drillsPage.status(),200);

@@ -57,7 +57,7 @@ export function summarizeBaseline(state) {
   const errors = (state.stimHistory ?? []).filter((s) => s.baselineError);
   const confirmed = Object.values(state.siteTrials ?? {}).filter((s) => s.confirmed && s.center);
   const evoked = (state.stimHistory ?? []).filter((s) => s.deficitTriggered && !s.afterdischargeTriggered && !s.seizureTriggered);
-  const baselineTags = (state.tags ?? []).filter((tag) => tag.classifiedDeficit !== 'normal' &&
+  const baselineTags = (state.tags ?? []).filter((tag) => !tag.observationOnly && tag.classifiedDeficit !== 'normal' &&
     errors.some((s) => near(s.point3, tag.point3)) && !confirmed.some((s) => near(s.center, tag.point3)) &&
     !evoked.some((s) => near(s.point3, tag.point3)));
   const tagged = baselineTags.length;

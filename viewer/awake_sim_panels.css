@@ -14,7 +14,7 @@
 .sim-mri-strip:focus-visible{border-color:var(--color-parcel-focus);outline:2px solid var(--color-focus);outline-offset:2px}
 .sim-mri-pane{margin:0;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
 .sim-mri-pane canvas{display:block;width:100%;max-height:60px;aspect-ratio:1 / 1;height:auto;background:var(--color-plate);border:1px solid var(--color-rule);border-radius:var(--radius)}
-.sim-mri-pane figcaption{font:700 0.6rem/1 var(--font-outlier);letter-spacing:0.06em;color:var(--color-muted)}
+.sim-mri-pane figcaption{font:700 0.6rem/1 var(--font-outlier);letter-spacing:0;color:var(--color-muted)}
 
 .sim-mri-dialog{padding:0;border:1px solid var(--color-rule-2);border-radius:var(--radius);background:var(--color-paper);color:var(--color-ink);max-width:min(1040px,94vw);width:94vw;box-shadow:var(--shadow-drawer)}
 .sim-mri-dialog::backdrop{background:var(--color-scrim)}
@@ -76,7 +76,9 @@
 .stim-line-center{stroke:var(--color-muted);stroke-dasharray:3 2}
 .stim-line-svg .stim-line-mark{stroke:var(--color-dec-association);stroke-width:3px}
 .stim-line-mark[data-shifted="true"]{stroke:var(--color-dec-commissural)}
-.stim-quad-grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:4px;width:140px;height:90px}
+.stim-quad-grid{position:relative;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:4px;width:140px;height:90px}
+.stim-quad-grid::after{content:"+";position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);color:var(--color-ink);background:var(--color-paper);font:700 18px/1 var(--font-outlier)}
+.stim-quad-cell svg{width:36px;height:36px}
 .stim-quad-cell{display:grid;place-items:center;border:1px solid var(--color-rule);border-radius:var(--radius);background:var(--color-paper);font:600 0.72rem/1 var(--font-outlier);color:var(--color-faint)}
 .stim-quad-cell[data-active="true"]{border-color:var(--color-parcel-focus);background:color-mix(in srgb,var(--color-parcel-focus) 22%,var(--color-paper));color:var(--color-accent-strong)}
 .stim-limb{display:grid;grid-template-columns:minmax(0,140px) auto;align-items:center;justify-content:center;column-gap:12px;max-width:100%;font-size:.76rem;font-weight:650}
@@ -101,7 +103,7 @@
 
 .sim-feed-section,.sim-tags-section{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--color-rule);padding-top:var(--space-xs)}
 .sim-feed-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-xs)}
-.sim-resp-badge{font:700 0.68rem/1 var(--font-outlier);padding:3px 6px;border-radius:var(--radius);border:1px solid var(--color-rule-2);background:var(--color-stage);color:var(--color-muted);text-transform:uppercase}
+.sim-resp-badge{font:700 0.68rem/1 var(--font-outlier);padding:3px 6px;border-radius:var(--radius);border:1px solid var(--color-rule-2);background:var(--color-stage);color:var(--color-muted)}
 .sim-resp-badge[data-status="normal"]{border-color:var(--color-dec-association);color:var(--color-dec-association)}
 .sim-resp-badge[data-status="deficit"]{border-color:var(--color-dec-commissural);color:var(--color-dec-commissural)}
 .sim-resp-badge[data-status="mep"]{border-color:var(--color-dec-projection);color:var(--color-dec-projection)}
@@ -162,9 +164,7 @@
 .sim-tract-audit-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
 .sim-tract-audit-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--color-rule);border-radius:var(--radius);background:var(--color-stage);font-size:0.76rem}
 .sim-tract-status{font:700 0.7rem/1 var(--font-outlier);padding:2px 6px;border-radius:var(--radius);border:1px solid var(--color-rule-2)}
-.sim-tract-status[data-status="preserved"]{border-color:var(--color-dec-association);color:var(--color-dec-association)}
 .sim-tract-status[data-status="risk"]{border-color:var(--color-corridor-a);color:var(--color-corridor-a)}
-.sim-tract-status[data-status="transected"]{border-color:var(--color-dec-commissural);color:var(--color-dec-commissural)}
 
 .sim-debrief-details{border-top:1px solid var(--color-rule);padding-top:var(--space-xs)}
 .sim-debrief-details summary{font-size:0.78rem;font-weight:700;color:var(--color-muted);cursor:pointer;padding:4px 0}
@@ -190,7 +190,7 @@
 .sim-vitals-box:not([data-advice="none"]){border-color:var(--color-corridor-a)}
 .sim-vitals-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0}
 .sim-vitals-grid>div{display:grid;justify-items:center;padding:4px 2px;background:var(--color-stage);border:1px solid var(--color-rule);border-radius:var(--radius)}
-.sim-vitals-grid dt{font:600 .62rem/1.2 var(--font-outlier);color:var(--color-muted);letter-spacing:.04em}
+.sim-vitals-grid dt{font:600 .62rem/1.2 var(--font-outlier);color:var(--color-muted);letter-spacing:0}
 .sim-vitals-grid dd{margin:0;display:grid;justify-items:center}
 .sim-vitals-grid b{font:700 1rem/1.25 var(--font-outlier);font-variant-numeric:tabular-nums;color:var(--color-ink)}
 .sim-vitals-grid b[data-alarm="true"]{color:var(--color-dec-commissural)}

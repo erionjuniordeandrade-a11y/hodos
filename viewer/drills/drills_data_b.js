@@ -1,138 +1,206 @@
-// Curated mid-OR surgical puzzles 4-6 (right parietal, left SMA, left posterior temporal).
-// Fictional teaching cases with a presumed low-grade glioma. See drills_data.js for conventions.
+// Fictional exercises. Coordinates place markers on the reference atlas only.
 import { definePuzzle } from './drills_model.js';
 
 export const PUZZLE_4 = definePuzzle({
-  number: 4, id: 'p4-right-parietal-neglect',
-  title: '#4 · Right Parietal Subtle Extinction — SLF-II R',
-  corridor: 'Right inferior parietal lobule, SLF-II', scenarioId: 'right-parietal', seed: 1104,
-  hemisphere: 'R', eorStartPct: 65, activeTask: 'double_task', ecogState: 'IDLE',
-  patientUtterance: 'Cat... bell... anchor... [left arm slides off the armrest, unnoticed]',
-  clinicalPrompt: 'At 65% EoR, Line Bisection is nearly centered (+3%). Yet during Double-Task the patient keeps dropping the left arm while naming and never notices. What now?',
-  cavityCenter: [32, -34, 24], cavityRadiusMm: 11, probePoint: [34.1, -44.2, 34.3],
-  keyTracts: ['SLF2_R', 'SLF3_R', 'OR_R'], atlasShiftMm: [2.2, -2.8, 1.5], atlasChoiceId: 'B', tags: [],
-  sculptor: {
-    tractId: 'SLF2_R', direction: [0.1, -0.7, 0.7], boundaryMm: 3, eorPerMm: 1.7, basePermPct: 4, maxPermPct: 60, baseTransPct: 15, maxTransPct: 45,
-    samples: {
-      safe: 'Day 7: attends to both sides. Month 6: normal.',
-      caution: 'Day 7: misses items on the left of a page. Month 6: mostly resolved.',
-      critical: 'Day 7: ignores the left half of space, bumps into doorways. Month 6: persistent left neglect.',
-    },
-  },
-  choices: [
-    { id: 'A', label: 'Respect the right SLF-II / spatial-attention boundary and stop deeper resection',
-      detail: 'The Double-Task extinction is the real signal. Line Bisection missed it.',
-      eorFinalPct: 68, permanentProbPct: 4, transientProbPct: 25, isOptimal: true, sculptDeltaMm: 0.5,
-      day7Outcome: 'Mild transient left inattention', month6Outcome: 'Normal attention',
-      livedPatientSim: 'Day 7: occasionally misses the left of a plate. Month 6: no neglect on bedside testing.',
-      teachingTakeaway: 'Right-hemisphere attention needs a dual-task load. Single-task bisection can read normal.' },
-    { id: 'B', label: 'Continue resecting because Line Bisection was normal',
-      detail: 'The standard test is fine, so keep going.',
-      eorFinalPct: 82, permanentProbPct: 45, transientProbPct: 30, isOptimal: false, sculptDeltaMm: 5,
-      day7Outcome: 'Dense left hemispatial neglect', month6Outcome: 'Persistent neglect in many simulated cases',
-      livedPatientSim: 'Day 7: eats only the right half of the plate, unaware of the left arm. Month 6: still needs cues on the left.',
-      teachingTakeaway: 'Neglect disables rehabilitation and independence more than a language slip.' },
-    { id: 'C', label: 'Switch to Pseudoword Repetition',
-      detail: 'Test a different cognitive domain.',
-      eorFinalPct: 74, permanentProbPct: 28, transientProbPct: 20, isOptimal: false, sculptDeltaMm: 3,
-      day7Outcome: 'Left inattention after false reassurance', month6Outcome: 'Residual neglect',
-      livedPatientSim: 'Day 7: repeats words perfectly, ignores the left side. Month 6: residual left-sided inattention.',
-      teachingTakeaway: 'A language task in the non-dominant parietal lobe cannot test spatial attention.' },
-    { id: 'D', label: 'Close the cavity now without re-checking Double-Task',
-      detail: 'Stop here and skip a repeat of the abnormal task.',
-      eorFinalPct: 65, permanentProbPct: 6, transientProbPct: 20, isOptimal: false, sculptDeltaMm: 0,
-      day7Outcome: 'Mild left inattention', month6Outcome: 'Mostly normal',
-      livedPatientSim: 'Day 7: mild inattention to the left. Month 6: near normal.',
-      teachingTakeaway: 'Safe, but you gave up the chance to confirm the boundary and could have removed a little more.' },
+  "number": 4,
+  "id": "p4-right-parietal-neglect",
+  "tractPage": "slf2",
+  "corridor": "Right inferior parietal lobule, SLF-II",
+  "hemisphere": "R",
+  "activeTask": "double_task",
+  "ecogState": "IDLE",
+  "patientUtterance": "Cat... bell... anchor... [left arm slides off the armrest, unnoticed]",
+  "cavityCenter": [
+    32,
+    -34,
+    24
   ],
+  "cavityRadiusMm": 11,
+  "probePoint": [
+    34.1,
+    -44.2,
+    34.3
+  ],
+  "keyTracts": [
+    "SLF2_R",
+    "SLF3_R",
+    "OR_R"
+  ],
+  "title": "#4 · Arm drift during naming",
+  "clinicalPrompt": "Line bisection was near the midpoint. While naming pictures, the patient stops maintaining arm position. What would help interpret the change?",
+  "evidence": [
+    {
+      "pmid": "23417885",
+      "label": "Spatial attention and parietofrontal stimulation",
+      "finding": "During awake surgery, stimulation along the second branch of the superior longitudinal fasciculus (SLF II) disrupted line bisection.",
+      "limit": "The study assessed spatial attention with line bisection. It did not validate arm drift during naming as a sign of SLF II injury."
+    }
+  ],
+  "choices": [
+    {
+      "id": "A",
+      "label": "Pause and recheck strength and attention separately, then repeat the dual task",
+      "detail": "Compare arm position and naming in isolation with performance during the combined task. Record what changes without assigning the observation to a single bundle.",
+      "teachingTakeaway": "The combined task changed. Which component changed first?",
+      "isOptimal": true
+    },
+    {
+      "id": "B",
+      "label": "Continue because bisection was near the midpoint",
+      "teachingTakeaway": "Bisection did not test arm position during naming.",
+      "isOptimal": false
+    },
+    {
+      "id": "C",
+      "label": "Test only pseudoword repetition",
+      "teachingTakeaway": "That would leave the arm observation unexplained.",
+      "isOptimal": false
+    },
+    {
+      "id": "D",
+      "label": "Assign the drift to permanent neglect",
+      "teachingTakeaway": "A single combined-task observation establishes neither a cause nor a prognosis.",
+      "isOptimal": false
+    }
+  ]
 });
 
 export const PUZZLE_5 = definePuzzle({
-  number: 5, id: 'p5-sma-fat-vs-cst',
-  title: '#5 · Transient SMA Arrest vs. True PLIC Motor Threat',
-  corridor: 'Left superior frontal / SMA', scenarioId: 'left-sma-frontal', seed: 1105,
-  hemisphere: 'L', eorStartPct: 60, activeTask: 'counting', ecogState: 'IDLE',
-  patientUtterance: 'I... [no speech for six seconds, limbs strong] ...sorry, I just could not start.',
-  clinicalPrompt: 'At 60% EoR bipolar stimulation elicits initiation arrest (FAT/SMA). Cathodal HF train-of-5 shows no MEP up to 10 mA and the cortical strip dMEP is 100%. What is your plan?',
-  cavityCenter: [-13, 22, 53], cavityRadiusMm: 10, probePoint: [-15.5, 17.6, 50.8],
-  keyTracts: ['FAT_L', 'CST_L', 'CC'], atlasShiftMm: [1.5, -1.0, 0.8], atlasChoiceId: 'B', tags: [],
-  sculptor: {
-    tractId: 'CST_L', direction: [-0.1, -1, -0.2], boundaryMm: 6, eorPerMm: 1.8, basePermPct: 3, maxPermPct: 70, baseTransPct: 40, maxTransPct: 70,
-    samples: {
-      safe: 'Day 7: akinetic, mute for days (SMA syndrome), strength normal. Month 6: speech and movement recovered.',
-      caution: 'Day 7: marked SMA syndrome with mild clumsiness. Month 6: recovered.',
-      critical: 'Day 7: leg and hand weakness beyond SMA syndrome. Month 6: persistent paresis.',
-    },
-  },
-  choices: [
-    { id: 'A', label: 'Continue resecting the infiltrated SMA core and expect transient SMA syndrome',
-      detail: 'No MEP up to 10 mA and a stable dMEP argue against a nearby corticospinal tract. SMA syndrome usually recovers.',
-      eorFinalPct: 85, permanentProbPct: 6, transientProbPct: 70, isOptimal: true, sculptDeltaMm: 3,
-      day7Outcome: 'SMA syndrome: initiation arrest, strength intact', month6Outcome: 'About 90% recover by 3-6 months',
-      livedPatientSim: 'Day 7: mute and akinetic but strong. Month 6: speaks and moves normally, small fine-motor slowing.',
-      teachingTakeaway: 'Counsel the family about transient SMA syndrome, then use HF and dMEP to prove the CST is far.' },
-    { id: 'B', label: 'Abort the resection assuming permanent CST injury',
-      detail: 'Initiation arrest might mean the motor system is at risk.',
-      eorFinalPct: 60, permanentProbPct: 2, transientProbPct: 5, isOptimal: false, sculptDeltaMm: 0,
-      day7Outcome: 'No new deficit', month6Outcome: 'No deficit, large residual tumor',
-      livedPatientSim: 'Day 7: intact. Month 6: intact; a large infiltrated SMA remnant needs more treatment.',
-      teachingTakeaway: 'Misreading SMA arrest as CST injury trades extent of resection for no safety gain.' },
-    { id: 'C', label: 'Escalate 60 Hz bipolar to 6.0 mA over M1',
-      detail: 'Check motor cortex harder.',
-      eorFinalPct: 62, permanentProbPct: 10, transientProbPct: 45, isOptimal: false, sculptDeltaMm: 1,
-      day7Outcome: 'Afterdischarge or seizure risk', month6Outcome: 'Mostly recovered',
-      livedPatientSim: 'Day 7: seizure during stimulation, tired afterwards. Month 6: near baseline.',
-      teachingTakeaway: 'The right tool for subcortical motor safety is HF monopolar, not high-current bipolar.' },
-    { id: 'D', label: 'Stop testing and resect posteriorly toward the precentral gyrus',
-      detail: 'Follow the tumor back toward M1.',
-      eorFinalPct: 80, permanentProbPct: 55, transientProbPct: 40, isOptimal: false, sculptDeltaMm: 6,
-      day7Outcome: 'Contralateral weakness', month6Outcome: 'Persistent paresis in most simulated cases',
-      livedPatientSim: 'Day 7: right hand and leg weak. Month 6: still weak, needs a brace.',
-      teachingTakeaway: 'Never resect toward M1 without continuous motor monitoring.' },
+  "number": 5,
+  "id": "p5-sma-fat-vs-cst",
+  "tractPage": "fat",
+  "corridor": "Left superior frontal / SMA",
+  "hemisphere": "L",
+  "activeTask": "counting",
+  "ecogState": "IDLE",
+  "patientUtterance": "I… [pauses] I could not get started.",
+  "cavityCenter": [
+    -13,
+    22,
+    53
   ],
+  "cavityRadiusMm": 10,
+  "probePoint": [
+    -15.5,
+    17.6,
+    50.8
+  ],
+  "keyTracts": [
+    "FAT_L",
+    "CST_L",
+    "CC"
+  ],
+  "title": "#5 · Initiation difficulty with stable MEPs",
+  "clinicalPrompt": "At a deep frontal site, stimulation repeatedly interrupts speech initiation. Strength and monitored motor evoked potentials (MEPs) are unchanged. Which response respects both observations?",
+  "evidence": [
+    {
+      "pmid": "33615216",
+      "label": "Motor deficits despite stable MEPs",
+      "finding": "A perirolandic surgery series reported persistent motor deficits despite stable muscle MEPs, associated with resections involving supplementary motor, dorsal premotor and anterior cingulate regions.",
+      "limit": "This association does not predict the course of an individual speech disturbance."
+    },
+    {
+      "pmid": "25816090",
+      "label": "Deep frontal language mapping",
+      "finding": "In dominant frontal glioma surgery, mapping identified language responses associated with the left frontal aslant tract.",
+      "limit": "The fictional response alone cannot identify that tract."
+    }
+  ],
+  "choices": [
+    {
+      "id": "A",
+      "label": "Preserve the reproducible positive site and reassess initiation separately from strength",
+      "detail": "Keep the positive site marked. Compare spontaneous initiation with cued movement and speech, without promising recovery or diagnosing a particular tract injury.",
+      "teachingTakeaway": "Speech initiation changed even though the monitored motor signal did not.",
+      "isOptimal": true
+    },
+    {
+      "id": "B",
+      "label": "Assume permanent corticospinal injury",
+      "teachingTakeaway": "The scenario provides no follow-up or evidence of permanent injury.",
+      "isOptimal": false
+    },
+    {
+      "id": "C",
+      "label": "Test only primary motor cortex",
+      "teachingTakeaway": "The reproducible speech finding would remain unexplored.",
+      "isOptimal": false
+    },
+    {
+      "id": "D",
+      "label": "Dismiss the response because MEPs are stable",
+      "teachingTakeaway": "That interpretation ignores the task that changed.",
+      "isOptimal": false
+    }
+  ]
 });
 
 export const PUZZLE_6 = definePuzzle({
-  number: 6, id: 'p6-brain-shift-af',
-  title: '#6 · 3 mm Brain Shift — Posterior Temporal AF',
-  corridor: 'Left posterior temporal, arcuate fasciculus', scenarioId: 'left-posterior-temporal', seed: 1106,
-  hemisphere: 'L', eorStartPct: 65, activeTask: 'repetition_phonological', ecogState: 'IDLE',
-  patientUtterance: 'blatrimo... platino. [hesitates] platino.',
-  clinicalPrompt: 'After 65% debulking, navigation says the AF is 6 mm away. Yet Pseudoword Repetition triggers a crisp phonemic paraphasia ("blatrimo" becomes "platino") at 3.0 mA. What now?',
-  cavityCenter: [-42, -42, 10], cavityRadiusMm: 11, probePoint: [-37.5, -35.8, 28.1],
-  keyTracts: ['AF_L', 'ILF_L', 'IFOF_L'], atlasShiftMm: [-1.8, -1.6, -1.8], atlasChoiceId: 'B', tags: [],
-  sculptor: {
-    tractId: 'AF_L', direction: [0.2, 0.5, 0.8], boundaryMm: 2, eorPerMm: 1.5, basePermPct: 4, maxPermPct: 55, baseTransPct: 10, maxTransPct: 40,
-    samples: {
-      safe: 'Day 7: normal repetition. Month 6: normal.',
-      caution: 'Day 7: occasional sound errors in long words. Month 6: recovered.',
-      critical: 'Day 7: repeats poorly, many sound swaps (conduction aphasia). Month 6: persistent repetition deficit.',
-    },
-  },
-  choices: [
-    { id: 'A', label: 'Trust live subcortical DES over drifted navigation and stop deep resection',
-      detail: 'A crisp, task-matched paraphasia at 3.0 mA beats a pre-op image: 3 mm of shift plus ~3 mm of bipolar current spread bridges a 6 mm navigated gap.',
-      eorFinalPct: 74, permanentProbPct: 5, transientProbPct: 20, isOptimal: true, sculptDeltaMm: 0.5,
-      day7Outcome: 'Mild phonemic slips', month6Outcome: 'Normal repetition',
-      livedPatientSim: 'Day 7: "That word is hard to say back." Month 6: repeats complex words normally.',
-      teachingTakeaway: 'Brain shift invalidates neuronavigation: 3 mm of shift plus ~3 mm of spread at 3.0 mA bridges a 6 mm navigated gap. Live stimulation is the ground truth.' },
-    { id: 'B', label: 'Trust pre-op DTI and take 5 mm more anteriorly and deeply',
-      detail: 'Navigation says the AF is still 6 mm away.',
-      eorFinalPct: 80, permanentProbPct: 50, transientProbPct: 25, isOptimal: false, sculptDeltaMm: 5,
-      day7Outcome: 'Conduction aphasia', month6Outcome: 'Persistent repetition deficit',
-      livedPatientSim: 'Day 7: understands but cannot repeat. Month 6: still scrambles sounds in longer words.',
-      teachingTakeaway: 'Drift of a few millimeters is enough to move a bundle from safe to cut.' },
-    { id: 'C', label: 'Switch to Counting 1-10 to verify the dorsal stream',
-      detail: 'Check speech with an automatic sequence.',
-      eorFinalPct: 76, permanentProbPct: 38, transientProbPct: 20, isOptimal: false, sculptDeltaMm: 3,
-      day7Outcome: 'Repetition deficit after false reassurance', month6Outcome: 'Partial recovery',
-      livedPatientSim: 'Day 7: counts perfectly, cannot repeat long words. Month 6: improved, still errors.',
-      teachingTakeaway: 'Counting is silent over the AF. The task has to match the tract.' },
-    { id: 'D', label: 'Re-calibrate navigation only and keep aspirating',
-      detail: 'Fix the registration and continue.',
-      eorFinalPct: 78, permanentProbPct: 42, transientProbPct: 22, isOptimal: false, sculptDeltaMm: 4,
-      day7Outcome: 'Phonemic paraphasia', month6Outcome: 'Residual repetition deficit',
-      livedPatientSim: 'Day 7: repetition clearly worse. Month 6: residual sound errors.',
-      teachingTakeaway: 'Re-registration does not undo tissue deformation after debulking.' },
+  "number": 6,
+  "id": "p6-brain-shift-af",
+  "tractPage": "af",
+  "corridor": "Left posterior temporal, arcuate fasciculus",
+  "hemisphere": "L",
+  "activeTask": "repetition_phonological",
+  "ecogState": "IDLE",
+  "patientUtterance": "blatrimo... platino. [hesitates] platino.",
+  "cavityCenter": [
+    -42,
+    -42,
+    10
   ],
+  "cavityRadiusMm": 11,
+  "probePoint": [
+    -37.5,
+    -35.8,
+    28.1
+  ],
+  "keyTracts": [
+    "AF_L",
+    "ILF_L",
+    "IFOF_L"
+  ],
+  "title": "#6 · Repetition and navigation disagree",
+  "clinicalPrompt": "During bipolar stimulation the patient repeatedly substitutes sounds on a familiar practice item. Repetition is intact off stimulation. The preoperative tract overlay appears distant. Which evidence would you retain?",
+  "evidence": [
+    {
+      "pmid": "18759577",
+      "label": "Phonemic errors during subcortical mapping",
+      "finding": "In awake left-hemisphere glioma surgery, stimulation attributed to the arcuate fasciculus elicited phonemic paraphasias.",
+      "limit": "The study does not establish that every sound substitution uniquely identifies the arcuate fasciculus."
+    },
+    {
+      "pmid": "18813171",
+      "label": "Tract position during resection",
+      "finding": "Preoperative and intraoperative tractography in glioma surgery showed changes in the position of reconstructed pathways during resection.",
+      "limit": "These observations give no displacement estimate for the fictional exercise."
+    }
+  ],
+  "choices": [
+    {
+      "id": "A",
+      "label": "Stop along this trajectory and mark the reproducible task-specific response",
+      "detail": "Keep the task result distinct from the anatomical hypothesis. The bipolar response gives no calibrated distance to the arcuate fasciculus.",
+      "teachingTakeaway": "The contrast between stimulated and unstimulated trials is reproducible.",
+      "isOptimal": true
+    },
+    {
+      "id": "B",
+      "label": "Continue because the overlay looks distant",
+      "teachingTakeaway": "The overlay cannot explain away the repeated change in speech.",
+      "isOptimal": false
+    },
+    {
+      "id": "C",
+      "label": "Use fluent counting to clear the repetition site",
+      "teachingTakeaway": "Counting would not retest the problem heard on repetition.",
+      "isOptimal": false
+    },
+    {
+      "id": "D",
+      "label": "Recalibrate navigation and disregard the response",
+      "teachingTakeaway": "Updating the image would not erase the task observation.",
+      "isOptimal": false
+    }
+  ]
 });

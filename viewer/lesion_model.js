@@ -10,8 +10,8 @@ import {CONNECTION_ROWS} from './connections_data.js';
 import {CLAIM_PROVENANCE,PMID_RECORDS,GRAPH_TO_ATLAS,UNPLACED_SUBJECTS} from './lesion_evidence.js';
 import {TEST_LENSES,LESION_PRESETS,BATTERY_TASKS} from './testing_presets_data.js';
 
-// Owner switch: true lists only statements whose cited slides carry a PMID.
-export const REQUIRE_PMID=false;
+// Only observations with a publication may be displayed.
+export const REQUIRE_PMID=true;
 // Cerebellar, peduncle, vermis and cranial nerve samples are not tested; the page says so.
 export const LAB_GROUPS=Object.freeze(['Association','Projection','Commissural']);
 export const SPARED=0,MARGIN=1,CUT=2;

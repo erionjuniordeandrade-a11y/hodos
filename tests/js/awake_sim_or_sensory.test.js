@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createInitialState, simTransition, exportSessionLog } from '../../viewer/sim/sim_fsm.js';
+import { triggerPerforatorIschemia } from '../../viewer/sim/sim_neurophys_resect.js';
 import { createTrialPrompt } from '../../viewer/sim/sim_dulip.js';
 import { createLiveUtterance, previewLiveInterruption } from '../../viewer/sim/sim_dulip_responses.js';
 import { EMG_CHANNELS, generateEmgSweep, getEmgRecruitment } from '../../viewer/sim/sim_emg.js';
@@ -106,7 +107,9 @@ test('raising MAP pauses aspiration and progressively recovers dMEP while untrea
   const initial = { ...createInitialState(scenario, { mode: 'practice' }), stage: 'SUBCORTICAL_RESECTION' };
   assert.equal(initial.perforatorIschemia.mapMmHg, 75);
   assert.equal(simTransition(initial, { type: 'RAISE_MAP' }).event.ok, false);
-  const alarm = resect(initial, 0).state;
+  const near = resect(initial, 0).state;
+  assert.equal(near.monitoring.mepAmplitudePct, 100);
+  const alarm = { ...near, ...triggerPerforatorIschemia(near) };
   const nadir = alarm.monitoring.mepAmplitudePct;
   assert.ok(nadir <= 50 && alarm.perforatorIschemia.active);
 
@@ -130,10 +133,11 @@ test('raising MAP pauses aspiration and progressively recovers dMEP while untrea
   const second = tick(first, 1);
   assert.ok(nadir < first.monitoring.mepAmplitudePct && first.monitoring.mepAmplitudePct < second.monitoring.mepAmplitudePct);
   const recovered = tick(second, 30);
-  assert.equal(recovered.monitoring.mepAmplitudePct, 100);
+  assert.equal(recovered.monitoring.mepAmplitudePct, 80);
   assert.equal(recovered.perforatorIschemia.active, false);
   assert.equal(recovered.perforatorIschemia.resectionPaused, false);
-  assert.equal(exportSessionLog(recovered).perforatorIschemia.nadirPct, nadir);
+  assert.equal(recovered.perforatorIschemia.nadirPct, nadir);
+  assert.equal("perforatorIschemia" in exportSessionLog(recovered), false);
 });
 
 test('cortical LF motor recruitment uses the same EMG channels while subcortical arrest does not trigger them', () => {

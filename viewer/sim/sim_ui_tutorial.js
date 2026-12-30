@@ -123,7 +123,7 @@ export function createTutorialController({ onStartPractice, onHintPoint, onRevea
     const announcement = step
       ? `${step.title}. ${active?.label ?? step.actionCue}`
       : tutorialState.status === 'completed'
-        ? 'Walkthrough complete. Review the four-dimension Scorecard, X-Ray tracts, and 3D Timeline Replay.'
+        ? 'Walkthrough complete. Compare your calls with the scripted responses. Explore the tracts and 3D replay.'
         : '';
     if (announcement && announcement !== lastAnnouncement) $('simAnnounce').textContent = announcement;
     lastAnnouncement = announcement;

@@ -93,6 +93,8 @@ export async function mountSurgicalViewport(container, options = {}) {
     touchAction: 'none',
   });
   renderer.domElement.setAttribute('aria-label', 'Interactive 3D awake craniotomy surgical viewport');
+  renderer.domElement.setAttribute('aria-describedby', 'simKeyboardHelp');
+  renderer.domElement.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown ArrowLeft ArrowRight Enter');
   renderer.domElement.tabIndex = 0;
   container.appendChild(renderer.domElement);
 

@@ -22,17 +22,17 @@ test('poster opens to Explore, mode changes clear stale readouts, and controls c
 
   let state = send(loading, 'READY');
   state = send(state, 'SET_PEEL', {value: 85.4});
-  state = send(state, 'SET_AMPLITUDE', {value: 18});
+  assert.throws(() => send(state, 'SET_AMPLITUDE', {value: 18}), /Unknown hero event/);
   assert.equal(state.peelPercent, 85);
-  assert.equal(state.amplitudeMa, 15);
-  const result = {outcome: 'positive'};
+  assert(!('amplitudeMa' in state));
+  const result = {outcome: 'study'};
   state = send(state, 'PROBE', {result});
   assert.equal(state.probeResult, result);
   state = send(state, 'SELECT_MODE', {mode: 'map'});
   assert.equal(state.status, 'map');
   assert.equal(state.probeResult, null);
   assert.equal(send(state, 'SET_PEEL', {value: -5}).peelPercent, 0);
-  assert.equal(send(state, 'SET_AMPLITUDE', {value: 0}).amplitudeMa, 0.5);
+  assert.throws(() => send(state, 'SET_AMPLITUDE', {value: 0}), /Unknown hero event/);
   assert.equal(send(state, 'SET_PEEL', {value: NaN}), state);
 });
 

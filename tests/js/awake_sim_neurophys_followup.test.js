@@ -45,8 +45,9 @@ describe('Brain shift, continuous monitoring and debrief scoring', () => {
     assert.ok(s.brainShift.magnitudeMm > 0 && s.brainShift.magnitudeMm <= 3.5);
     assert.equal(rWarn.state.monitoring.modality, 'dMEP_strip');
     assert.equal(rWarn.state.monitoring.ischemiaAlarm, false);
-    assert.equal(s.monitoring.mepStatus, 'warning');
-    assert.ok(s.monitoring.mepAmplitudePct >= 58 && s.monitoring.mepAmplitudePct <= 78);
+    assert.equal(s.monitoring.nearestMotorDistMm, 4);
+    assert.equal(s.monitoring.mepStatus, 'stable');
+    assert.equal(s.monitoring.mepAmplitudePct, 100);
     assert.equal(s.monitoring.continuousSpeechStatus, 'hesitant');
     assert.equal(s.monitoring.mepHistory.length, 2);
 
@@ -68,7 +69,7 @@ describe('Brain shift, continuous monitoring and debrief scoring', () => {
     assert.ok(Math.abs(queriedPt[2] - (10 - s.brainShift.vectorMm[2])) < 1e-3);
 
     const criticalCstIndex = {
-      querySphere: () => ({ tracts: {}, elapsedMs: 0.05 }),
+      querySphere: () => ({ tracts: { CST_L: { fraction: .20, minDistanceMm: 2 } }, elapsedMs: 0.05 }),
       queryAllDistances: () => [{ tractId: 'CST_L', minDistanceMm: 2.0, fraction: 0.2 }],
       queryNearestTract: (pt, id) => ({ tractId: id, found: true, minDistanceMm: 2.0, hitStreamlines: 20, totalStreamlines: 220, fraction: 0.09 }),
     };

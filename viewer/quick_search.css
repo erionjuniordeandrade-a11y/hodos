@@ -118,3 +118,5 @@
     overflow: visible;
   }
 }
+
+.quick-examples .study-link{display:inline-flex;align-items:center;min-height:var(--control-height);padding-right:var(--space-sm);font-size:var(--text-sm);font-weight:600;color:var(--color-ink)}

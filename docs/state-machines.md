@@ -58,7 +58,6 @@ Status values:
 | MIPS scene load | loading, ready, failed, disposed | `mips.js` | `__mipsTest` | Inline |
 | Connections route | a named view (`#<view id>`), a found node's neighbourhood (`#node=<name>`); inspector intro / node / link | `connections_route.js`: `ROUTE_KINDS`, `routeFromHash`, `hashFor`, `routeContent`; each route is one history entry | URL hash, `body[data-route]` | Explicit |
 | Landing video | playing, paused by the user, off screen, ended | `landing.js` | `aria-pressed` | Inline |
-| Lesson preview dialog | closed, open (opener, scroll) | `lesson_previews.js` | `body.has-lesson-preview` | Inline |
 | Testing lookup & filters | kind (all / tract / cortex) × hemi (all / L / R) × mode × query × selectedId (`select-map` clears narrowing filters); 2D map hemisphere (`L` / `R`) × layer (`both` / `cortex` / `tract`); Testing sheet `<dialog>` closed / open | `testing_model.js`: `testingStateFromSearch`, `testingStep`, `parseTestingParams`; `testing_map.js`: `mountTerritoryMap`; `testing_sheet_model.js` | URL `?target=&kind=&hemi=&mode=&q=`, `[aria-current="true"]`, `[data-map-target][data-selected="true"]`, `[data-map-layer][aria-pressed]`, `#testingSheetDialog[open]`, `__testingTest` | Explicit |
 
 ## Awake Mapping Simulator (`labs/awake-sim.html`)
@@ -78,11 +77,13 @@ Status values:
 | Cavity closure confirmation | Outside rehearsal, Close Cavity arms the footer. Cancel returns to mapping. Confirm Close dispatches cavity closure. The confirmation persists across timer ticks. | `sim/sim_ui_console.js`, `sim/sim_fsm.js` | `#closeCavityBtn`, `#confirmCloseCavityBtn`, `#cancelCloseCavityBtn` | UI |
 | Clinical drawer | Open or collapsed. Entering debrief opens the audit and focuses the title. Inspect 3D X-Ray collapses the drawer. | `sim/sim_ui_console.js`, `sim/sim_ui_debrief.js` | `#simDrawerToggle[aria-expanded]`, `#simWorkspace[data-drawer-collapsed]` | UI |
 
-## Hero Explore/Map (`/`)
+## Landing story (`/`)
 
-| Machine | States | Module | Agent handle | Status |
+| Machine | States | Module | DOM | Form |
 |---|---|---|---|---|
-| Interactive reference brain | `poster → loading → explore / map`, with `error` on load failure. Explore identifies a bundle. Map It uses the probe location and current to show a simulated DES response. | `hero_atlas_state.js`, `heroTransition`, rendered by `landing_hero.js` | `#heroAtlasWrap[data-hero-state]`, `window.__heroAtlasTest` on loopback | Explicit |
+| Story stage | `loading`, then `live` or `still` (no WebGL2, Save-Data, lost context). | `landing_story.js` | `data-story-state` | Inline |
+| Story position | acts `hero, colour, insula, tissue, index`; `move` between two acts, `hold` inside one | `landing_story_state.js`, `storyPosition` and `storyFrame` | `data-story-act` | Pure, tested |
+| Live opening (tract sheets, lessons) | `loading`, then `live` or `still`; form `brain` or `straight` | `tract_stage.js` | `data-stage-state`, `data-form` | Inline |
 
 ## 90-Second Puzzles (`/labs/drills`)
 

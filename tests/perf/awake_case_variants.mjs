@@ -34,13 +34,15 @@ async function run(viewport, name) {
     await pick('redo');
     await page.locator('#preopTitle', { hasText: /Redo/ }).waitFor();
     assert.match(await text('caseVignette'), /second operation/);
-    assert.match(await text('caseVignette'), /Baseline deficit: errors on about 20% of/);
+    assert.match(await text('caseVignette'), /Baseline deficit: occasional errors/);
+    assert.doesNotMatch(await text('caseVignette'), /%|year-old/);
     await page.screenshot({ path: out + '/' + name + '-redo-preop.png' });
 
     await pick('hgg');
     await page.locator('#preopTitle', { hasText: /High-Grade/ }).waitFor();
     assert.match(await text('caseVignette'), /^Fictional teaching case.*necrotic core/s);
-    assert.match(await text('caseVignette'), /Baseline deficit: errors on about 15% of/);
+    assert.match(await text('caseVignette'), /Baseline deficit: occasional errors/);
+    assert.doesNotMatch(await text('caseVignette'), /%|year-old/);
     await page.screenshot({ path: out + '/' + name + '-hgg-preop.png' });
 
     await page.locator('#scenarioSelect').selectOption('right-parietal');
@@ -58,6 +60,26 @@ async function run(viewport, name) {
     assert.equal(await page.locator('#variantSelect').isDisabled(), true);
     const box = await page.locator('#variantSelect').boundingBox();
     assert.ok(box.x >= 0 && box.x + box.width <= viewport.width + 1, 'variant picker fits the viewport');
+    if (name === 'phone') {
+      const brain = page.locator('#simViewport canvas');
+      const response = page.locator('#responseFeed .sim-feed-text');
+      assert.equal(await response.count(), 0);
+      await brain.focus();
+      await page.keyboard.press('ArrowRight');
+      const cursor = await page.locator('.sim-aim[data-inside="true"]').boundingBox();
+      const field = await brain.boundingBox();
+      assert.ok(cursor.x + cursor.width / 2 > field.x + field.width / 2, 'arrow moves the cursor right');
+      await page.keyboard.press('Enter');
+      await response.waitFor({ timeout: 120000 });
+      for (const element of [brain, page.locator('#stimAmplitudeUp'), response]) {
+        const bounds = await element.boundingBox();
+        assert.ok(bounds.y >= -1 && bounds.y + bounds.height <= viewport.height + 1,
+          element + ' must fit alongside the other mapping controls without scrolling');
+      }
+      await page.locator('#stimAmplitudeUp').click();
+      assert.equal(await text('stimAmplitudeVal'), '2.0 mA');
+      await page.locator('#stimAmplitudeDown').click();
+    }
     // Edema: two opioid boluses raise EtCO2 enough to bulge this brain.
     for (let i = 0; i < 2; i++) await page.locator('[data-anesthesia-request="opioid_bolus"]').click();
     await page.locator('#hudBrainShiftNote', { hasText: /edema/ }).waitFor({ state: 'attached', timeout: 180000 });

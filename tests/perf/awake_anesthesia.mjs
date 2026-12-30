@@ -34,7 +34,7 @@ async function run(viewport, name, withStimulation) {
     await page.locator('body[data-stage="CORTICAL_MAPPING"]').waitFor();
     await level('cooperative');
     assert.deepEqual([await text('vitalsMap'), await text('vitalsHr'), await text('vitalsEtco2'), await text('vitalsPain')],
-      ['75', '72', '38', '0/10']);
+      ['Usual', 'Usual', 'Usual', 'None']);
     assert.match(await text('vitalsNote'), /comfortable/i);
 
     await ask('opioid_bolus');
@@ -53,8 +53,7 @@ async function run(viewport, name, withStimulation) {
     await ask('opioid_bolus');
     await level('oversedated');
     await page.locator('#vitalsMap[data-alarm="true"]').waitFor();
-    assert.match(await text('vitalsMap'), /^\d+ ↓$/);
-    assert.ok(parseInt(await text('vitalsMap'), 10) < 65);
+    assert.equal(await text('vitalsMap'), 'Low');
     await ask('coach_breathing');
     await page.locator('#simAlertBanner', { hasText: /too sedated/i }).waitFor();
     await ask('vasopressor');
@@ -80,7 +79,7 @@ async function run(viewport, name, withStimulation) {
     assert.deepEqual(log.anesthesia.requests.map(r => r.request), [
       'opioid_bolus', 'opioid_bolus', 'opioid_bolus', 'vasopressor', 'lighten_sedation', 'lighten_sedation',
     ]);
-    assert.ok(log.anesthesia.nadirMapMmHg < 65);
+    assert.equal('nadirMapMmHg' in log.anesthesia, false);
     if (withStimulation) {
       const trials = log.timeline.filter(t => t.action === 'COMPLETE_STIMULATION');
       assert.equal(trials.length, 2);

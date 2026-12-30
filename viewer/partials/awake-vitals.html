@@ -1,17 +1,17 @@
-<section class="sim-vitals-box" id="vitalsBox" data-sedation="cooperative" data-advice="none" aria-label="Anesthesia and vital signs">
-<div class="sim-ecog-head"><span class="sim-subhead">Anesthesia · Vitals</span><output id="vitalsSedation" class="hud-mono sim-ecog-scale">Cooperative</output></div>
+<section class="sim-vitals-box" data-surface="dark" id="vitalsBox" data-sedation="cooperative" data-advice="none" aria-label="Anesthesia and vital signs">
+<div class="sim-ecog-head"><span class="sim-subhead">Scripted vitals</span><output id="vitalsSedation" class="hud-mono sim-ecog-scale">Cooperative</output></div>
 <dl class="sim-vitals-grid">
-<div><dt>MAP</dt><dd><b id="vitalsMap" data-alarm="false">75</b><small>mmHg</small></dd></div>
-<div><dt>HR</dt><dd><b id="vitalsHr">72</b><small>bpm</small></dd></div>
-<div><dt>EtCO₂</dt><dd><b id="vitalsEtco2" data-alarm="false">38</b><small>mmHg</small></dd></div>
-<div><dt>Pain</dt><dd><b id="vitalsPain" data-alarm="false">0/10</b><small>reported</small></dd></div>
+<div><dt>MAP</dt><dd><b id="vitalsMap" data-alarm="false">—</b></dd></div>
+<div><dt>HR</dt><dd><b id="vitalsHr">—</b></dd></div>
+<div><dt>EtCO₂</dt><dd><b id="vitalsEtco2" data-alarm="false">—</b></dd></div>
+<div><dt>Pain</dt><dd><b id="vitalsPain" data-alarm="false">—</b></dd></div>
 </dl>
 <p id="vitalsNote" class="sim-mep-sub">Awake, comfortable and breathing well.</p>
 <div class="sim-vitals-actions" role="group" aria-label="Requests to the anesthesiologist">
-<button type="button" class="sim-btn-tiny" data-anesthesia-request="local_anesthetic" title="Treats pain without sedation. Costs 45 s of awake time.">Local anesthetic</button>
-<button type="button" class="sim-btn-tiny" data-anesthesia-request="opioid_bolus" title="Treats pain quickly. Deepens sedation and slows breathing.">Opioid bolus</button>
-<button type="button" class="sim-btn-tiny" data-anesthesia-request="lighten_sedation" title="Wakes the patient for task testing.">Lighten sedation</button>
-<button type="button" class="sim-btn-tiny" data-anesthesia-request="coach_breathing" title="Slow deep breaths lower EtCO₂. Needs a patient who can follow instructions.">Coach breathing</button>
-<button type="button" class="sim-btn-tiny" data-anesthesia-request="vasopressor" title="Raises MAP for three minutes.">Vasopressor</button>
+<button type="button" class="sim-btn-tiny" data-anesthesia-request="local_anesthetic">Local anesthetic</button>
+<button type="button" class="sim-btn-tiny" data-anesthesia-request="opioid_bolus">Opioid bolus</button>
+<button type="button" class="sim-btn-tiny" data-anesthesia-request="lighten_sedation">Lighten sedation</button>
+<button type="button" class="sim-btn-tiny" data-anesthesia-request="coach_breathing">Coach breathing</button>
+<button type="button" class="sim-btn-tiny" data-anesthesia-request="vasopressor">Vasopressor</button>
 </div>
 </section>

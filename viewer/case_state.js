@@ -1,4 +1,4 @@
-import {CASES,CASE_VERSION} from './case_content.js';
+import {CASES,CASE_VERSION,PRIOR_CASE_VERSION} from './case_content.js';
 export const CASE_KEY='hodos.caseConference.v1';
 export const BASE_STAGES=Object.freeze(['Case','Interpret','Explore','Reconsider','Respond','Debrief']);
 const DECIDE_AT=BASE_STAGES.indexOf('Respond');
@@ -38,8 +38,15 @@ function cleaner(c){
   r.maxStage=input.reviewOnly===true?r.maxStage:Math.max(r.stage,r.maxStage);r.mode=input.mode==='spoken'?'spoken':'written';
   r.spokenDone=input.spokenDone===true;r.reviewOnly=input.reviewOnly===true;
   for(let i=0;i<4;i++)if(['addressed','partly','revisit'].includes(input.ratings?.[i]))r.ratings[i]=input.ratings[i];
-  const d=input.decision;
-  if(d&&typeof d==='object'&&optionIds.has(d.optionId)&&typeof d.at==='string'&&d.at.length<=40)r.decision={optionId:d.optionId,at:d.at};
+  for(const key of ['decision','previousDecision']){
+   const d=input[key];
+   if(d&&optionIds.has(d.optionId)&&typeof d.at==='string'&&d.at.length<=40)r[key]={optionId:d.optionId,at:d.at};
+  }
+  // Old drafts may have reached Respond before an explicit decision was required.
+  if(c.decision?.requiresCommit&&!r.decision){
+   r.maxStage=Math.min(r.maxStage,DECIDE_AT);
+   if(!r.reviewOnly)r.stage=Math.min(r.stage,DECIDE_AT);
+  }
   return r;
  };
 }
@@ -49,8 +56,10 @@ export function createCaseStore(storage,{cases=CASES}={}){
  try{
   const raw=storage?.getItem(CASE_KEY);
   if(raw){const data=raw.length<=200000?JSON.parse(raw):null;
-   if(data?.version!==CASE_VERSION||!data.records||typeof data.records!=='object'){blocked=true;notice='Saved case drafts belong to another version or cannot be read. They have not been changed. Clear saved case drafts to start saving this version.';}
-   else for(const [id,r] of Object.entries(data.records))if(byId.has(id)&&r&&typeof r==='object'){records.set(id,cleaners.get(id)(r));remembered.add(id);}
+   if(![CASE_VERSION,PRIOR_CASE_VERSION].includes(data?.version)||!data.records||typeof data.records!=='object'){blocked=true;notice='Saved case drafts belong to another version or cannot be read. They have not been changed. Clear saved case drafts to start saving this version.';}
+   else for(const [id,r] of Object.entries(data.records))if(byId.has(id)&&r&&typeof r==='object'){const migrated=data.version===PRIOR_CASE_VERSION&&id!=='right-medial-frontal'
+      ?{...r,previousDecision:r.decision,decision:null}:r;
+    records.set(id,cleaners.get(id)(migrated));remembered.add(id);}
   }
  }catch{saveOK=false;notice='Device storage is unavailable or unreadable. Work can continue in this session.';blocked=true;}
  function check(id){if(!byId.has(id))throw Error('Unknown case');}

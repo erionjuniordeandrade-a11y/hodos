@@ -5,6 +5,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {composeStory,TEMPLATES} from '../../viewer/lesion_story.js';
 import {labBundles,namedDeficits,evidenceFor} from '../../viewer/lesion_model.js';
+import {tractProtocolsForCutBundles} from '../../viewer/testing_model.js';
 import {bundleLabel} from '../../viewer/atlas_glossary.js';
 
 const root=fileURLToPath(new URL('../../',import.meta.url));
@@ -48,9 +49,10 @@ test('bundle run text derives from bundleLabel with the side suffix stripped',()
 });
 
 test('named: the list joins 1, 2, 3 and over-3 objects; deficit texts are a subset of namedDeficits',()=>{
-  const cases=[['CST_L',1],['OR_L',2],['AF_L',3],['ILF_L',4]];
-  for(const [id,count] of cases){
-    const rows=[row('L',id,5)];
+  const cases=[['AF_L'],['AF_L','FAT_L'],['AF_L','FAT_L','IFOF_L'],['AF_L','FAT_L','IFOF_L','ILF_L']];
+  for(const [index,ids] of cases.entries()){
+    const count=index+1,id=ids.join('+');
+    const rows=ids.map(bundle=>row('L',bundle,5));
     const {runs,sentences}=build({rows,hemi:'L',radius:10,marginOn:false,margin:5,marginLines:0,totalLines:20});
     const deficits=runs.filter(r=>r.type==='deficit'),mores=runs.filter(r=>r.type==='more');
     const wanted=namedDeficits(rows,'L').map(d=>d.object);
@@ -59,7 +61,7 @@ test('named: the list joins 1, 2, 3 and over-3 objects; deficit texts are a subs
     assert.equal(deficits.length,Math.min(count,3),id);
     assert.equal(mores.length,count>3?1:0,id);
     if(count>3)assert.equal(mores[0].text,`${count-3} more`);
-    const named=sentences.find(s=>s.startsWith('The quoted notes name'));
+    const named=sentences.find(s=>s.startsWith('Selected studies report'));
     assert(named,`${id}: named sentence present`);
     if(count===1)assert(!named.includes(' and '));
     if(count===2)assert(named.includes(` and `)&&!named.includes(', '));
@@ -68,21 +70,41 @@ test('named: the list joins 1, 2, 3 and over-3 objects; deficit texts are a subs
 });
 
 test('named deficits cover both hemispheres with real claims',()=>{
-  for(const [hemi,id] of [['L','AF_L'],['L','FAT_L'],['R','SLF2_R'],['R','ILF_R']]){
+  for(const [hemi,id] of [['L','AF_L'],['L','FAT_L'],['R','SLF2_R'],['L','UF_L']]){
     const rows=[row(hemi,id,5)];
     const {sentences}=build({rows,hemi,radius:10,marginOn:false,margin:5,marginLines:0,totalLines:20});
-    assert(sentences.some(s=>s.startsWith('The quoted notes name')),`${hemi} ${id}`);
+    assert(sentences.some(s=>s.startsWith('Selected studies report')),`${hemi} ${id}`);
   }
 });
 
-test('qualified: a DRTT-only sphere has applying claims that all fail headlines, so it is not noneQuoted',()=>{
-  for(const [hemi,id] of [['L','DRTT_L'],['R','DRTT_R']]){
-    assert.equal(namedDeficits([row(hemi,id,5)],hemi).length,0,`${id}: fixture assumption (headlines drops every DRTT claim)`);
-    assert(evidenceFor(id,hemi).applying.length>0,`${id}: fixture assumption (DRTT has applying claims)`);
+test('qualified: bilateral-only and site-specific claims are quoted but never used as headlines',()=>{
+  for(const [hemi,id] of [['L','F_L'],['R','F_R'],['R','OR_R']]){
+    assert.equal(namedDeficits([row(hemi,id,5)],hemi).length,0,id);
+    const {applying}=evidenceFor(id,hemi);
+    assert(applying.length>0,id);
+    assert(applying.every(c=>id==='OR_R'?Boolean(c.site):c.condition==='bilateral'),id);
     const {sentences}=build({rows:[row(hemi,id,5)],hemi,radius:10,marginOn:false,margin:5,marginLines:0,totalLines:20});
     assert(sentences.includes(TEMPLATES.qualified),`${hemi} ${id}: ${sentences.join(' | ')}`);
-    assert(!sentences.some(s=>s.endsWith(': no quoted evidence.')),'the DRTT bundle itself has quoted evidence, so no topUnquoted addendum');
+    assert(!sentences.some(s=>s.endsWith(': no study linked here.')),'the bundle itself has quoted evidence, so no topUnquoted addendum');
     assert(!sentences.includes(TEMPLATES.noneQuoted));
+  }
+});
+
+test('CST and DRTT keep sourced testing guidance on both sides without attributing unsupported injury quotes',()=>{
+  for(const hemi of ['L','R']){
+    for(const [family,signature] of [['CST',/motor threshold/i],['DRTT',/cerebellar mutism/i]]){
+      const id=`${family}_${hemi}`,rows=[row(hemi,id,5)];
+      const {sentences,runs}=build({rows,hemi,radius:10,marginOn:false,margin:5,marginLines:0,totalLines:20});
+      assert.equal(evidenceFor(id,hemi).applying.length,0,id);
+      assert.deepEqual(namedDeficits(rows,hemi),[],id);
+      assert(sentences.includes(TEMPLATES.noneQuoted),id);
+      assert(!runs.some(r=>r.type==='deficit'),id);
+      const {protocols,unmatchedCutIds}=tractProtocolsForCutBundles(rows,hemi);
+      assert.deepEqual(unmatchedCutIds,[],id);
+      assert.deepEqual(protocols.map(p=>p.id),[`${family.toLowerCase()}-bilateral`],id);
+      assert.match(protocols[0].errorSignature,signature,id);
+      assert(protocols[0].sourceIds.length>0,id);
+    }
   }
 });
 
@@ -91,8 +113,8 @@ test('otherSide: injected evidence with only other-side claims, hemi word matche
   for(const [hemi,word] of [['L','left'],['R','right']]){
     const rows=[row(hemi,hemi==='L'?'AF_L':'AF_R',5)];
     const {sentences}=build({rows,hemi,radius:10,marginOn:false,margin:5,marginLines:0,totalLines:20,evidence:otherSideOnly});
-    assert.equal(sentences.at(-2),`No quoted evidence for a ${word} hemisphere lesion of the bundles it cuts.`);
-    assert(!sentences.some(s=>s.endsWith(': no quoted evidence.')),'otherSide never gets the topUnquoted addendum');
+    assert.equal(sentences.at(-2),`No study linked here for a ${word} hemisphere lesion of the bundles it cuts.`);
+    assert(!sentences.some(s=>s.endsWith(': no study linked here.')),'otherSide never gets the topUnquoted addendum');
   }
 });
 
@@ -102,7 +124,7 @@ test('noneQuoted: a bundle with no claim at all in either direction',()=>{
   assert.equal(evidenceFor('MdLF_L','L').other.length,0);
   const {sentences}=build({rows,hemi:'L',radius:10,marginOn:false,margin:5,marginLines:0,totalLines:20});
   assert(sentences.includes(TEMPLATES.noneQuoted));
-  assert(!sentences.some(s=>s.endsWith(': no quoted evidence.')));
+  assert(!sentences.some(s=>s.endsWith(': no study linked here.')));
 });
 
 test('topUnquoted: the top (most cut) bundle has zero claims while a lower-ranked cut bundle is named',()=>{
@@ -110,9 +132,9 @@ test('topUnquoted: the top (most cut) bundle has zero claims while a lower-ranke
   const rows=[row('L','MdLF_L',8),row('L','AF_L',2)];
   assert.equal(evidenceFor('MdLF_L','L').applying.length+evidenceFor('MdLF_L','L').other.length,0);
   const {sentences,runs}=build({rows,hemi:'L',radius:10,marginOn:false,margin:5,marginLines:0,totalLines:20});
-  assert(sentences.some(s=>s.startsWith('The quoted notes name')),'sentence 4 is named, driven by AF_L');
+  assert(sentences.some(s=>s.startsWith('Selected studies report')),'sentence 4 is named, driven by AF_L');
   const addendum=sentences.at(-2);
-  assert.equal(addendum,`${shortName('MdLF_L')[0].toUpperCase()}${shortName('MdLF_L').slice(1)}: no quoted evidence.`);
+  assert.equal(addendum,`${shortName('MdLF_L')[0].toUpperCase()}${shortName('MdLF_L').slice(1)}: no study linked here.`);
   const lastBundleRun=[...runs].reverse().find(r=>r.type==='bundle');
   assert.equal(lastBundleRun.id,'MdLF_L');
   assert.equal(lastBundleRun.text[0],lastBundleRun.text[0].toUpperCase(),'the addendum bundle name is capitalised (sentence start)');
@@ -154,8 +176,8 @@ test('sentences are interleaved with a space: runs re-join to exactly sentences.
     ['empty',{rows:[row('L','AF_L',0)],hemi:'L',radius:10,marginOn:false,margin:5,marginLines:0,totalLines:20}],
     ['emptyMargin one',{rows:[row('L','AF_L',0)],hemi:'L',radius:10,marginOn:true,margin:5,marginLines:1,totalLines:20}],
     ['emptyMargin many',{rows:[row('L','AF_L',0)],hemi:'L',radius:10,marginOn:true,margin:5,marginLines:6,totalLines:20}],
-    ['named',{rows:[row('L','CST_L',5)],hemi:'L',radius:10,marginOn:false,margin:5,marginLines:0,totalLines:20}],
-    ['qualified',{rows:[row('L','DRTT_L',5)],hemi:'L',radius:10,marginOn:false,margin:5,marginLines:0,totalLines:20}],
+    ['named',{rows:[row('L','AF_L',5)],hemi:'L',radius:10,marginOn:false,margin:5,marginLines:0,totalLines:20}],
+    ['qualified',{rows:[row('L','F_L',5)],hemi:'L',radius:10,marginOn:false,margin:5,marginLines:0,totalLines:20}],
     ['otherSide',{rows:[row('L','AF_L',5)],hemi:'L',radius:10,marginOn:false,margin:5,marginLines:0,totalLines:20,evidence:otherSideOnly}],
     ['noneQuoted',{rows:[row('L','MdLF_L',5)],hemi:'L',radius:10,marginOn:false,margin:5,marginLines:0,totalLines:20}],
     ['topUnquoted',{rows:[row('L','MdLF_L',8),row('L','AF_L',2)],hemi:'L',radius:10,marginOn:false,margin:5,marginLines:0,totalLines:20}],

@@ -1,5 +1,6 @@
 // Raycasting, surgical tool pointer handling, and deterministic Playwright click hook for the 3D viewport.
 import * as THREE from '../vendor/three.module.js';
+import { bindViewportKeyboard } from './sim_viewport_keyboard.js';
 import { vec3FromAny } from './sim_viewport_cortex.js';
 
 export function createViewportInput({
@@ -314,7 +315,7 @@ export function createViewportInput({
   let missDown = null;
   function onPointerDown(e) {
     const ctx = getContext();
-    if (ctx.disposed || e.button !== 0 || e.shiftKey || e.altKey || ctx.debriefReveal) return;
+    if (ctx.disposed || keyboard.isHolding() || e.button !== 0 || e.shiftKey || e.altKey || ctx.debriefReveal) return;
     // Ignore secondary pointers while a stimulation hold or resection drag is owned by another contact.
     if ((stimHoldActive || resectDragActive) && activePointerId != null && e.pointerId != null && activePointerId !== e.pointerId) {
       const secondaryHit = hitTestClientXY(e.clientX, e.clientY);
@@ -416,6 +417,10 @@ export function createViewportInput({
     pointerDownInfo = null;
   }
 
+  const keyboard = bindViewportKeyboard({
+    canvas: renderer.domElement, container, callbacks, getContext, hitTestClientXY,
+    pointerBusy: () => activePointerId != null || stimHoldActive || resectDragActive,
+  });
   renderer.domElement.addEventListener('pointermove', onPointerMove);
   renderer.domElement.addEventListener('pointerdown', onPointerDown);
   globalThis.addEventListener('pointerup', onPointerUp);
@@ -492,6 +497,7 @@ export function createViewportInput({
   function dispose() {
     releaseCapture();
     stopResectLoop();
+    keyboard.dispose();
     renderer.domElement.removeEventListener('pointermove', onPointerMove);
     renderer.domElement.removeEventListener('pointerdown', onPointerDown);
     globalThis.removeEventListener('pointerup', onPointerUp);

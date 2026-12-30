@@ -26,6 +26,9 @@ export const CORTICAL_TASK_SITES = {
     { id: 'temporoparietal', point: [-57.2, -47.2, 25.6], responses: {
       do80_naming: 'phonological_paraphasia', repetition_phonological: 'phonological_paraphasia',
     } },
+    // Fictional dissociation on visible posterior inferior temporal cortex.
+    // See PMID 25684729 for the clinical task, not this teaching coordinate.
+    { id: 'inferior-temporal', point: [-55.3, -55.5, -10.8], responses: { reading_aloud: 'reading_error' } },
     { id: 'lateral-temporal', point: [-58.8, -45.4, -9.4], responses: association },
   ],
   'left-sma-frontal': [

@@ -1,12 +1,42 @@
-/* Practice index: Index-First rows (name, one-line purpose, duration), hairline rules, no cards. */
-.practice-page{max-width:var(--measure)}
-.practice-page h1{margin-bottom:var(--space-md);font-size:clamp(1.9rem,2vw + 1rem,3rem);text-wrap:balance}
-.practice-lede{color:var(--color-muted);text-wrap:pretty}
-.practice-index{list-style:none;padding:0;margin:var(--space-xl) 0 0}
-.practice-index>li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-2xs) var(--space-lg);align-items:baseline;padding:var(--space-md) 0;border-top:1px solid var(--color-rule)}
-.practice-index>li:last-child{border-bottom:1px solid var(--color-rule)}
-.practice-index h2{grid-column:1;margin:0;font-size:var(--text-lg)}
-.practice-index h2 a{display:inline-flex;align-items:center;min-height:var(--control-height);color:var(--color-ink)}
-.practice-index p{grid-column:1;margin:0;color:var(--color-muted);text-wrap:pretty}
-.practice-index .practice-duration{grid-column:2;grid-row:1;font:400 var(--text-sm)/1.3 var(--font-outlier);font-variant-numeric:tabular-nums;white-space:nowrap}
-@media(max-width:520px){.practice-index>li{grid-template-columns:minmax(0,1fr)}.practice-index .practice-duration{grid-column:1;grid-row:auto}}
+/* Practice index: each tool opens with a picture of itself. */
+.practice-page{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);column-gap:var(--space-2xl);align-items:end}
+.practice-page>*{grid-column:1/-1}
+.practice-page>h1{grid-column:1;grid-row:1/span 2;margin:0;font-size:clamp(3.4rem,12vw,12rem);line-height:.82;letter-spacing:-.06em}
+.practice-page>.practice-lede{grid-column:2;grid-row:1;font-size:1.2rem;line-height:1.45;max-width:36ch}
+.practice-page>.practice-lede+p{grid-column:2;grid-row:2;margin:0;font-weight:600}
+.practice-index{list-style:none;padding:0;margin:clamp(3rem,6vw,6rem) calc(-1*var(--page-gutter)) 0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(2.5rem,5vw,5rem) 2px}
+.practice-index>li{position:relative;grid-column:span 2;margin:0;display:flex;flex-direction:column}
+.practice-index>li:first-child{grid-column:1/-1}
+.practice-index img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;background:var(--color-plate)}
+.practice-index>li:first-child img{aspect-ratio:12/5}
+.practice-index>li>:not(img){margin-inline:var(--space-md)}
+.practice-index>li:first-child>:not(img){margin-inline:var(--page-gutter)}
+.practice-index h2{margin-block:var(--space-md) var(--space-2xs);font-size:clamp(1.4rem,2vw,2.1rem)}
+.practice-index h2 a{color:inherit;text-decoration:none}
+.practice-index h2 a::after{content:'';position:absolute;inset:0}
+.practice-index p{margin-block:0;color:var(--color-muted);max-width:44ch}
+.practice-index>li:focus-within{outline:2px solid var(--color-focus);outline-offset:2px}
+.practice-index h2 a:focus-visible{outline:none}
+@media (hover:hover){.practice-index>li:hover h2{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.15em}}
+
+/* The study case: head in the margin, steps beside it, specimen across. */
+.study-case{margin-top:clamp(4rem,9vw,9rem);scroll-margin-top:var(--site-header-h);display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:0 var(--space-2xl);align-items:start;padding-top:var(--space-lg);border-top:1px solid var(--color-ink)}
+.study-case>*{grid-column:2;max-width:46rem}
+.study-case>h2{grid-column:1;grid-row:1/span 30;position:sticky;top:calc(var(--site-header-h) + var(--space-lg));margin:0;font-size:clamp(2.1rem,3.9vw,4.25rem);letter-spacing:-.04em}
+.study-case figure{margin:var(--space-lg) 0}
+.study-case img{display:block;width:100%;height:auto}
+.study-case figcaption,.study-kicker{color:var(--color-muted)!important;font-size:var(--text-sm)!important}
+.study-case figcaption{margin-top:var(--space-xs)}
+.study-steps{padding-left:0;list-style:none;margin:0}
+.study-steps li{margin:0;padding:var(--space-lg) 0;border-top:1px solid var(--color-rule)}
+.study-steps h3,.study-case dt{margin:0 0 var(--space-xs);font-size:var(--text-lg);font-weight:560;letter-spacing:-.022em}
+.study-case dd{margin:0 0 var(--space-lg)}
+.study-case summary{cursor:pointer;display:flex;align-items:center;min-height:3.5rem;border-block:1px solid var(--color-rule);font-weight:600;margin-bottom:var(--space-sm)}
+@media (max-width:900px){
+  .practice-page,.study-case{display:block}
+  .practice-page>*+*{margin-top:var(--space-md)}
+  .practice-index{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .practice-index>li{grid-column:span 1}
+  .study-case>h2{position:static;margin-bottom:var(--space-lg)}
+}
+@media (max-width:560px){.practice-index>li{grid-column:1/-1}.practice-index>li:first-child img{aspect-ratio:3/2}}

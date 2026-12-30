@@ -93,7 +93,10 @@ test('SCENARIOS exposes all 4 canonical cases and passes schema validation', () 
   assert.equal(rightParietal.visual_field_target_quadrant, 'lower_left');
 
   const postTemp = getScenarioById('left-posterior-temporal');
-  assert.equal(postTemp.tract_thresholds.ILF_L.deficitType, 'anomia');
+  assert.equal(postTemp.tract_thresholds.ILF_L.deficitType, 'reading_error');
+  assert.deepEqual(postTemp.tract_thresholds.ILF_L.validTasks, ['reading_aloud']);
+  assert.ok(postTemp.optimal_loadout.includes('reading_aloud'));
+  assert.ok(postTemp.recommended_tasks.includes('reading_aloud'));
   const postTempText = JSON.stringify(postTemp);
   assert.equal(/meyer/i.test(postTempText), false, 'left-posterior-temporal (y=-44) must not call posterior OR Meyer\'s loop');
 

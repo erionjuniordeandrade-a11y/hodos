@@ -63,8 +63,8 @@ const l=lesson('control-network','The control network: SLF II and the frontopari
     'Select 46 and 9-46d, then IFSp and IFSa. Rotate slightly superiorly to see their relationship along the inferior frontal sulcus, then restore the FPN wash to compare the two atlas layers.',
     ['Areas 46 and 9-46d are middle-frontal HCP-MMP1 parcel labels.','IFSp and IFSa are HCP-MMP1 parcels along the inferior frontal sulcus.','HCP-MMP1 parcels are population references, not whole gyri or individual functional localisers.'],
     'Name each atlas parcel and its sulcal relationship before adding task evidence. Do not turn a highlighted parcel into a functional boundary.',
-    'Along the inferior frontal sulcus, which two parcel references are compared with middle-frontal 46 and 9-46d?',
-    'IFSp and IFSa. They are parcel references along the inferior frontal sulcus; the comparison orients the lateral prefrontal surface without assigning a task to any one parcel.',
+    'A person remembers a rule yet repeats the old response after the rule changes. Which contrast would help test the deficit?',
+    'Compare errors during stable rule blocks with errors immediately after a switch. A selective increase after switching implicates adaptive control more specifically than a single poor score.',
     ['M1','CN1','CN2'],
     controlScene({network:'FPN',regions:cortex(84,86,81,82)}),
     {regions:['cnFpnPartition'],evidenceClass:'atlas',targets:[parcel(84,'46, middle frontal'),parcel(86,'9-46d, middle frontal'),parcel(81,'IFSp, inferior frontal sulcus'),parcel(82,'IFSa, inferior frontal sulcus')]}
@@ -96,8 +96,8 @@ const l=lesson('control-network','The control network: SLF II and the frontopari
     'Keep the FPN wash on, then toggle it off while the 46, 9-46d, IP2 and IP1 pointers remain. Describe the task demand before reopening the network view.',
     ['Cole et al. studied task-dependent connectivity in relation to adaptive control.','Niendam et al. synthesised evidence across several executive functions.','A functional network account and a cortical parcel map describe different evidence.'],
     'For resident education, describe the operation being tested before proposing a network account. The group-level scene cannot assign a fixed role or outcome to one parcel.',
-    'Does a stable parcel outline guarantee a fixed executive role across tasks?',
-    'No. The cited work relates frontoparietal connectivity to changing task demands. The outline remains an anatomical reference, not a task-by-task measure.',
+    'How would you distinguish a general slowing of responses from a selective loss of flexibility?',
+    'Compare reaction times and accuracy during matched switch and repeat trials. A disproportionate cost on switch trials supports difficulty adjusting the rule.',
     ['CN2','CN3','N13','M1'],
     controlScene({network:'FPN',regions:cortex(84,86,144,145)}),
     {regions:['cnExecutiveEvidence'],evidenceClass:'functional_measurement',targets:[parcel(84,'46, middle frontal'),parcel(86,'9-46d, middle frontal'),parcel(144,'IP2, intraparietal'),parcel(145,'IP1, intraparietal')]}
@@ -107,7 +107,7 @@ const l=lesson('control-network','The control network: SLF II and the frontopari
     'Turn the FPN wash off and name the task demand involving maintaining and updating information. Then state what behavioural evidence would be needed to discuss it without treating the atlas as a functional test.',
     ['Executive-control research includes several cognitive operations.','Maintaining and updating information while pursuing a goal is different from observing motor and language performance.','The atlas contains no individual task measurement.'],
     'In a resident presentation, distinguish the task demand from anatomical labels. The hypothetical observation motivates assessment; it does not identify an injured parcel or tract.',
-    'Hypothetical example: a person names objects and moves normally but loses intermediate results during a multistep calculation. Which additional demand needs assessment?',
+    'Fictional example — a person names objects and moves normally but loses intermediate results during a multistep calculation. Which additional demand needs assessment?',
     'Maintaining and updating information while pursuing a goal; the behaviour motivates assessment without identifying an injured parcel or tract. The atlas does not measure that demand.',
     ['CN3'],
     controlScene({network:'off',regions:cortex(84,144)}),
@@ -117,5 +117,7 @@ const l=lesson('control-network','The control network: SLF II and the frontopari
 
 export const LESSONS=[l];
 export const GUIDES={
-  'control-network':{shortTitle:'Control network & SLF II',hemisphere:'L',question:'Which task evidence is needed to assess executive control beyond motor and language observations?',takeaways:[{step:0,text:'Name the task demand and the evidence used to assess it.'},{step:4,text:'Keep the FPN wash, parcel pointers and SLF II sample distinct.'},{step:6,text:'Describe the additional task demand and the behavioural evidence used to assess it.'}]},
+  'control-network':{
+    explanation:'Compare performance under stable and changing rules, and test whether intermediate results can be held during multistep work. Record the type and timing of errors alongside language and motor performance.',
+    shortTitle:'Control network & SLF II',hemisphere:'L',question:'Which task evidence is needed to assess executive control beyond motor and language observations?',takeaways:[{step:0,text:'Name the task demand and the evidence used to assess it.'},{step:4,text:'Keep the FPN wash, parcel pointers and SLF II sample distinct.'},{step:6,text:'Describe the additional task demand and the behavioural evidence used to assess it.'}]},
 };

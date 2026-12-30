@@ -71,7 +71,7 @@ describe('sim_neurophys.js — stimulation neurophysiology', () => {
     assert.match(cathodal.polarityCaution, /M1 threshold \(\+2\.5 mA\)/);
   });
 
-  test('HF MEP latency follows probe Z and amplitude recruits with suprathreshold current', () => {
+  test('Cortical HF MEP latency follows probe Z and amplitude recruits with suprathreshold current', () => {
     const state = createInitialState(makeScenario());
     const index = { queryNearestTract: () => ({ minDistanceMm: 3, fraction: 1 }) };
     for (const [z, expectedMs, muscle] of [
@@ -81,8 +81,8 @@ describe('sim_neurophys.js — stimulation neurophysiology', () => {
       [58.1, 38.6, 'Tibialis anterior (Leg)'],
     ]) {
       const fire = (amplitudeMa) => evaluateStimulation(state, {
-        point3: [0, 0, z], mode: 'taniguchi_hf', surface: 'subcortical',
-        pulseWidthUs: 500, polarity: 'cathodal', amplitudeMa,
+        point3: [0, 0, z], mode: 'taniguchi_hf', surface: 'cortical',
+        pulseWidthUs: 500, polarity: 'anodal', amplitudeMa,
       }, index).mepReadout;
       assert.equal(fire(2.5).latencyMs, undefined);
       const threshold = fire(3);
@@ -92,7 +92,7 @@ describe('sim_neurophys.js — stimulation neurophysiology', () => {
       assert.ok(threshold.amplitudeUv >= 60 && threshold.amplitudeUv <= 80);
       assert.ok(fire(6).amplitudeUv > threshold.amplitudeUv);
       assert.ok(fire(20).amplitudeUv > fire(6).amplitudeUv && fire(20).amplitudeUv <= 1200);
-      assert.match(threshold.gradedSummary, /ms, \d+ µV .*≤ 3\.0 mm to CST/);
+      assert.doesNotMatch(threshold.gradedSummary, /mm to CST/);
     }
     const zero = evaluateStimulation(state, {
       point3: [0, 0, 45], mode: 'taniguchi_hf', amplitudeMa: 0, pulseWidthUs: 1000,

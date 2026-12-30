@@ -27,9 +27,9 @@ test('every lab statement is a verbatim INJURY_CAUSES row of the quoted graph, a
   assert.equal(new Set(keys).size,keys.length,'each statement is traced once');
 });
 
-test('PMIDs come only from the cited slides and each has a Vancouver record with a DOI',()=>{
+test('PMIDs match the study attached to each graph row and each has a Vancouver record with a DOI',()=>{
   for(const claim of CLAIMS){
-    if(claim.pmids.length)assert(claim.cites.length,`${claim.subject}: a PMID needs a cited slide`);
+    assert.deepEqual(claim.pmids,[INJURY.find(row=>row[5]===claim.quote)[8]]);
     for(const pmid of claim.pmids){
       assert.match(pmid,/^\d{6,9}$/);
       const record=PMID_RECORDS[pmid];
@@ -38,8 +38,8 @@ test('PMIDs come only from the cited slides and each has a Vancouver record with
       assert.match(record.doi,/^10\.\d{4,9}\//);
     }
   }
-  assert.equal(CLAIMS_WITH_PMID,CLAIMS.filter(c=>c.pmids.length).length);
-  assert.deepEqual(Object.keys(PMID_RECORDS).sort(),[...new Set(CLAIMS.flatMap(c=>c.pmids))].sort(),'no unused PMID record');
+  assert.equal(CLAIMS_WITH_PMID,CLAIMS.length);
+  assert.deepEqual(Object.keys(PMID_RECORDS).sort(),[...new Set(CONNECTION_ROWS.map(row=>row[8]))].sort(),'no unused PMID record');
 });
 
 test('graph subjects map only to bundle families the atlas ships; unmapped subjects are declared',()=>{
@@ -59,12 +59,12 @@ test('side, condition and site annotations are read from the quote, never added 
     assert([null,'bilateral','dominant'].includes(claim.condition));
     assert([null,'L','R'].includes(claim.side));
   }
-  // A named side of space or of the visual field belongs to the opposite hemisphere.
   const find=(subject,object)=>CLAIMS.find(c=>c.subject===subject&&c.object===object);
-  assert.equal(find('IFOF','allocentric neglect').side,'R');
-  assert.equal(find('optic radiation','right inferior quadrantanopia').side,'L');
-  assert.equal(find('SLF','neglect').side,'R');
-  assert.equal(find('uncinate fasciculus','proper-name anomia').condition,'dominant');
+  assert.equal(find('IFOF','semantic paraphasia').side,'L');
+  assert.equal(find("Meyer's loop",'contralateral superior quadrantanopia').site,'anterior temporal resection');
+  assert.equal(find('SLF-2','neglect').side,'R');
+  assert.equal(find('uncinate fasciculus','proper-name anomia').side,'L');
+  assert.equal(find('fornix','acute amnesia').condition,'bilateral');
 });
 
 test('evidence per bundle: side-specific statements apply to one hemisphere and none is shown twice',()=>{
@@ -83,11 +83,10 @@ test('evidence per bundle: side-specific statements apply to one hemisphere and 
   const neglectL=claimsFor('SLF2_L','L').filter(c=>c.object==='neglect'),neglectR=claimsFor('SLF2_R','R').filter(c=>c.object==='neglect');
   assert(neglectL.length&&neglectL.every(c=>!c.applies));
   assert(neglectR.length&&neglectR.every(c=>c.applies));
-  // Bundles with no statement in the graph stay empty: the page then says "No quoted evidence".
-  const unquoted=['MdLF','PAT','AR','CBT','CPT_F','CPT_O','CPT_P','CS_A','CS_P','CS_S','ML','RST','TR_S'];
+  // Bundles with no statement in the graph stay empty: the page then says "No study linked here".
   for(const hemi of ['L','R'])
-    assert.deepEqual(labBundles(tractMeta,hemi).filter(b=>!claimsFor(b.id,hemi).length).map(b=>b.id).sort(),
-      ['AC',...unquoted.map(f=>`${f}_${hemi}`)].sort(),`${hemi}: bundles without a quoted statement`);
+    assert.deepEqual(labBundles(tractMeta,hemi).filter(b=>claimsFor(b.id,hemi).length).map(b=>familyOf(b.id)).sort(),
+      ['AF','SLF2','IFOF','FAT','ILF','UF','OR','F','CC'].sort(),`${hemi}: bundles with a study`);
 });
 
 test('named deficits leave out bilateral, site-bound and other-side statements',()=>{
@@ -156,13 +155,10 @@ test('lab links restore allowed values and discard malformed ones',()=>{
 
 test('segment-to-segment distance handles crossing, parallel, skew and degenerate segments',()=>{
   const d=(...v)=>Math.sqrt(segmentSegmentDistance2(...v));
-  // Two segments that cross at the origin.
   assert.equal(d(-1,0,0,1,0,0,0,-1,0,0,1,0),0);
-  // Skew segments 3 mm apart along z.
   assert(Math.abs(d(-1,0,0,1,0,0,0,-1,3,0,1,3)-3)<1e-9);
-  // Parallel segments 2 mm apart that overlap along x.
   assert(Math.abs(d(0,0,0,4,0,0,1,2,0,6,2,0)-2)<1e-9);
-  // Collinear segments with a 1 mm gap: the nearest points are the facing ends.
+  // Collinear segments with a 1 mm gap.
   assert(Math.abs(d(0,0,0,1,0,0,2,0,0,5,0,0)-1)<1e-9);
   // A point (degenerate segment) against a segment, and two points.
   assert(Math.abs(d(0,5,0,0,5,0,-1,0,0,1,0,0)-5)<1e-9);
@@ -246,7 +242,7 @@ test('the load lifecycle: one table of moves, and the flags the browser gates re
   assert.deepEqual(flags('slow','loaded'),{ready:true,loading:false,slow:false,error:null});
   assert.deepEqual(flags('error'),{ready:false,loading:false,slow:false,error:'boom'});
   assert.deepEqual(flags('loaded','switch'),{ready:true,loading:true,slow:false,error:null});
-  // A failed hemisphere switch keeps the lab usable; the next successful switch clears the error (it stayed set before).
+  // A successful hemisphere switch clears the previous error.
   assert.deepEqual(flags('loaded','switch','error'),{ready:true,loading:false,slow:false,error:'boom'});
   assert.deepEqual(flags('loaded','switch','error','switch','loaded'),{ready:true,loading:false,slow:false,error:null});
   assert.deepEqual(flags('loaded','switch','switch','loaded'),flags('loaded'),'a second switch while one is in flight is refused');

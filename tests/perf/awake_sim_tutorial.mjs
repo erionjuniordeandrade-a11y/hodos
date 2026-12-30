@@ -153,6 +153,7 @@ async function completeWalkthrough(page, { base, report }) {
   assert.equal(await page.evaluate(() => window.__awakeSimTest.getViewportDebug().replayFrameIndex), selectedFrame);
   assert.equal(await page.locator('#debriefScorecard .sim-score-card').count(), 4);
   assert.equal((await tutorial(page)).status, 'completed');
+  assert.doesNotMatch(await page.locator('#simAnnounce').textContent(), /score|grade|accuracy/i);
   assert.equal(await page.locator('#tutorialCoachCard').isVisible(), false);
 
   report.checks.push('Six-step Practice Mode tutorial: optimal battery, cortical response and call, quick tag, ECoG irrigation and step-down, Aspirator resection, and X-Ray Debrief replay verified');

@@ -194,7 +194,7 @@ export function evaluateResectionStep(state, point3, radiusMm = 5, spatialIndex 
         cutCount: cutStreamlines.length || Math.round(fraction * totalStreamlines),
         totalStreamlines,
         fraction: Number(fraction.toFixed(4)),
-        percent: Number((fraction * 100).toFixed(1)),
+        percent: Number((fraction * 100).toFixed(2)),
         minDistanceMm: Number(Math.min(prev?.minDistanceMm ?? Infinity, hit.minDistanceMm ?? Infinity).toFixed(2)),
         breached20Pct,
       };
@@ -204,17 +204,17 @@ export function evaluateResectionStep(state, point3, radiusMm = 5, spatialIndex 
         label: cfg.label ?? tractId,
         stepFraction: Number((hit.fraction ?? 0).toFixed(4)),
         cumulativeFraction: Number(fraction.toFixed(4)),
-        cumulativePercent: Number((fraction * 100).toFixed(1)),
+        cumulativePercent: Number((fraction * 100).toFixed(2)),
         minDistanceMm: Number((hit.minDistanceMm ?? 0).toFixed(2)),
         critical,
         breached20Pct,
       });
 
-      if (critical && breached20Pct && prevFraction <= CRITICAL_TRANSECTION_LIMIT) {
+      if (critical && fraction > 0 && prevFraction === 0) {
         criticalBreaches.push({
           tractId,
           label: cfg.label ?? tractId,
-          percent: Number((fraction * 100).toFixed(1)),
+          percent: Number((fraction * 100).toFixed(2)),
         });
       }
     }
@@ -238,7 +238,8 @@ export function evaluateResectionStep(state, point3, radiusMm = 5, spatialIndex 
       if (isMotorCstTract(n.tractId, cfg)) {
         if (n.minDistanceMm < nearestMotorDistMm) nearestMotorDistMm = n.minDistanceMm;
       } else {
-        if (n.minDistanceMm < nearestNonMotorDistMm) nearestNonMotorDistMm = n.minDistanceMm;
+        // A print-specific disruption need not alter spontaneous conversation.
+        if (cfg.deficitType !== 'reading_error' && n.minDistanceMm < nearestNonMotorDistMm) nearestNonMotorDistMm = n.minDistanceMm;
         if (Array.isArray(cfg.validTasks) && cfg.validTasks.length > 0) {
           nearbyNonMotor.push({ tractId: n.tractId, cfg });
         }
@@ -267,7 +268,7 @@ export function evaluateResectionStep(state, point3, radiusMm = 5, spatialIndex 
     const dmg = nextTractDamage[id]?.fraction ?? 0;
     if (isMotorCstTract(id, cfg)) {
       if (dmg > maxCstDamageFraction) maxCstDamageFraction = dmg;
-    } else if (dmg > maxNonMotorDamageFraction) {
+    } else if (cfg.deficitType !== 'reading_error' && dmg > maxNonMotorDamageFraction) {
       maxNonMotorDamageFraction = dmg;
     }
   }
@@ -289,18 +290,12 @@ export function evaluateResectionStep(state, point3, radiusMm = 5, spatialIndex 
     isMotorCstTract(tractId, tractThresholds[tractId]) &&
     cumulativeFraction > (state.tractDamage?.[tractId]?.fraction ?? 0)
   );
-  const newPerfusionRisk = nearestMotorDistMm < 3.0 || (maxCstDamageFraction > 0.05 && newMotorDamage);
-  if (newPerfusionRisk) {
-    const distDrop = nearestMotorDistMm < 3.0 ? (3.0 - nearestMotorDistMm) * 6 : 0;
-    const dmgDrop = maxCstDamageFraction * 55;
-    mepAmplitudePct = Math.round(clamp(48 - distDrop - dmgDrop, 25, 48));
-  } else if (nearestMotorDistMm < 5.0) {
-    mepAmplitudePct = Math.round(clamp(58 + ((nearestMotorDistMm - 3.0) / 2.0) * 20, 58, 78));
-  } else if (nearestMotorDistMm < 8.0) {
-    mepAmplitudePct = Math.round(clamp(82 + ((nearestMotorDistMm - 5.0) / 3.0) * 10, 82, 92));
-  } else {
-    mepAmplitudePct = Math.max(92, prevMonitoring.mepAmplitudePct ?? 100);
-  }
+  // dMEP monitors motor output. The HF mapping threshold already carries
+  // the distance cue. Only a new modeled injury can trigger this event.
+  const newPerfusionRisk = newMotorDamage && maxCstDamageFraction > 0.05;
+  mepAmplitudePct = newPerfusionRisk
+    ? Math.round(clamp(48 - maxCstDamageFraction * 55, 25, 48))
+    : prevMonitoring.mepAmplitudePct ?? 100;
   mepAmplitudePct = Math.min(recoveryCeilingPct, mepAmplitudePct);
 
   const ischemia = getPerforatorIschemia(state);

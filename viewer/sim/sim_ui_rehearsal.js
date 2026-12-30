@@ -8,7 +8,7 @@ const text = (id, value) => {
 };
 
 export function createRehearsalController({
-  getState, dispatch, preopUi, consoleUi, formatClock, simAudio, isReady, isGuided,
+  getState, dispatch, preopUi, consoleUi, simAudio, isReady, isGuided,
 }) {
   let flow = createRehearsal();
   let timer;
@@ -39,7 +39,7 @@ export function createRehearsalController({
     const call = teamCall(sim);
     const s = readback(sim);
     text('orStep', sim.stage === 'CORTICAL_MAPPING' ? '05 / 07  Cortical mapping' : '06 / 07  Resection');
-    text('orSignals', `dMEP ${s.mepPct}% · Speech ${s.speech}`);
+    text('orSignals', `dMEP ${s.mepStatus} · Speech ${s.speech}`);
     text('orSpeaker', call.role);
     text('orCall', call.message);
     const labels = {
@@ -55,7 +55,7 @@ export function createRehearsalController({
   function renderDialog() {
     const sim = getState();
     if (!dialog.open) dialog.showModal();
-    showExchange(flow, sim, formatClock, isReady());
+    showExchange(flow, sim, isReady());
     refreshMri();
     audioLabel();
     if (!$('orTraces').hidden) {
@@ -92,7 +92,7 @@ export function createRehearsalController({
         dialog.close();
         if (simAudio.isSpeechEnabled()) simAudio.cancelSpeech();
       }
-      if (flow.phase !== 'field') showTeamRecord(flow, formatClock);
+      if (flow.phase !== 'field') showTeamRecord(flow);
       if (type === 'RESET') ecog.reset();
       renderField();
       if (flow.phase === 'debrief') $('toggleDebriefCompact').focus();
