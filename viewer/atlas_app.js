@@ -6,7 +6,7 @@ import {resolveTeachingScene,focusTeachingTarget} from './anatomy_learning.js';
 import {TEACHING_GUIDES} from './lesson_briefings.js';
 import {resolveScene} from './lesson_scene.js';
 import {DEFAULT_SCENE} from './lesson_content.js';
-import {toggleBundle,MAX_BUNDLES,tintForIndex,tintCss,filterBundles,selectionCaption,cinematicEntryBundles} from './bundle_picker.js';
+import {toggleBundle,ensureBundle,MAX_BUNDLES,tintForIndex,tintCss,filterBundles,selectionCaption,cinematicEntryBundles} from './bundle_picker.js';
 import {YEO7,networkLabel,networkToSearchValue,networkSelection,rgbCss} from './atlas_networks.js';
 import {anatomyCatalog,searchAnatomy,pathwayFamilies} from './atlas_catalog.js';
 import {parcelDisplayName,parcelRegionGroup,PARCEL_GROUPS} from './atlas_parcel_names.js';
@@ -466,6 +466,16 @@ function togglePathway(id){
   applyBundles(next,currentGhosts.filter(g=>g!==id));
   if(next.includes(id))revealInterior();
 }
+/** A search result means "take me to it": show the tract if needed, then focus it. Never removes. */
+function goToPathway(id){
+  if(selectionPanel.mode==='isolated'&&!selectedBundles.includes(id)){
+    const prior=selectionPanel.preIsolateBundles;sendSelection({type:'RESTORE_ALL'});if(prior?.length)applyBundles(prior);
+  }
+  const next=ensureBundle(selectedBundles,id);
+  if(!next.includes(id))return;
+  if(next!==selectedBundles)applyBundles(next,currentGhosts.filter(g=>g!==id));
+  revealInterior();inspectTract(id);
+}
 function applyPathwayFilter(){
   const q=$('pathwayFilter').value;
   const focusedResult=$('anatomyResults').contains(document.activeElement)?document.activeElement.id:null;
@@ -497,7 +507,7 @@ function applyPathwayFilter(){
         else if(kind==='Deep structures')showDeep(scene.subMeta.structures.find(d=>d.id===entry.id));
         else if(kind==='Resting-state networks')applyWash(networkWash(networkSelection('focus',entry.id)));
         else if(kind==='Arterial territories')applyWash(arterialWash(arterialSelection('focus',entry.id,scene.arterialRows)));
-        else togglePathway(entry.id);
+        else goToPathway(entry.id);
         // The result is now on the atlas; the popover must not keep covering it.
         closeSearch({refocus:false});$('atlasCanvas').querySelector(':scope>canvas')?.focus({preventScroll:true});
       });section.append(b);}

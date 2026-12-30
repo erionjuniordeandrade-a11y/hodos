@@ -16,6 +16,12 @@ export function toggleBundle(selected,id,max=MAX_BUNDLES){
   return [...selected,id];
 }
 
+/** Make sure `id` is shown, for a choice that means "take me to it" (a search result).
+ * Unlike toggleBundle it never removes: a pathway already in view keeps its place. */
+export function ensureBundle(selected,id,max=MAX_BUNDLES){
+  return selected.includes(id)?selected:toggleBundle(selected,id,max);
+}
+
 /** Tint (hex int) the scene will use for the primary bundle at `index`. */
 export function tintForIndex(index){return BUNDLE_TINTS[index%BUNDLE_TINTS.length];}
 export const tintCss=hex=>`#${hex.toString(16).padStart(6,'0')}`;
