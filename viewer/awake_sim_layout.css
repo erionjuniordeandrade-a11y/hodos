@@ -132,6 +132,13 @@ body[data-stage=DEBRIEF] #patientPanel,body[data-stage=DEBRIEF] #stimEcogPanel{d
   .sim-tool-palette .sim-tools-row .sim-tool-btn{flex:1 1 56px}
   .sim-tool-palette .sim-tool-btn[data-tool=monopolar]{flex-basis:72px}
   .sim-page .sim-clinical-drawer .source-footer a{min-height:40px;font-size:14px}
+  /* Everything the desktop sheets set below 11 px. A new small rule there needs a line here. */
+  .sim-segmented-compact button,.sim-xray-btn,.sim-guide-shortcut,.sim-stage-step,.sim-range-ticks,.sim-ecog-scale,.sim-resp-badge,.sim-tag-sub,.sim-feed-meta,.sim-emg-channels,.sim-mri-header .sim-btn-tiny,
+  .sim-vitals-grid :is(dt,small),.sim-hud .hud-label,#aspiratorStageBadge:not([hidden]),
+  .sim-preop-panel :is(.sim-kicker,.sim-help,.sim-task-item-name),.sim-preop-panel .sim-mri-header .sim-subhead,
+  .sim-clinical-drawer>.source-footer,.sim-clinical-drawer .source-footer .foot-label{font-size:12px}
+  /* Keeps the mode bar on two control rows at 390 px, so the brain and the response fit one screen. */
+  .sim-mode-bar button{padding-inline:5px}
 }
 
 .sim-patient-card #stimAmplitude{width:100%;accent-color:var(--color-ink);margin:1px 0}
