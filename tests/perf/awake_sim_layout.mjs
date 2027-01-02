@@ -12,6 +12,19 @@ export async function checkLabels(page) {
   assert.deepEqual(clipped, [], 'Visible labels fit their controls');
 }
 
+// Phone text floor. A new rule in the desktop stylesheets can fall below it without changing the layout.
+export async function checkPhoneText(page, minPx = 11) {
+  const small = await page.evaluate(min => [...document.querySelectorAll('body *')].flatMap(el => {
+    const size = parseFloat(getComputedStyle(el).fontSize);
+    const box = el.getBoundingClientRect();
+    // Skip screen-reader-only text, and the ECoG pill, whose own text is set to 0 under a ::before label.
+    if (!size || size >= min || box.width < 3 || box.height < 3 || !el.checkVisibility({ visibilityProperty: true })) return [];
+    const text = [...el.childNodes].filter(node => node.nodeType === 3).map(node => node.data.trim()).join(' ').trim();
+    return text ? [`${size}px ${el.id ? '#' + el.id : '.' + el.className} "${text.slice(0, 30)}"`] : [];
+  }), minPx);
+  assert.deepEqual(small, [], `Phone text must be at least ${minPx}px`);
+}
+
 export async function measurePreop(page, report) {
   report.layout = [];
   for (const size of [desktop, laptop]) {

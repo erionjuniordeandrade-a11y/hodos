@@ -671,7 +671,7 @@ html{scroll-padding-top:calc(var(--site-header-h) + var(--space-sm))}
 }
 @media(max-width:420px){
   /* The badge keeps its full words and stacks them so the Menu button stays inside the viewport at 320 px. */
-  .draft-badge{min-height:0;max-width:5.75rem;padding:.2rem .4rem;white-space:normal;text-align:center;font-size:10px;line-height:1.15;letter-spacing:.03em}
+  .draft-badge{min-height:0;max-width:5.75rem;padding:.2rem .4rem;white-space:normal;text-align:center;font-size:12px;line-height:1.15;letter-spacing:.03em}
   .menu-button{padding:0 var(--space-xs)}
 }
 .practice-crumb{display:inline-flex;align-items:center;min-height:var(--control-height);padding-right:var(--space-sm);color:var(--color-muted);font:500 var(--text-sm)/1 var(--font-body);text-decoration:none;white-space:nowrap}

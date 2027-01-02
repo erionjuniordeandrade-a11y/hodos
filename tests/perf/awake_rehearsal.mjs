@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
-import { checkLabels } from './awake_sim_layout.mjs';
+import { checkLabels, checkPhoneText } from './awake_sim_layout.mjs';
 import { measureCanvasStats, nextFrames } from './awake_sim_helpers.mjs';
 
 const arg = name => process.argv.find(a => a.startsWith('--' + name + '='))?.split('=')[1];
@@ -87,6 +87,7 @@ async function narrowScorecard() {
     await page.locator('#confirmCloseCavityBtn').click();
     await page.locator('#debriefScorecard').waitFor();
     await checkScorecard(page);
+    await checkPhoneText(page);
     await page.locator('#debriefScorecard').screenshot({ path: out + '/phone-09-scores-320.png', scale: 'css' });
     const rendered = () => page.evaluate(() => window.__awakeSimTest.getViewportDebug().renderedFrames);
     const idle = await rendered();
@@ -138,6 +139,7 @@ async function rehearse(mobile) {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
     assert.equal(await page.locator('#orDialog').evaluate(el => el.scrollWidth - el.clientWidth), 0);
     await checkLabels(page);
+    if (mobile) await checkPhoneText(page);
   };
   const ready = () => page.waitForFunction(() => window.__awakeSimTest?.ready && window.__awakeSimTest.t1Ready, null, { timeout: 60000 });
   try {
@@ -145,6 +147,9 @@ async function rehearse(mobile) {
     await page.goto('/labs/awake-sim?seed=1337&' + query);
     await ready();
     if (mobile) {
+      const [guide, toggle] = await page.locator('#simModeBar').evaluate(bar =>
+        ['.sim-guide-shortcut', '#simDrawerToggle'].map(selector => bar.querySelector(selector).getBoundingClientRect().top));
+      assert.ok(Math.abs(guide - toggle) < 4, 'The mode bar buttons share one row on a phone');
       await click('.sim-task-item[data-task-id="line_bisection"]');
       await click('#startRehearsalBtn');
     }
@@ -191,6 +196,14 @@ async function rehearse(mobile) {
     await choose('Record check and resume');
     await phase('field');
     await shot('04-mapping');
+    if (mobile) {
+      // The X-ray label, stage numbers and field labels only show on wider phones and small tablets.
+      await page.setViewportSize({ width: 768, height: 1024 });
+      await nextFrames(page);
+      await checkPhoneText(page);
+      await page.setViewportSize(viewport);
+      await nextFrames(page);
+    }
     if (!mobile) {
       await click('#advanceStageBtn');
       await choose('Unchanged');
