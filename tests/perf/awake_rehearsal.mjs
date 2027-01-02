@@ -196,6 +196,14 @@ async function rehearse(mobile) {
     await choose('Record check and resume');
     await phase('field');
     await shot('04-mapping');
+    if (mobile) {
+      // The X-ray label, stage numbers and field labels only show on wider phones and small tablets.
+      await page.setViewportSize({ width: 768, height: 1024 });
+      await nextFrames(page);
+      await checkPhoneText(page);
+      await page.setViewportSize(viewport);
+      await nextFrames(page);
+    }
     if (!mobile) {
       await click('#advanceStageBtn');
       await choose('Unchanged');
